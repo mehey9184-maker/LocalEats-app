@@ -146,7 +146,7 @@ try{
       await card('Far').focus();await page.keyboard.press('Enter');
       await page.getByText('Fixture Kota',{exact:true}).first().waitFor({timeout:15000});
       assert.equal(await page.getByText('Fixture Unavailable Item',{exact:true}).count(),0);
-      const availability=page.getByTestId('menu-availability-status');await availability.waitFor();assert.equal((await availability.innerText()).trim(),variant==='no-location'?'Location needed':'Outside 4 km');
+      const availability=page.getByTestId('menu-availability-status');await availability.waitFor();assert.equal((await availability.innerText()).trim(),variant==='no-location'?'LOCATION NEEDED':'OUTSIDE 4 KM');
       assert.equal(await page.getByText('Pickup at shop',{exact:true}).count(),0,'Browse-only menu must not imply pickup eligibility');
       assert.ok(await page.getByText('Browse menu only',{exact:true}).count()>0);
       await capture('browse-menu');
