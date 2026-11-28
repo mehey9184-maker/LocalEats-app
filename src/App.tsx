@@ -1,6 +1,6 @@
 import type { PickupOrder } from "./pickup/client";
 import {MAX_PICKUP_ITEM_QUANTITY, retryPickupDiscovery, isOutsidePickupArea, isWithinPickupArea} from "./services/pickupMapping";
-import {readPickupCatalog, readPublicBrowseCatalogProgressive, customerPickupApi, pickupOrderingEnabled, cancelCustomerPickup, hasPendingPickupCancellation} from "./services/customerPickup";
+import {readPickupCatalog, readPublicBrowseCatalogProgressive, invalidatePickupDiscovery, customerPickupApi, pickupOrderingEnabled, cancelCustomerPickup, hasPendingPickupCancellation} from "./services/customerPickup";
 import {DATA_SAVER_CHANGE_EVENT,readDataSaverEnabled} from "./services/dataSaverPreference";
 import {saveOfflineShopDirectory} from "./services/offlineShopDirectory";
 import {OfflineShopDirectory} from "./components/OfflineShopDirectory";
@@ -1150,6 +1150,7 @@ export default function App() {
     const key=userLocation ? nearbyCatalogKey(userLocation) : "browse-only:no-gps";
     const sameLocation=!!key && key===displayedCatalogKeyRef.current;
     if(typeof navigator!=="undefined" && navigator.onLine===false){
+      invalidatePickupDiscovery();
       // Offline is not a verified live catalog. Never replay stale shop prices,
       // open states, GPS distances or last-known menus as current.
       displayedCatalogKeyRef.current=null;
@@ -1452,13 +1453,14 @@ export default function App() {
         console.log("[Auto Sync on Reconnect]", req);
         return true;
       });
-      fetchShopsData();
+      void fetchShopsData(0,true);
       syncOfflineOrders();
     };
     const handleOffline = () => {
       setIsOnline(false);
       // Revoke any potentially outdated menu/pricing/location claims.
       catalogGeneration.current++;
+      invalidatePickupDiscovery();
       displayedCatalogKeyRef.current=null;
       setShops([]);
       setLoadingShops(false);

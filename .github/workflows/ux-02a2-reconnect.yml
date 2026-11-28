@@ -1,0 +1,37 @@
+name: UX-02A.2 reconnect correction (NO DEPLOY)
+on:
+  pull_request:
+    branches: [audit/ux-02a2-connectivity-images-20261128]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  shell:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install chromium
+      - run: node tests/ux-02a2-connectivity.mjs
+        env:
+          VITE_PICKUP_ORDERING_ENABLED: 'false'
+          VITE_PROFILE_WRITES_ENABLED: 'false'
+      - name: Isolated photo and Data Saver checks
+        if: always()
+        run: node tests/ux-02a2-photo-browser.mjs
+        env:
+          L3_P2_ARTIFACT_DIR: ux-02a2-photo-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ux-02a2-connectivity
+          path: |
+            ux-02a2-connectivity-evidence/
+            ux-02a2-photo-evidence/
+          if-no-files-found: warn

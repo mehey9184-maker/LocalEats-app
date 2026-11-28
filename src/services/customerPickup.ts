@@ -53,6 +53,12 @@ const publicBrowseReader=createPublicBrowseCatalogReader({
  menu:(id,signal)=>customerPickupApi.menu(id,signal),
 },mapPickupShop);
 
+/** A disconnected catalog is no longer current, even inside its short cache TTL. */
+export function invalidatePickupDiscovery():void {
+ publicBrowseReader.invalidate();
+ readVerifiedNearbyCatalog.invalidate();
+}
+
 // Preserve the existing no-progress API for source compatibility and tests.
 export async function readPublicBrowseCatalog():Promise<NearbyCatalog>{
  return publicBrowseReader();

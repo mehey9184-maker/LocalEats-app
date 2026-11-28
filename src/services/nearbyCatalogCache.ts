@@ -39,7 +39,9 @@ export function createNearbyCatalogReader(
   // Overlapping same-location reloads share network requests *and* verified progress.
   const listeners=new Map<string,Set<(partial:NearbyCatalog)=>void>>();
 
-  return async (location:Point|null, options:{force?:boolean;onProgress?:(partial:NearbyCatalog)=>void}={}):Promise<NearbyCatalog> => {
+  let epoch=0;
+  const read=async (location:Point|null, options:{force?:boolean;onProgress?:(partial:NearbyCatalog)=>void}={}):Promise<NearbyCatalog> => {
+    const generation=epoch;
     const key=nearbyCatalogKey(location);
     if(!key || !location)throw new Error("Allow your real location to find available pickup shops within 4 km.");
     const point=location;
@@ -61,13 +63,14 @@ export function createNearbyCatalogReader(
     listeners.set(key,callbacks);
     const task=(async()=>{
       const catalog=await source.shops(point);
+      if(generation!==epoch)throw Error('Catalog read superseded by connectivity change.');
       if(!Array.isArray(catalog.shops))throw new Error("The shop service returned an invalid catalog.");
       // Keep original distance ordering, omit malformed menus and bound fan-out
       // for customers on slow connections. Only complete results enter the cache.
       const ready:(Shop|null)[]=Array(catalog.shops.length).fill(null);
       let next=0,validated=0;
       const worker=async()=>{
-        while(true){
+        while(generation===epoch){
           const index=next++;
           if(index>=catalog.shops.length)return;
           const shop=catalog.shops[index];
@@ -80,6 +83,7 @@ export function createNearbyCatalogReader(
                 timeout=setTimeout(()=>reject(new Error("Pickup menu timed out.")),menuTimeoutMs);
               }),
             ]);
+            if(generation!==epoch)return;
             if(!Array.isArray(menu?.menu_items))continue;
             const mapped=mapShop(shop,menu.menu_items);
             ready[index]=mapped;
@@ -103,6 +107,7 @@ export function createNearbyCatalogReader(
         {length:Math.min(parallelMenus,catalog.shops.length)},
         ()=>worker(),
       ));
+      if(generation!==epoch)throw Error('Catalog read superseded by connectivity change.');
       const shops=ready.filter((shop):shop is Shop=>shop!==null);
       const incomplete=shops.length!==catalog.shops.length;
       if(incomplete && shops.length===0)
@@ -115,9 +120,10 @@ export function createNearbyCatalogReader(
       return result;
     })();
     pending.set(key,task);
-    try{return await task;}
+    try{const result=await task;if(generation!==epoch)throw Error('Catalog read superseded by connectivity change.');return result;}
     finally{
       if(pending.get(key)===task){pending.delete(key);listeners.delete(key);}
     }
   };
+  return Object.assign(read,{invalidate:()=>{epoch++;verified.clear();pending.clear();for(const callbacks of listeners.values())callbacks.clear();listeners.clear();}});
 }

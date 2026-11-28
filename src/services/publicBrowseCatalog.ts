@@ -32,7 +32,9 @@ export function createPublicBrowseCatalogReader(
   let pending:Promise<PublicBrowseCatalog>|null=null;
   let listeners=new Set<(partial:PublicBrowseCatalog)=>void>();
 
-  return async ({force=false,onProgress}:PublicBrowseOptions={}):Promise<PublicBrowseCatalog>=>{
+  let epoch=0;
+  const read=async ({force=false,onProgress}:PublicBrowseOptions={}):Promise<PublicBrowseCatalog>=>{
+    const generation=epoch;
     const age=verified?now()-verified.time:Infinity;
     if(!force && verified && age>=0 && age<PUBLIC_BROWSE_TTL_MS)return verified.catalog;
     if(pending){
@@ -43,8 +45,10 @@ export function createPublicBrowseCatalogReader(
     verified=null;
     listeners=new Set();
     if(onProgress)listeners.add(onProgress);
+    const callbacks=listeners;
     const task=(async()=>{
       const listing=await source.shops();
+      if(generation!==epoch)throw Error('Catalog read superseded by connectivity change.');
       if(!Array.isArray(listing.shops))throw new Error("The public shop catalog is unavailable.");
       const rawShops=listing.shops;
       const ready:Array<Shop|null>=Array(rawShops.length).fill(null);
@@ -67,7 +71,7 @@ export function createPublicBrowseCatalogReader(
         }
       };
       const worker=async()=>{
-        while(true){
+        while(generation===epoch){
           const index=next++;
           if(index>=rawShops.length)return;
           const raw=rawShops[index] as Record<string,unknown>|null;
@@ -75,6 +79,7 @@ export function createPublicBrowseCatalogReader(
              !raw.id || typeof raw.is_active!=="boolean")continue;
           try{
             const menu=await readMenu(raw.id);
+            if(generation!==epoch)return;
             if(!Array.isArray(menu.menu_items))continue;
             // GPS is unknown. Never claim distance or pickup eligibility.
             ready[index]=mapShop({...raw,distance_km:undefined},menu.menu_items);
@@ -82,7 +87,7 @@ export function createPublicBrowseCatalogReader(
             // Render first verified shop immediately, then batch progress.
             if(validated===1 || validated%4===0){
               const partial={shops:ready.filter((shop):shop is Shop=>shop!==null),incomplete:true};
-              for(const notify of listeners){
+              for(const notify of callbacks){
                 try{notify(partial);}catch{/* UI updates cannot invalidate catalog data. */}
               }
             }
@@ -93,6 +98,7 @@ export function createPublicBrowseCatalogReader(
         {length:Math.min(parallelMenus,rawShops.length)},
         ()=>worker(),
       ));
+      if(generation!==epoch)throw Error('Catalog read superseded by connectivity change.');
       const shops=ready.filter((shop):shop is Shop=>shop!==null);
       const incomplete=shops.length!==rawShops.length;
       if(incomplete && shops.length===0 && rawShops.length>0)
@@ -102,10 +108,12 @@ export function createPublicBrowseCatalogReader(
     pending=task;
     try{
       const result=await task;
+      if(generation!==epoch)throw Error('Catalog read superseded by connectivity change.');
       if(!result.incomplete)verified={time:now(),catalog:result};
       return result;
     }finally{
       if(pending===task){pending=null;listeners.clear();}
     }
   };
+  return Object.assign(read,{invalidate:()=>{epoch++;verified=null;pending=null;listeners.clear();listeners=new Set();}});
 }
