@@ -9,6 +9,8 @@ interface BlurUpImageProps {
   /** Optional explicit image fallback. Missing photos otherwise use honest branded artwork. */
   fallbackSrc?: string;
   fallbackKind?: 'shop' | 'food';
+  /** Hero already presents shop name in its foreground; avoid duplicate placeholder text. */
+  placeholderVariant?: 'default' | 'hero';
   blurHash?: string;
   aspectRatio?: string;
   /** Opt in only for the first visible Home shop image. */
@@ -24,6 +26,7 @@ export const BlurUpImage = ({
   className = "",
   fallbackSrc,
   fallbackKind = 'food',
+  placeholderVariant = 'default',
   priority = false,
   imageWidth = 600,
   dataSaverEnabled,
@@ -68,6 +71,7 @@ export const BlurUpImage = ({
 
   const showPlaceholder = !targetSrc || failed;
   const isShop = fallbackKind === 'shop';
+  const heroPlaceholder = isShop && placeholderVariant === 'hero';
 
   return (
     <div className={`relative overflow-hidden bg-slate-100 dark:bg-slate-800 ${className}`}>
@@ -88,15 +92,15 @@ export const BlurUpImage = ({
         <div
           role="img"
           aria-label={`${isShop ? 'Shop' : 'Menu item'} photo not available: ${alt}`}
-          className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-gradient-to-br from-orange-50 via-amber-50 to-slate-100 text-orange-700 dark:from-slate-800 dark:via-slate-800 dark:to-slate-900 dark:text-orange-300"
+          className={`absolute inset-0 flex flex-col items-center gap-1 bg-gradient-to-br from-orange-50 via-amber-50 to-slate-100 text-orange-700 dark:from-slate-800 dark:via-slate-800 dark:to-slate-900 dark:text-orange-300 ${heroPlaceholder ? "justify-start pt-[72px] md:pt-24" : "justify-center"}`}
         >
           {isShop
-            ? <Store aria-hidden="true" className="h-[32%] max-h-11 w-auto max-w-[45%] shrink-0" strokeWidth={1.75} />
+            ? <Store aria-hidden="true" className={heroPlaceholder ? "h-8 w-8 shrink-0" : "h-[32%] max-h-11 w-auto max-w-[45%] shrink-0"} strokeWidth={1.75} />
             : <UtensilsCrossed aria-hidden="true" className="h-[35%] max-h-10 w-auto max-w-[45%] shrink-0" strokeWidth={1.75} />}
-          <span className="max-w-full px-1 text-center text-[10px] leading-tight font-bold line-clamp-2 break-words">
+          {!heroPlaceholder && <span className="max-w-full px-1 text-center text-[10px] leading-tight font-bold line-clamp-2 break-words">
             {isShop ? alt : 'No photo yet'}
-          </span>
-          {isShop && <span className="max-w-full px-1 text-center text-[9px] leading-tight opacity-75">Photo coming soon</span>}
+          </span>}
+          {isShop && !heroPlaceholder && <span className="max-w-full px-1 text-center text-[9px] leading-tight opacity-75">Photo coming soon</span>}
         </div>
       ) : (
         <>
