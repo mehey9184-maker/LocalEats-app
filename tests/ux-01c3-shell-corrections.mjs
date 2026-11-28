@@ -105,44 +105,11 @@ try{
       await page.getByRole('button',{name:'Close search',exact:true}).click();
       const reachable=[];
       for(const name of ['Check location','Maybe Later','Enable alerts']){
-        const control=page.getByRole('button',{name:new RegExp('^'+name+';
+        const control=page.getByRole('button',{name:new RegExp('^'+name+'$','i')}).first();
         if(!await control.count())continue;
         await control.evaluate(e=>e.scrollIntoView({block:'center'}));
         let actionable=true;try{await control.click({trial:true,timeout:1500});}catch{actionable=false;}
         reachable.push({name,actionable,box:await control.boundingBox()});assert.ok(actionable,'Control must be reachable after normal scroll: '+name);
-        await page.screenshot({path:join(out,variant+'-scroll-'+name.replaceAll(' ','-')+'-'+width+'-'+theme+'.png'),animations:'disabled'});
-      }
-      await page.evaluate(()=>window.scrollTo(0,0));
-      results.push({width,height,theme,variant,state:'scroll-and-search',closedSearchFocusable,reachable,mutations:[...mutations],errors:[...errors]});
-      await writeFile(join(out,'results.json'),JSON.stringify(results,null,2));
-      await page.getByRole('button',{name:'Profile',exact:true}).click();
-      await page.waitForTimeout(500);await capture('profile');
-      assert.ok(reads.some(r=>r.path==='/api/v1/profiles/me'&&r.authorized),'Real profile read did not reach synthetic fixture');
-      assert.ok(await page.getByRole('button',{name:'Home',exact:true}).count()>0,'Profile was not in actual authenticated shell');
-    }else if(variant==='wrong-owner'){
-      await page.getByText("We couldn't verify your merchant shop.",{exact:true}).waitFor({timeout:25000});await capture('ownership-denied');
-      assert.equal(await page.getByText('Sync & Verify Store Ownership',{exact:true}).count(),0);
-    }else{
-      if(variant==='kitchen'){await page.locator('main').waitFor({timeout:25000});await capture('kitchen');}
-      else{
-        await page.getByText('Sync & Verify Store Ownership',{exact:true}).waitFor({timeout:25000});
-        await capture('home');
-        if(width<768){const more=page.getByRole('button',{name:'More',exact:true});await more.scrollIntoViewIfNeeded();await more.click();await page.getByText('More Features',{exact:true}).waitFor();await capture('more');await page.getByRole('button',{name:/Settings Configure/i}).click();}
-        else await page.getByRole('button',{name:'Settings',exact:true}).first().click();
-        await page.getByRole('navigation',{name:'Merchant settings sections'}).waitFor({timeout:10000});await capture('settings');
-      }
-      assert.ok(reads.some(r=>r.path==='/api/v1/merchant/shop'&&r.authorized),'Real merchant ownership read not reached');
-    }
-    assert.deepEqual(mutations,[],'Unexpected blocked mutation attempt');assert.deepEqual(errors,[],'Unexpected runtime exception');
-  }catch(e){await capture('blocked');throw e;}finally{await c.close();}
- }
- assert.ok(adapted>0,'Fixture auth boundary not loaded');console.log('UX_AUTHENTICATED_SHELL_CAPTURED',results.length);
-}finally{await browser?.close();await server.close();}
-,'i')}).first();
-        if(!await control.count())continue;
-        await control.evaluate(e=>e.scrollIntoView({block:'center'}));
-        let actionable=true;try{await control.click({trial:true,timeout:1500});}catch{actionable=false;}
-        reachable.push({name,actionable,box:await control.boundingBox()});
         await page.screenshot({path:join(out,variant+'-scroll-'+name.replaceAll(' ','-')+'-'+width+'-'+theme+'.png'),animations:'disabled'});
       }
       await page.evaluate(()=>window.scrollTo(0,0));
