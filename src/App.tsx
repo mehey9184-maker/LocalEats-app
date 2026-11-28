@@ -3628,10 +3628,10 @@ export default function App() {
                   onReload={reloadPickupShops}
                   onChangeQuantity={updateCartQuantity}
                   onRemoveItem={removeItemFromCart}
-                  onPlaced={(order) => {
+                  onPlaced={(order,clearReviewedCart) => {
                     const uid = session?.user?.id;
                     if (!uid || auth.currentUser?.uid !== uid || order.user_id !== uid) return;
-                    setCart([]);setOrderAgainEnabled(true);
+                    if(clearReviewedCart)setCart([]);setOrderAgainEnabled(true);
                     if (typeof Notification !== "undefined" && Notification.permission !== "granted")
                       setPostOrderPushPrompt({uid, orderId:order.id});
                     openPickupTracking(order.id);

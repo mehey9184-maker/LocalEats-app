@@ -9,7 +9,7 @@ await mkdir(out,{recursive:true});
 const origin='http://127.0.0.1:41719';
 const uid=customer?'ux-fixture-customer':'ux-fixture-merchant', token='UX-FIXTURE-NOT-A-REAL-TOKEN';
 const shopId='6f46296d-4815-43c4-a89d-11b0dcdabec5';
-const adapterSource="const uxFixtureAuth=(()=>{if(location.origin!=="+JSON.stringify(origin)+"||!(window as any).__UX_SHELL_IDENTITY)throw Error('Synthetic identity is restricted to the isolated shell test');const user=(window as any).__UX_SHELL_IDENTITY;const currentUser={...user,getIdToken:async()=>"+JSON.stringify(token)+",getIdTokenResult:async()=>({token:"+JSON.stringify(token)+",claims:{}})};return {currentUser,authStateReady:async()=>{},onAuthStateChanged:(next:any)=>{let active=true;queueMicrotask(()=>{if(active){if(typeof next==='function')next(currentUser);else next.next(currentUser);}});return ()=>{active=false;}},onIdTokenChanged:(next:any)=>{let active=true;queueMicrotask(()=>{if(active){if(typeof next==='function')next(currentUser);else next.next(currentUser);}});return ()=>{active=false;}}};})();\n";
+const adapterSource="const uxFixtureAuth=(()=>{if(location.origin!=="+JSON.stringify(origin)+"||!(window as any).__UX_SHELL_IDENTITY)throw Error('Synthetic identity is restricted to the isolated shell test');const user=(window as any).__UX_SHELL_IDENTITY;const currentUser={...user,getIdToken:async()=>"+JSON.stringify(token)+",getIdTokenResult:async()=>({token:"+JSON.stringify(token)+",claims:{}})};return {get currentUser(){return user.uid===currentUser.uid?currentUser:{...currentUser,uid:user.uid};},authStateReady:async()=>{},onAuthStateChanged:(next:any)=>{let active=true;queueMicrotask(()=>{if(active){if(typeof next==='function')next(currentUser);else next.next(currentUser);}});return ()=>{active=false;}},onIdTokenChanged:(next:any)=>{let active=true;queueMicrotask(()=>{if(active){if(typeof next==='function')next(currentUser);else next.next(currentUser);}});return ()=>{active=false;}}};})();\n";
 let adapted=0;
 const plugin={name:'ux-test-only-identity-adapter',enforce:'pre',transform(code,id){
  if(id.split('?')[0]!==resolve(root,'src/lib/firebase.ts'))return null;
@@ -33,11 +33,12 @@ try{
  const sizes=[[320,568],[390,844]];
  for(const [width,height] of sizes)for(const theme of ['light','dark'])for(const variant of ['located','cash-only','no-methods','no-location']){
   const c=await browser.newContext({viewport:{width,height},colorScheme:theme,reducedMotion:'reduce',serviceWorkers:'block',permissions:[],timezoneId:'Africa/Johannesburg'});
-  const reads=[],blocked=[],blockedReadTransports=[],mutations=[],errors=[],quotes=[],creates=[];let price=31,drop=true,holdFirst=true,releaseFirst;const firstGate=new Promise(resolve=>{releaseFirst=resolve;});
+  const reads=[],blocked=[],blockedReadTransports=[],mutations=[],errors=[],quotes=[],creates=[];let price=31,drop=true,holdFirst=true,releaseFirst,persistedOrder=null;const firstGate=new Promise(resolve=>{releaseFirst=resolve;});
   await c.routeWebSocket('**/*',ws=>ws.close());
   await c.addInitScript(({uid,theme,variant,customer,shopId})=>{
    window.__UX_SHELL_IDENTITY={uid,email:'ux-fixture@example.invalid',displayName:customer?'UX Fixture Customer':'UX Fixture Merchant',emailVerified:true,isAnonymous:false,phoneNumber:null,metadata:{creationTime:'2026-01-01T00:00:00.000Z'}};
    localStorage.setItem('dark_mode',String(theme==='dark'));
+   sessionStorage.setItem('pickup-create:foreign-fixture-account','foreign-fixture-pending');
    // Synthetic saved cart belongs only to the isolated test identity.
    localStorage.setItem('userProfile',JSON.stringify({id:uid,fullName:'UX Fixture Customer',email:'ux-fixture@example.invalid',phone:'',address:'',city:'Johannesburg',country:'South Africa',role:'customer'}));
    localStorage.setItem('cart',JSON.stringify([{id:shopId+'-kota',shopId,name:'Fixture Kota',price:25,quantity:1,image:'',selectedCustomizations:[],specialInstructions:''}]));
@@ -82,12 +83,12 @@ try{
       assert.deepEqual(body.consent,{currency:'ZAR',total_minor:match.total,pricing_fingerprint:match.fingerprint});
       if(drop){drop=false;return r.abort();}
       assert.deepEqual(body,creates[0],'Retry must replay exactly the original confirmed intent');
-      return r.fulfill({status:200,json:{success:true,replayed:true,order:{id:'fixture-order-1',shop_id:shopId,user_id:uid,delivery_type:'collection',status:'pending',delivery_status:'none',payment_status:'unpaid',payment_method:body.payment_method,revision:1,customer_name:'UX Fixture Customer',phone:'0700000000',total_price:match.total/100,items:[],created_at:'2026-11-28T10:00:00Z'}}});
+      persistedOrder={id:'fixture-order-1',shop_id:shopId,user_id:uid,delivery_type:'collection',status:'pending',delivery_status:'none',payment_status:'unpaid',payment_method:body.payment_method,revision:1,customer_name:'UX Fixture Customer',phone:'0700000000',total_price:match.total/100,items:[{menu_item_id:shopId+'-kota',name:'Fixture Kota',quantity:body.items[0].quantity,unit_price:match.total/100/body.items[0].quantity,line_total:match.total/100}],created_at:'2026-11-28T10:00:00Z'};return r.fulfill({status:200,json:{success:true,replayed:true,order:persistedOrder}});
     }
     if(!['GET','HEAD'].includes(method)){mutations.push(method+' '+u.origin+p);return r.abort();}
     if(u.origin===origin&&p.startsWith('/api/')){
       const pub=p==='/api/v1/catalog/shops'||p==='/api/v1/catalog/pickup-shops'||shops.some(shop=>p==='/api/v1/catalog/shops/'+shop.id+'/menu');
-      const allowed=pub|| (customer?['/api/v1/profiles/me','/api/v1/orders','/api/v1/orders/history','/api/v1/notifications']:['/api/v1/merchant/shop','/api/v1/merchant/orders']).includes(p);
+      const allowed=pub|| (customer?['/api/v1/profiles/me','/api/v1/orders','/api/v1/orders/history','/api/v1/orders/fixture-order-1','/api/v1/notifications']:['/api/v1/merchant/shop','/api/v1/merchant/orders']).includes(p);
       if(!allowed){blocked.push(method+' '+p);return r.abort();}
       if(!pub&&req.headers().authorization!=='Bearer fb-'+token)return r.fulfill({status:401,json:{success:false,code:'UNAUTHORIZED'}});
       reads.push({path:p,authorized:req.headers().authorization==='Bearer fb-'+token});
@@ -99,7 +100,8 @@ try{
       else if(p.endsWith('/menu')){const id=p.split('/')[5];await new Promise(resolve=>setTimeout(resolve,id==='fixture-far'?350:60));payload.menu_items=[{...menu,id:id+'-kota',shop_id:id,category:'Kota',description:'Synthetic menu description for readability.'},{...menu,id:id+'-large',shop_id:id,name:'Fixture Extra Large Kota with Egg and Cheese',category:'Kota',price:39,description:'Long synthetic name and description to test the original food card.'},{...menu,id:id+'-drink',shop_id:id,name:'Fixture Juice',category:'Drinks',price:12},{...menu,id:id+'-hidden',name:'Fixture Unavailable Item',is_available:false}];}
       else if(p.endsWith('/shops')||p.endsWith('/pickup-shops'))payload.shops=variant==='empty'?[]:shops;
       else if(p.endsWith('/notifications'))payload.notifications=[];
-      else {payload.orders=[];payload.has_more=false;}
+      else if(p.endsWith('/fixture-order-1')){payload.order=persistedOrder;payload.events=[];}
+      else {payload.orders=persistedOrder?[persistedOrder]:[];payload.has_more=false;}
       return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(payload)});
     }
     if(u.origin===origin&&!/^\/(?:auth|rest|functions|rpc)(?:\/|$)/.test(p))return r.continue();
@@ -175,11 +177,16 @@ try{
       assert.equal(await confirm.isDisabled(),false);
       assert.equal(creates.length,0,'No automatic create after quote, quantity or payment edit');
       await capture('verified-one');
-      await confirm.dblclick({delay:0}).catch(async()=>{if(!creates.length)throw Error('Confirmation did not reach fixture');});
+      // Simulate identity changing before React's session update; the handler must reject stale ownership.
+      await page.evaluate(()=>{window.__UX_SHELL_IDENTITY.uid='foreign-fixture-account';});
+      await confirm.evaluate(e=>e.click());await page.waitForTimeout(200);assert.equal(creates.length,0,'Stale account cannot submit a quote');
+      await page.evaluate(uid=>{window.__UX_SHELL_IDENTITY.uid=uid;},uid);
+      assert.equal(await page.evaluate(()=>sessionStorage.getItem('pickup-create:foreign-fixture-account')),'foreign-fixture-pending');
+      await confirm.dblclick({delay:0,timeout:3000}).catch(async()=>{if(!creates.length)throw Error('Confirmation did not reach fixture');});
       await dialog.getByRole('button',{name:'Retry previous submission'}).waitFor();
       assert.equal(creates.length,1,'Rapid duplicate confirmation must make one attempt');
       const pending=await page.evaluate(uid=>JSON.parse(sessionStorage.getItem('pickup-create:'+uid)),uid);
-      assert.deepEqual(pending,creates[0]);await capture('interrupted');
+      assert.deepEqual(pending,creates[0]);await dialog.getByText('Previously confirmed total',{exact:true}).waitFor();await capture('interrupted');
       await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
       await cartButton.click();await dialog.getByRole('button',{name:'Retry previous submission'}).waitFor();
       assert.equal(creates.length,1,'Reopen must not auto retry');
@@ -188,6 +195,7 @@ try{
       assert.equal(creates.length,2);assert.deepEqual(creates[0],creates[1]);
       await dialog.waitFor({state:'hidden'});
       assert.equal(await page.evaluate(uid=>sessionStorage.getItem('pickup-create:'+uid),uid),null);
+      assert.equal(await page.evaluate(()=>sessionStorage.getItem('pickup-create:foreign-fixture-account')),'foreign-fixture-pending');
       await capture('recovered');
     }
     assert.ok(reads.some(r=>r.path==='/api/v1/catalog/shops'),'Real catalog read must reach fixture');

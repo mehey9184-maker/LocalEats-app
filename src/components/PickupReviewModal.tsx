@@ -11,10 +11,22 @@ type Method="cash"|"card_machine";
 type Review=Awaited<ReturnType<typeof quotePickupCart>>;
 type Props={cart:CartItem[];shop?:Shop;location:{lat:number;lng:number}|null;online:boolean;uid?:string;profile:UserProfile;
  onClose:()=>void;onSignIn:()=>void;onReload:()=>void;onChangeQuantity:(id:string,shopId:string,delta:number,notes?:string)=>void;
- onRemoveItem:(id:string,shopId:string,notes?:string)=>void;onPlaced:(order:PickupOrder)=>void};
+ onRemoveItem:(id:string,shopId:string,notes?:string)=>void;onPlaced:(order:PickupOrder,clearReviewedCart:boolean)=>void};
 const money=(minor:number)=>formatReviewRands(minor);
 const owned=(uid?:string)=>!!uid&&auth.currentUser?.uid===uid&&auth.currentUser?.isAnonymous===false;
 function pendingFor(uid?:string){if(!owned(uid))return false;try{return !!sessionStorage.getItem("pickup-create:"+uid);}catch{return true;}}
+// Read only this registered account's pending intent; never display contact fields.
+function pendingReview(uid?:string){
+ if(!owned(uid))return null;
+ try{
+  const raw=JSON.parse(sessionStorage.getItem("pickup-create:"+uid)||"null");
+  if(!raw||raw.consent?.currency!=="ZAR"||!Number.isSafeInteger(raw.consent.total_minor)||raw.consent.total_minor<0||
+    typeof raw.consent.pricing_fingerprint!=="string"||!raw.consent.pricing_fingerprint||
+    !["cash","card_machine"].includes(raw.payment_method)||typeof raw.shop_id!=="string"||
+    !Array.isArray(raw.items)||!raw.items.length)return null;
+  return raw;
+ }catch{return null;}
+}
 /** R5.2T recovered review layout. No countdown, simulated success, card credentials or automatic order creation. */
 export function PickupReviewModal({cart,shop,location,online,uid,profile,onClose,onSignIn,onReload,onChangeQuantity,onRemoveItem,onPlaced}:Props){
  const [name,setName]=useState(uid&&profile.id===uid?profile.fullName||profile.name||"":"");
@@ -61,21 +73,24 @@ export function PickupReviewModal({cart,shop,location,online,uid,profile,onClose
   return()=>{clearTimeout(timer);clearTimeout(timeout);controller.abort();};
  },[scope,retry,eligible,pending]); 
  const current=review?.scope===scope?review.value:null;
+ const recovered=pending?pendingReview(uid):null;
  const canConfirm=eligible&&!!current&&current.quote.can_submit===true&&pickupOrderingEnabled()&&!pending&&!placing&&!loading;
  const place=async(recover=false)=>{
   if(lock.current||!pickupOrderingEnabled()||!owned(uid)||!online||!navigator.onLine)return;
-  if(recover?!pendingFor(uid):(!canConfirm||!current||latestScope.current!==scope||pendingFor(uid)))return;
+  if(recover?!pendingFor(uid)||!recovered:(!canConfirm||!current||latestScope.current!==scope||pendingFor(uid)))return;
   if(!recover){try{pickupCartIntent(cart,location!,name,phone,method!);}catch(e){setError(e instanceof Error?e.message:"Check your cart.");return;}}
+  let clearReviewedCart=!recover;
+  if(recover&&recovered){try{const candidate=pickupCartIntent(cart,recovered.launch_location,recovered.customer_details.name,recovered.customer_details.phone,recovered.payment_method);clearReviewedCart=candidate.shop_id===recovered.shop_id&&JSON.stringify(candidate.items)===JSON.stringify(recovered.items);}catch{clearReviewedCart=false;}}
   lock.current=true;setPlacing(true);setError("");
   try{
    const order=await submitPickupQuote(recover?null:current);
-   if(active.current&&owned(uid)&&order.user_id===uid){setPending(false);onPlaced(order);}
+   if(active.current&&owned(uid)&&order.user_id===uid){setPending(false);onPlaced(order,clearReviewedCart);}
   }catch(e){if(active.current&&owned(uid)){setPending(pendingFor(uid));setReview(null);setError(e instanceof Error?e.message:"Order outcome unconfirmed. Retry the previous request.");}}
   finally{lock.current=false;if(active.current)setPlacing(false);}
  };
  const close=()=>{if(!lock.current)onClose();};
- return <BottomSheet isOpen onClose={close} title="Review your pickup order" subtitle={(shop?.name||"Pickup shop")+" · Pay at the shop"} maxHeight="max-h-[94dvh]" showHandle={false} footer={<>   <div className="flex items-center justify-between gap-2 "><span className="text-sm font-bold">{current?"Verified total payable at shop":"Estimated total payable at shop"}</span><strong className="whitespace-nowrap text-xl tabular-nums">{money(current?current.quote.total_minor:summary.totalMinor)}</strong></div>
-   {pending?<button type="button" disabled={placing||!pickupOrderingEnabled()||!uid||!online} onClick={()=>void place(true)} className="min-h-[48px] w-full rounded-2xl bg-orange-600 text-white font-black disabled:opacity-50">Retry previous submission</button>:<button type="button" disabled={!canConfirm} onClick={()=>void place(false)} className="min-h-[48px] w-full rounded-2xl bg-orange-600 text-white font-black disabled:opacity-50 flex items-center justify-center gap-2"><ShoppingBag className="size-5"/>{placing?"Confirming…":"Confirm pickup order"}</button>}</>}>
+ return <BottomSheet isOpen onClose={close} title="Review your pickup order" subtitle={(shop?.name||"Pickup shop")+" · Pay at the shop"} maxHeight="max-h-[94dvh]" showHandle={false} footer={<>   <div className="flex items-center justify-between gap-2 "><span className="text-sm font-bold">{pending?"Previously confirmed total":current?"Verified total payable at shop":"Estimated total payable at shop"}</span><strong className="whitespace-nowrap text-xl tabular-nums">{pending?(recovered?money(recovered.consent.total_minor):"Unavailable"):money(current?current.quote.total_minor:summary.totalMinor)}</strong></div>
+   {pending?<button type="button" disabled={placing||!pickupOrderingEnabled()||!uid||!online||!recovered} onClick={e=>{if(e.detail<=1)void place(true);}} className="min-h-[48px] w-full rounded-2xl bg-orange-600 text-white font-black disabled:opacity-50">Retry previous submission</button>:<button type="button" disabled={!canConfirm} onClick={()=>void place(false)} className="min-h-[48px] w-full rounded-2xl bg-orange-600 text-white font-black disabled:opacity-50 flex items-center justify-center gap-2"><ShoppingBag className="size-5"/>{placing?"Confirming…":"Confirm pickup order"}</button>}</>}>
   <div className="space-y-3">
    <p className="text-sm font-bold text-slate-800 dark:text-slate-200">Check your food and quantities before confirming.</p>
    {cart.length===0&&<p role="alert">Your cart is empty. Return to the menu to add food.</p>}
@@ -95,7 +110,7 @@ export function PickupReviewModal({cart,shop,location,online,uid,profile,onClose
    {!uid&&<button type="button" onClick={onSignIn} className="min-h-[44px] w-full rounded-xl bg-slate-900 text-white">Sign in to continue</button>}
    {(!online||!location||!shop||!isWithinPickupArea(shop)||shop.isOpen===false||!structurallyValid||!methods.length)&&<div role="status" className="rounded-xl bg-orange-50 p-3 text-sm text-orange-900 dark:bg-orange-950/40 dark:text-orange-200">{!online?"Reconnect before ordering.":!location?"Allow location to verify pickup within 4 km.":!shop||!isWithinPickupArea(shop)?"Pickup shop unavailable or outside 4 km.":shop.isOpen===false?"This shop is closed.":!structurallyValid?"Check available items and quantities.":"Refresh the shop’s payment methods."}<button type="button" onClick={onReload} disabled={placing} className="block min-h-[44px] font-bold underline">Refresh shops</button></div>}
    {!pickupOrderingEnabled()&&<p role="status" className="text-sm text-orange-700 dark:text-orange-300">Ordering is temporarily disabled. No order or payment will be submitted.</p>}
-   {pending&&<p role="alert" className="text-sm font-bold">A previous confirmed submission has an unresolved outcome. Retry that same request, not a new order.</p>}
+   {pending&&<div role="alert" className="text-sm font-bold"><p>A previous confirmed submission has an unresolved outcome. Retry that same request, not a new order.</p>{recovered?<p>Original payment: {recovered.payment_method==="cash"?"Cash at the counter":"Physical card terminal"}.</p>:<p>The previous request cannot be safely verified. Contact support before retrying.</p>}</div>}
    {error&&<div role="alert" className="text-sm text-rose-700 dark:text-rose-300">{error}{!pending&&<button type="button" onClick={()=>setRetry(v=>v+1)} className="block min-h-[44px] font-bold underline">Check total again</button>}</div>}
    {loading&&<p role="status" className="text-sm">Checking the latest pickup total…</p>}
    {current&&current.quote.total_minor!==summary.totalMinor&&<p role="status" className="text-sm font-bold text-orange-800 dark:text-orange-200">The verified price differs from your cart estimate. Review the updated total before confirming.</p>}
