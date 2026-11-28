@@ -1648,8 +1648,9 @@ export function CheckoutScreen({
         {/* Header Block */}
         <div className="flex items-center bg-white dark:bg-slate-900 px-4 py-4 sticky top-0 z-40 border-b border-slate-100 dark:border-slate-800 backdrop-blur-md">
           <button
+            type="button" aria-label="Back from checkout"
             onClick={onBack}
-            className="text-slate-900 dark:text-white flex size-10 shrink-0 items-center justify-start cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-all"
+            className="text-slate-900 dark:text-white flex size-[44px] shrink-0 focus-visible:outline-2 focus-visible:outline-orange-600 items-center justify-start cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-all"
           >
             <ArrowLeft className="w-6 h-6 mx-auto" />
           </button>
@@ -1658,7 +1659,7 @@ export function CheckoutScreen({
               Secure Checkout
             </h2>
             <p className="text-[10px] text-slate-400 font-bold tracking-widest uppercase">
-              Fill details & place food order
+              {pickupOrderingEnabled() ? "Review details & pickup quote" : "Review your pickup details"}
             </p>
           </div>
           <button
@@ -1673,7 +1674,7 @@ export function CheckoutScreen({
                 },
               );
             }}
-            className="text-red-500 font-black flex items-center gap-1 p-2 rounded-xl hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors cursor-pointer text-xs uppercase"
+            className="text-red-700 dark:text-red-300 font-black flex min-h-[44px] min-w-[44px] items-center gap-1 p-2 rounded-xl hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors cursor-pointer text-xs uppercase focus-visible:outline-2 focus-visible:outline-orange-600"
           >
             <Trash2 className="w-3.5 h-3.5" />
             Clear
@@ -1863,10 +1864,11 @@ export function CheckoutScreen({
                 triggerHaptic(10);
                 setIsCartSummaryExpanded(!isCartSummaryExpanded);
               }}
-              className="w-full flex items-center justify-between p-4 bg-orange-50/80 dark:bg-orange-950/20 border-b border-orange-100/50 dark:border-orange-900/20 text-left cursor-pointer transition-all hover:bg-orange-100/30 dark:hover:bg-orange-950/30"
+              aria-expanded={isCartSummaryExpanded}
+              className="w-full flex items-center justify-between gap-2 p-4 bg-orange-50/80 dark:bg-orange-950/20 border-b border-orange-100/50 dark:border-orange-900/20 text-left cursor-pointer transition-all hover:bg-orange-100/30 dark:hover:bg-orange-950/30"
             >
-              <div className="flex items-center gap-2.5">
-                <div className="p-2.5 bg-orange-500/10 dark:bg-orange-500/20 rounded-2xl text-orange-600 dark:text-orange-400">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <div className="shrink-0 p-2.5 bg-orange-500/10 dark:bg-orange-500/20 rounded-2xl text-orange-600 dark:text-orange-400">
                   <ShoppingBag className="w-5 h-5" />
                 </div>
                 <div>
@@ -1879,13 +1881,13 @@ export function CheckoutScreen({
                     )}
                   </h3>
                   <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider">
-                    {cart.reduce((s, c) => s + c.quantity, 0)} Items • Direct Kitchen Pricing
+                    {cart.reduce((s, c) => s + c.quantity, 0)} Items • Estimated subtotal
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
                 <div className="text-right">
-                  <span className="text-xs bg-orange-600 text-white px-3 py-1 rounded-full font-black tracking-tight block">
+                  <span data-testid="checkout-preview-estimate" className="whitespace-nowrap text-xs bg-orange-700 text-white px-2 sm:px-3 py-1 rounded-full font-black tracking-tight block">
                     <AnimatedPrice value={subtotal} />
                   </span>
                   {estimatedRetailSubtotal > subtotal && (
@@ -1895,7 +1897,7 @@ export function CheckoutScreen({
                   )}
                 </div>
                 <ChevronRight
-                  className={`w-5 h-5 text-slate-400 dark:text-slate-500 transition-transform duration-300 ${
+                  className={`w-5 h-5 shrink-0 text-slate-400 dark:text-slate-500 transition-transform duration-300 ${
                     isCartSummaryExpanded ? "rotate-90" : "rotate-0"
                   }`}
                 />

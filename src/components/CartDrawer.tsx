@@ -125,7 +125,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     if (triggerHaptic) triggerHaptic(10);
                     onClearCart();
                   }}
-                  className="flex items-center gap-1 text-[10px] font-bold text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 px-2.5 py-1 rounded-lg transition-colors cursor-pointer shrink-0"
+                  className="flex min-h-[44px] min-w-[44px] items-center gap-1 text-[length:max(12px,0.75rem)] font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 px-2.5 py-1 rounded-lg transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-orange-600"
                   title="Clear Cart"
                 >
                   <Trash2 className="w-3 h-3" />
@@ -190,12 +190,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         )}
 
                         {/* Quantity and Controls Row */}
-                        <div className="mt-2.5 flex items-center justify-between gap-2">
-                          <span className="text-[10px] text-slate-400 font-semibold">
+                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                          <span data-testid="cart-unit-price" className="whitespace-nowrap shrink-0 text-[length:max(12px,0.75rem)] text-slate-600 dark:text-slate-300 font-semibold">
                             R {itemUnitPrice.toFixed(2)} each
                           </span>
 
-                          <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-700/80 p-1 rounded-xl border border-slate-200/60 dark:border-slate-600/60">
+                          <div className="flex shrink-0 items-center gap-0.5 bg-slate-100 dark:bg-slate-700/80 p-1 rounded-xl border border-slate-200/60 dark:border-slate-600/60">
                             <button
                               type="button"
                               onClick={() => {
@@ -208,7 +208,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                                   item.selectedCustomizations
                                 );
                               }}
-                              className="size-11 motion-safe:active:scale-95 disabled:opacity-50 flex items-center justify-center rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-2xs hover:bg-orange-50 hover:text-orange-600 transition-colors cursor-pointer"
+                              className="size-[44px] shrink-0 focus-visible:outline-2 focus-visible:outline-orange-600 motion-safe:active:scale-95 disabled:opacity-50 flex items-center justify-center rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-2xs hover:bg-orange-50 hover:text-orange-600 transition-colors cursor-pointer"
                               aria-label={item.quantity === 1 ? `Remove ${item.name}` : `Decrease quantity of ${item.name}`}
                             >
                               {item.quantity === 1 ? (
@@ -218,7 +218,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                               )}
                             </button>
 
-                            <span className="w-7 text-center text-xs tabular-nums font-black text-slate-900 dark:text-white">
+                            <span className="w-6 shrink-0 text-center text-xs tabular-nums font-black text-slate-900 dark:text-white">
                               {item.quantity}
                             </span>
 
@@ -234,7 +234,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                                   item.selectedCustomizations
                                 );
                               }}
-                              className="size-11 motion-safe:active:scale-95 disabled:opacity-50 flex items-center justify-center rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-2xs hover:bg-orange-50 hover:text-orange-600 transition-colors cursor-pointer"
+                              className="size-[44px] shrink-0 focus-visible:outline-2 focus-visible:outline-orange-600 motion-safe:active:scale-95 disabled:opacity-50 flex items-center justify-center rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-2xs hover:bg-orange-50 hover:text-orange-600 transition-colors cursor-pointer"
                               disabled={item.quantity >= MAX_PICKUP_ITEM_QUANTITY}
                               aria-label={`Increase quantity of ${item.name}`}
                             >
@@ -278,14 +278,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 onClick={handleCheckoutClick}
                 className="w-full py-4 px-5 bg-gradient-to-r from-orange-600 to-amber-500 hover:from-orange-700 hover:to-amber-600 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl shadow-orange-600/30 flex items-center justify-between active:scale-[0.98] transition-all cursor-pointer"
               >
-                <div className="flex items-center gap-2">
-                  <span className="bg-white/20 px-2 py-0.5 rounded-md text-[11px]">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="shrink-0 bg-white/20 px-2 py-0.5 rounded-md text-[11px]">
                     {totalItemsCount}
                   </span>
                   <span>Proceed to Checkout</span>
                 </div>
-                <div className="flex items-center gap-1.5 font-mono text-sm">
-                  <span>R {estimatedTotal.toFixed(2)}</span>
+                <div className="flex shrink-0 items-center gap-1.5 font-mono text-sm">
+                  <span data-testid="cart-proceed-estimate" className="whitespace-nowrap">R {estimatedTotal.toFixed(2)}</span>
                   <ArrowRight className="w-4 h-4" />
                 </div>
               </button>
