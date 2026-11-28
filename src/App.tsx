@@ -5089,7 +5089,7 @@ function HomeScreen({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3 px-1">
             <div className="flex items-center gap-3 justify-between sm:justify-start">
               <div className="flex flex-col">
-                <h3 className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wide mb-0.5">
+                <h3 className="text-[length:max(12px,0.75rem)] font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wide mb-0.5">
                   Local Merchants
                 </h3>
                 <div className="h-1 w-8 bg-orange-600 rounded-full"></div>
@@ -5097,12 +5097,12 @@ function HomeScreen({
               {loadingShops ? (
                 <div className="flex items-center gap-1.5 px-3 py-1 bg-amber-50 dark:bg-amber-950/40 rounded-full border border-amber-100 dark:border-amber-900/40">
                   <Loader2 className="w-3 h-3 text-amber-600 animate-spin" />
-                  <span role="status" className="text-xs font-semibold text-amber-800 dark:text-amber-200">
+                  <span role="status" className="text-[length:max(12px,0.75rem)] font-semibold text-amber-800 dark:text-amber-200">
                     Loading shops…
                   </span>
                 </div>
               ) : (
-                <span className="text-xs font-semibold text-orange-800 dark:text-orange-200 bg-orange-50 dark:bg-orange-950/30 px-2.5 py-1 rounded-full border border-orange-100 dark:border-orange-500/20">
+                <span className="text-[length:max(12px,0.75rem)] font-semibold text-orange-800 dark:text-orange-200 bg-orange-50 dark:bg-orange-950/30 px-2.5 py-1 rounded-full border border-orange-100 dark:border-orange-500/20">
                   {sortedShops.length} {sortedShops.length === 1 ? "shop" : "shops"} listed
                 </span>
               )}

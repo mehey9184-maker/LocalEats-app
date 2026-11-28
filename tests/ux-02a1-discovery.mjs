@@ -135,7 +135,7 @@ try{
         await page.getByText('Some pickup menus couldn’t load. Showing the shops we could verify.',{exact:true}).waitFor({timeout:20000});
         assert.equal(await card('Second').count(),0);
       }else await card('Second').waitFor({timeout:20000});
-      const count=page.getByText(/^[0-9]+ shops? listed$/).first();
+      const count=page.getByText(/^[0-9]+ shops? listed$/).first();await count.waitFor();
       assert.ok(await count.evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>=12),'Shop count must be readable');
       if(variant==='partial'){const retry=page.getByRole('button',{name:'Retry',exact:true});await retry.evaluate(e=>e.scrollIntoView({block:'center'}));await retry.click({trial:true});}
       await capture('catalog');
@@ -146,7 +146,7 @@ try{
       await card('Far').focus();await page.keyboard.press('Enter');
       await page.getByText('Fixture Kota',{exact:true}).first().waitFor({timeout:15000});
       assert.equal(await page.getByText('Fixture Unavailable Item',{exact:true}).count(),0);
-      await page.getByTestId('menu-availability-status').getByText(variant==='no-location'?'Location needed':'Outside 4 km',{exact:true}).waitFor();
+      const availability=page.getByTestId('menu-availability-status');await availability.waitFor();assert.equal((await availability.innerText()).trim(),variant==='no-location'?'Location needed':'Outside 4 km');
       assert.equal(await page.getByText('Pickup at shop',{exact:true}).count(),0,'Browse-only menu must not imply pickup eligibility');
       assert.ok(await page.getByText('Browse menu only',{exact:true}).count()>0);
       await capture('browse-menu');
