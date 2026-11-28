@@ -48,7 +48,7 @@ export function SplashScreen({
   );
  }
  return (
-  <main className="relative flex min-h-[100dvh] w-full flex-col overflow-x-hidden bg-[#fff8ed] font-sans text-[#111d34] dark:bg-slate-950 dark:text-white">
+  <main className="relative flex min-h-[100dvh] w-full flex-col overflow-x-hidden pb-[var(--localeats-legal-clearance,0px)] bg-[#fff8ed] font-sans text-[#111d34] dark:bg-slate-950 dark:text-white">
    <div className="pointer-events-none absolute -left-32 top-36 h-56 w-56 rounded-full border border-orange-200/60 shadow-[0_0_0_35px_rgba(251,146,60,0.035),0_0_0_70px_rgba(251,146,60,0.025)] dark:border-orange-950/30" aria-hidden="true"/>
    <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-5 pb-2 pt-[max(1.5rem,env(safe-area-inset-top))] sm:px-7 md:pt-8">
     <LocalEatsLogo width={155} height={43}/>

@@ -753,7 +753,7 @@ export function LoginScreen({
                 </label>
                 <div className="flex flex-col gap-2.5 px-1">
                   <div className="flex items-center justify-between">
-                    <label className="flex items-center gap-2 cursor-pointer group">
+                    <label className="flex min-h-[44px] items-center gap-2 cursor-pointer group rounded-md focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary">
                       <div
                         className={`w-5 h-5 rounded border flex items-center justify-center transition-all ${
                           rememberMe
@@ -764,7 +764,7 @@ export function LoginScreen({
                         {rememberMe && <Check className="w-3 h-3 text-white" />}
                         <input
                           type="checkbox"
-                          className="hidden"
+                          className="sr-only"
                           checked={rememberMe}
                           onChange={(e) => setRememberMe(e.target.checked)}
                         />
@@ -776,7 +776,7 @@ export function LoginScreen({
                     <button
                       type="button"
                       onClick={() => setIsForgotPassword(true)}
-                      className="text-xs text-primary font-semibold hover:underline cursor-pointer"
+                      className="inline-flex min-h-[44px] items-center text-sm text-primary font-semibold hover:underline cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-primary"
                     >
                       Forgot Password?
                     </button>
@@ -889,7 +889,7 @@ export function LoginScreen({
               <button
                 type="button"
                 onClick={onSignUp}
-                className="text-primary font-bold hover:underline ml-1 cursor-pointer"
+                className="inline-flex min-h-[44px] items-center text-primary font-bold hover:underline ml-1 cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-primary"
               >
                 Sign up
               </button>
@@ -901,7 +901,7 @@ export function LoginScreen({
                   type="button"
                   id="guest-browse-btn"
                   onClick={onGuestBrowse}
-                  className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-primary dark:hover:text-primary transition-colors cursor-pointer py-1.5 px-4 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/50 dark:border-slate-800/50"
+                  className="inline-flex min-h-[44px] items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-primary dark:hover:text-primary transition-colors cursor-pointer py-1.5 px-4 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/50 dark:border-slate-800/50"
                 >
                   <Utensils className="w-3.5 h-3.5 text-primary" />
                   <span>Skip sign-in & explore menus as guest</span>
