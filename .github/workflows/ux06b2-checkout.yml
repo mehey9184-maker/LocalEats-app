@@ -1,0 +1,57 @@
+name: UX-06B.2 checkout readability and touch targets (NO DEPLOY)
+on:
+  pull_request:
+    paths: ['.github/workflows/ux06b2-checkout.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  customer-journey:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: c80b45d9032ce93ddb53b8eec06c636706d5c454
+          path: source
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+      - name: Verify pinned source and install locked dependencies
+        working-directory: source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "c80b45d9032ce93ddb53b8eec06c636706d5c454"
+          npm ci --no-audit --no-fund
+          git diff --exit-code -- package.json package-lock.json
+          ./node_modules/.bin/playwright install chromium
+      - name: Zero-write browser journey and inherited regressions
+        working-directory: source
+        run: |
+          set -euo pipefail
+          mkdir -p ../evidence/journey ../evidence/signup ../evidence/login ../evidence/navigation
+          sudo unshare --net -- bash -euc '
+            ip link set lo up
+            exec setpriv --reuid="$1" --regid="$2" --init-groups env -i PATH="$3" HOME="$4" CI=true PICKUP_WRITES_ENABLED=false DELIVERY_WRITES_ENABLED=false VITE_PICKUP_ORDERING_ENABLED=false VITE_PROFILE_WRITES_ENABLED=false bash -euc "
+              test \"\$(ip -o link show | wc -l)\" -eq 1
+              test -z \"\$(ip route show default)\"
+              npm run lint
+              node --experimental-strip-types --test tests/*.test.mjs
+              npm run build
+              node tests/ux06b-checkout-readability-browser.mjs ../evidence/journey
+              SIGNUP_UX_ARTIFACT_DIR=../evidence/signup node tests/signup-home-ux-browser.mjs
+              LOGIN_FEEDBACK_SCREENSHOTS=../evidence/login node tests/login-feedback-browser.mjs
+              L3_P3_ARTIFACT_DIR=../evidence/navigation node tests/l3-p3-navigation-browser.mjs
+              git diff --exit-code
+            "
+          ' _ "$(id -u)" "$(id -g)" "$PATH" "$HOME"
+      - name: Retain isolated evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: UX06B2-Customer-checkout
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 14

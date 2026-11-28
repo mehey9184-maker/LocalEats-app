@@ -162,7 +162,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           <h5 className="text-xs sm:text-sm font-black text-slate-900 dark:text-white truncate">
                             {item.name}
                           </h5>
-                          <span className="text-xs sm:text-sm font-black text-orange-600 dark:text-orange-400 shrink-0">
+                          <span className="text-xs sm:text-sm font-black text-orange-700 dark:text-orange-400 shrink-0">
                             R {itemTotalPrice.toFixed(2)}
                           </span>
                         </div>
@@ -191,7 +191,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
                         {/* Quantity and Controls Row */}
                         <div className="mt-2.5 flex items-center justify-between gap-2">
-                          <span className="text-[10px] text-slate-400 font-semibold">
+                          <span className="text-[11px] text-slate-600 dark:text-slate-300 font-semibold">
                             R {itemUnitPrice.toFixed(2)} each
                           </span>
 
@@ -264,7 +264,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 </div>
                 <div className="border-t border-slate-200 dark:border-slate-700 pt-2 flex justify-between text-sm font-black text-slate-900 dark:text-white">
                   <span>{fulfillment === "collection" ? "Estimated pay at shop" : "Est. Total"}</span>
-                  <span className="text-orange-600 dark:text-orange-400 font-mono">
+                  <span className="text-orange-700 dark:text-orange-400 font-mono">
                     R {estimatedTotal.toFixed(2)}
                   </span>
                 </div>

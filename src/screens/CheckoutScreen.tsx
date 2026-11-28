@@ -2571,7 +2571,7 @@ export function CheckoutScreen({
 
             <div className="grid grid-cols-2 gap-3.5">
               <div className="space-y-1">
-                <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">
+                <label className="text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-300 ml-1">
                   Receive Name
                 </label>
                 <input
@@ -2580,13 +2580,13 @@ export function CheckoutScreen({
                   value={customerName}
                   onChange={(e) => { setCustomerName(e.target.value); setFormErrors(prev => ({...prev, name: undefined})); }}
                   placeholder="e.g. Thabo Mokoena"
-                  className={`w-full bg-slate-50 dark:bg-slate-950 border ${formErrors.name ? 'border-red-500 focus:ring-red-500' : 'border-slate-200 dark:border-slate-800 focus:ring-orange-500'} rounded-2xl px-3.5 py-3 text-xs font-bold focus:ring-1 outline-none transition-all dark:text-white`}
+                  className={`w-full bg-slate-50 dark:bg-slate-950 border ${formErrors.name ? 'border-red-500 focus:ring-red-500' : 'border-slate-200 dark:border-slate-800 focus:ring-orange-500'} rounded-2xl min-h-[44px] px-3.5 py-3 text-xs font-bold focus:ring-1 outline-none transition-all dark:text-white`}
                 />
                 {formErrors.name && <p className="text-red-500 text-[10px] whitespace-nowrap mt-1">{formErrors.name}</p>}
               </div>
 
               <div className="space-y-1">
-                <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">
+                <label className="text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-300 ml-1">
                   Mobile Number
                 </label>
                 <input
@@ -2595,7 +2595,7 @@ export function CheckoutScreen({
                   value={customerPhone}
                   onChange={(e) => { setCustomerPhone(formatSAPhone(e.target.value)); setFormErrors(prev => ({...prev, phone: undefined})); }}
                   placeholder="e.g. 072 123 4567"
-                  className={`w-full bg-slate-50 dark:bg-slate-950 border ${formErrors.phone ? 'border-red-500 focus:ring-red-500' : 'border-slate-200 dark:border-slate-800 focus:ring-orange-500'} rounded-2xl px-3.5 py-3 text-xs font-bold focus:ring-1 outline-none transition-all dark:text-white`}
+                  className={`w-full bg-slate-50 dark:bg-slate-950 border ${formErrors.phone ? 'border-red-500 focus:ring-red-500' : 'border-slate-200 dark:border-slate-800 focus:ring-orange-500'} rounded-2xl min-h-[44px] px-3.5 py-3 text-xs font-bold focus:ring-1 outline-none transition-all dark:text-white`}
                 />
                 {formErrors.phone && <p className="text-red-500 text-[10px] whitespace-nowrap mt-1">{formErrors.phone}</p>}
               </div>
@@ -2673,7 +2673,7 @@ export function CheckoutScreen({
                   key={idx}
                   className="flex flex-col p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/40 border border-slate-100 dark:border-slate-800 relative group"
                 >
-                  <div className="flex items-center gap-3.5 w-full">
+                  <div className="flex items-center gap-3.5 w-full max-[480px]:flex-wrap">
                     <div className="size-14 rounded-xl overflow-hidden shrink-0 shadow-sm border bg-white relative">
                       <BlurUpImage
                         src={item.image || DEFAULT_MENU_IMAGE}
@@ -2741,11 +2741,12 @@ export function CheckoutScreen({
                     </div>
 
                     {/* Quantity Modifier Chips */}
-                    <div className="flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-850 px-2 py-1 rounded-xl shadow-sm shrink-0">
+                    <div className="flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-850 px-2 py-1 rounded-xl shadow-sm shrink-0 max-[480px]:ml-auto">
                       <button
                         type="button"
                         onClick={() => updateCartQty(idx, -1)}
-                        className="text-slate-500 hover:text-red-500 p-0.5 hover:bg-slate-50 rounded transition-colors"
+                        aria-label={`Decrease quantity of ${item.name}`}
+                        className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-red-600 dark:hover:text-red-400 p-0.5 hover:bg-slate-50 dark:hover:bg-slate-800 rounded transition-colors"
                       >
                         <Minus className="w-3 h-3" />
                       </button>
@@ -2757,7 +2758,7 @@ export function CheckoutScreen({
                         aria-label={`Increase quantity of ${item.name}`}
                         disabled={item.quantity >= MAX_PICKUP_ITEM_QUANTITY}
                         onClick={() => updateCartQty(idx, 1)}
-                        className="text-slate-500 hover:text-orange-600 p-0.5 hover:bg-slate-50 rounded transition-colors"
+                        className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-orange-700 dark:hover:text-orange-400 p-0.5 hover:bg-slate-50 dark:hover:bg-slate-800 rounded transition-colors"
                       >
                         <Plus className="w-3 h-3" />
                       </button>
@@ -3013,7 +3014,7 @@ export function CheckoutScreen({
                         </span>
                       )}
                     </div>
-                    <p className="text-slate-400 text-[10px] font-bold tracking-tight">
+                    <p className="text-slate-600 dark:text-slate-300 text-[11px] font-bold tracking-tight">
                       {isCoaDisabled
                         ? "COA limit of R350 exceeded for returning users."
                         : deliveryType === "collection"
@@ -3066,7 +3067,7 @@ export function CheckoutScreen({
                           ? "Direct Card Terminal Sync" 
                           : "Pay by Card on Arrival (Swipe at Counter)"}
                       </p>
-                      <p className="text-slate-400 text-[10px] font-bold tracking-tight">
+                      <p className="text-slate-600 dark:text-slate-300 text-[11px] font-bold tracking-tight">
                         {isCardMachineIntegrationEnabled 
                           ? "Sync payment with shop's connected card terminal machine" 
                           : "Simply swipe or tap your credit/debit card on the shop's terminal machine when you arrive to fetch your food."}
@@ -3458,7 +3459,7 @@ export function CheckoutScreen({
                 <button
                   type="button"
                   onClick={() => setCurrentStep(1)}
-                  className="text-[10px] font-black uppercase text-orange-600 hover:underline cursor-pointer shrink-0 ml-2"
+                  className="min-w-[44px] min-h-[44px] px-2 text-[10px] font-black uppercase text-orange-700 dark:text-orange-400 hover:underline cursor-pointer shrink-0 ml-2"
                 >
                   Edit
                 </button>
@@ -3473,7 +3474,7 @@ export function CheckoutScreen({
                 <button
                   type="button"
                   onClick={() => setCurrentStep(1)}
-                  className="text-[10px] font-black uppercase text-orange-600 hover:underline cursor-pointer shrink-0 ml-2"
+                  className="min-w-[44px] min-h-[44px] px-2 text-[10px] font-black uppercase text-orange-700 dark:text-orange-400 hover:underline cursor-pointer shrink-0 ml-2"
                 >
                   Edit
                 </button>
@@ -3488,7 +3489,7 @@ export function CheckoutScreen({
                 <button
                   type="button"
                   onClick={() => setCurrentStep(2)}
-                  className="text-[10px] font-black uppercase text-orange-600 hover:underline cursor-pointer shrink-0 ml-2"
+                  className="min-w-[44px] min-h-[44px] px-2 text-[10px] font-black uppercase text-orange-700 dark:text-orange-400 hover:underline cursor-pointer shrink-0 ml-2"
                 >
                   Edit
                 </button>
