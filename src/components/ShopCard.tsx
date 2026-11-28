@@ -375,7 +375,7 @@ export const MenuItemCard = memo(
         <div className="flex-1 flex flex-col justify-between py-0.5 min-w-0">
           <div>
             <div className="flex items-start justify-between gap-2">
-              <h4 className="font-black text-sm text-slate-900 dark:text-white uppercase tracking-tight group-hover:text-orange-600 transition-colors truncate">
+              <h4 className="font-black text-sm text-slate-900 dark:text-white uppercase tracking-tight group-hover:text-orange-600 transition-colors break-words [overflow-wrap:anywhere]">
                 {item.name}
               </h4>
             </div>
