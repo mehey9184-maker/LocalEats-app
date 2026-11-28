@@ -128,6 +128,7 @@ try{
     await dialog.getByText('No online payment or card details required.',{exact:true}).waitFor();
     assert.equal(await dialog.locator('input[autocomplete^="cc-"],input[placeholder="MM/YY"],input[placeholder="***"]').count(),0);
     assert.equal(await dialog.getByRole('button',{name:'Confirm pickup order'}).isDisabled(),true);
+    const confirm=dialog.getByRole('button',{name:'Confirm pickup order'});const box=await confirm.boundingBox();assert.ok(box&&box.y>=0&&box.y+box.height<=height+1&&box.height>=44,'Confirmation footer remains in viewport');
     await capture('review-one');
     const plus=dialog.getByRole('button',{name:'Increase quantity of Fixture Kota',exact:true});await plus.focus();await page.keyboard.press('Enter');
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('cart')||'[]')[0]?.quantity===2);

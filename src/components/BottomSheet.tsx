@@ -8,6 +8,7 @@ interface BottomSheetProps {
   title?: string;
   subtitle?: string;
   children: React.ReactNode;
+  footer?: React.ReactNode;
   maxHeight?: string;
   showHandle?: boolean;
   triggerHaptic?: (intensity?: number) => void;
@@ -19,6 +20,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   title,
   subtitle,
   children,
+  footer,
   maxHeight = "max-h-[90vh]",
   showHandle = true,
   triggerHaptic,
@@ -129,7 +131,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
                     if (triggerHaptic) triggerHaptic(4);
                     onClose();
                   }}
-                  className="p-2 -mr-1.5 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center p-2 -mr-1.5 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -137,9 +139,10 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
             )}
 
             {/* Content Body */}
-            <div className="p-5 sm:p-6 overflow-y-auto flex-1 overscroll-contain">
+            <div className="p-5 sm:p-6 overflow-y-auto min-h-0 flex-1 overscroll-contain">
               {children}
             </div>
+            {footer && <div className="shrink-0 border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] space-y-2">{footer}</div>}
           </motion.div>
         </div>
       )}

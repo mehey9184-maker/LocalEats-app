@@ -17,8 +17,8 @@ const owned=(uid?:string)=>!!uid&&auth.currentUser?.uid===uid&&auth.currentUser?
 function pendingFor(uid?:string){if(!owned(uid))return false;try{return !!sessionStorage.getItem("pickup-create:"+uid);}catch{return true;}}
 /** R5.2T recovered review layout. No countdown, simulated success, card credentials or automatic order creation. */
 export function PickupReviewModal({cart,shop,location,online,uid,profile,onClose,onSignIn,onReload,onChangeQuantity,onRemoveItem,onPlaced}:Props){
- const [name,setName]=useState(profile.id===uid||!profile.id?profile.fullName||profile.name||"":"");
- const [phone,setPhone]=useState(profile.id===uid||!profile.id?profile.phone||"":"");
+ const [name,setName]=useState(uid&&profile.id===uid?profile.fullName||profile.name||"":"");
+ const [phone,setPhone]=useState(uid&&profile.id===uid?profile.phone||"":"");
  const methods=useMemo(()=>{const raw=(shop as (Shop&{pickup_payment_methods?:unknown})|undefined)?.pickup_payment_methods;
   return Array.isArray(raw)?Array.from(new Set(raw.filter((v):v is Method=>v==="cash"||v==="card_machine"))):[];},[shop]);
  const [choice,setChoice]=useState<Method>("cash");
@@ -32,7 +32,7 @@ export function PickupReviewModal({cart,shop,location,online,uid,profile,onClose
  const structurallyValid=!!shop&&cart.length>0&&cart.every(i=>i.shopId===shop.id&&shop.menu.some(m=>m.id===i.id)&&Number.isSafeInteger(i.quantity)&&i.quantity>=1&&i.quantity<=MAX_PICKUP_ITEM_QUANTITY&&!i.selectedCustomizations?.length);
  const contactValid=!!name.trim()&&/^\+?[0-9 ()-]{9,20}$/.test(phone.trim());
  const eligible=!!uid&&owned(uid)&&online&&!!location&&!!shop&&shop.isOpen!==false&&isWithinPickupArea(shop)&&structurallyValid&&contactValid&&!!method;
- const scope=JSON.stringify([uid,online,location?.lat,location?.lng,shop?.id,shop?.isOpen,shop?.distance,methods,method,name.trim(),phone.trim(),cart.map(i=>[i.id,i.shopId,i.quantity,i.price,i.specialInstructions,i.selectedCustomizations])]);
+ const scope=JSON.stringify([uid,online,location?.lat,location?.lng,shop?.id,shop?.isOpen,shop?.distance,shop?.menu.map(m=>[m.id,m.price]),methods,method,name.trim(),phone.trim(),cart.map(i=>[i.id,i.shopId,i.quantity,i.price,i.specialInstructions,i.selectedCustomizations])]);
  const latestScope=useRef(scope);
  useLayoutEffect(()=>{latestScope.current=scope;revision.current++;setReview(null);setError("");setLoading(false);},[scope,retry]);
  useEffect(()=>{active.current=true;return()=>{active.current=false;revision.current++;};},[]);
@@ -47,7 +47,14 @@ export function PickupReviewModal({cart,shop,location,online,uid,profile,onClose
    timeout=setTimeout(()=>controller.abort(new Error("Price check timed out. Try again.")),15000);
    const stopped=new Promise<never>((_,reject)=>controller.signal.addEventListener("abort",()=>reject(controller.signal.reason),{once:true}));
    void Promise.race([stopped,quotePickupCart(cart,location,name,phone,method,controller.signal)])
-    .then(value=>{if(active.current&&revision.current===version&&owned(uid)&&latestScope.current===scope)setReview({scope,value});})
+    .then(value=>{
+      const expected=new Map(value.intent.items.map(i=>[i.menu_item_id,i.quantity]));
+      const lines=value.quote.lines;
+      if(!value.quote.pricing_fingerprint||lines.length!==expected.size||new Set(lines.map(l=>l.menu_item_id)).size!==expected.size||
+        lines.some(l=>expected.get(l.menu_item_id)!==l.quantity||!Number.isSafeInteger(l.unit_minor)||l.unit_minor<0||l.unit_minor*l.quantity!==l.line_minor))
+        throw Error("The service did not confirm the selected items. Check the total again.");
+      if(active.current&&revision.current===version&&owned(uid)&&latestScope.current===scope)setReview({scope,value});
+    })
     .catch(e=>{if(active.current&&revision.current===version&&owned(uid))setError(e instanceof Error?e.message:"Could not verify the price.");})
     .finally(()=>{clearTimeout(timeout);if(active.current&&revision.current===version)setLoading(false);});
   },250);
@@ -67,7 +74,8 @@ export function PickupReviewModal({cart,shop,location,online,uid,profile,onClose
   finally{lock.current=false;if(active.current)setPlacing(false);}
  };
  const close=()=>{if(!lock.current)onClose();};
- return <BottomSheet isOpen onClose={close} title="Review your pickup order" subtitle={(shop?.name||"Pickup shop")+" · Pay at the shop"} maxHeight="max-h-[94dvh]" showHandle={false}>
+ return <BottomSheet isOpen onClose={close} title="Review your pickup order" subtitle={(shop?.name||"Pickup shop")+" · Pay at the shop"} maxHeight="max-h-[94dvh]" showHandle={false} footer={<>   <div className="flex items-center justify-between gap-2 "><span className="text-sm font-bold">{current?"Verified total payable at shop":"Estimated total payable at shop"}</span><strong className="whitespace-nowrap text-xl tabular-nums">{money(current?current.quote.total_minor:summary.totalMinor)}</strong></div>
+   {pending?<button type="button" disabled={placing||!pickupOrderingEnabled()||!uid||!online} onClick={()=>void place(true)} className="min-h-[48px] w-full rounded-2xl bg-orange-600 text-white font-black disabled:opacity-50">Retry previous submission</button>:<button type="button" disabled={!canConfirm} onClick={()=>void place(false)} className="min-h-[48px] w-full rounded-2xl bg-orange-600 text-white font-black disabled:opacity-50 flex items-center justify-center gap-2"><ShoppingBag className="size-5"/>{placing?"Confirming…":"Confirm pickup order"}</button>}</>}>
   <div className="space-y-3">
    <p className="text-sm font-bold text-slate-800 dark:text-slate-200">Check your food and quantities before confirming.</p>
    {cart.length===0&&<p role="alert">Your cart is empty. Return to the menu to add food.</p>}
@@ -90,9 +98,9 @@ export function PickupReviewModal({cart,shop,location,online,uid,profile,onClose
    {pending&&<p role="alert" className="text-sm font-bold">A previous confirmed submission has an unresolved outcome. Retry that same request, not a new order.</p>}
    {error&&<div role="alert" className="text-sm text-rose-700 dark:text-rose-300">{error}{!pending&&<button type="button" onClick={()=>setRetry(v=>v+1)} className="block min-h-[44px] font-bold underline">Check total again</button>}</div>}
    {loading&&<p role="status" className="text-sm">Checking the latest pickup total…</p>}
+   {current&&current.quote.total_minor!==summary.totalMinor&&<p role="status" className="text-sm font-bold text-orange-800 dark:text-orange-200">The verified price differs from your cart estimate. Review the updated total before confirming.</p>}
    {current&&<div className="space-y-1 rounded-xl border border-slate-200 p-3 dark:border-slate-700"><p className="text-sm font-bold">Verified pickup prices</p>{current.quote.lines.map((line,index)=><div key={line.menu_item_id+"-"+index} className="flex justify-between gap-2 text-sm"><span>{line.quantity} × {line.name}</span><span className="shrink-0">{money(line.line_minor)}</span></div>)}<p className="text-xs">Service fee {money(current.quote.service_fee_minor)} · Pay at shop</p></div>}
-   <div className="flex items-center justify-between gap-2 border-t border-slate-200 pt-3 dark:border-slate-700"><span className="text-sm font-bold">{current?"Verified total payable at shop":"Estimated total payable at shop"}</span><strong className="whitespace-nowrap text-xl tabular-nums">{money(current?current.quote.total_minor:summary.totalMinor)}</strong></div>
-   {pending?<button type="button" disabled={placing||!pickupOrderingEnabled()||!uid||!online} onClick={()=>void place(true)} className="min-h-[48px] w-full rounded-2xl bg-orange-600 text-white font-black disabled:opacity-50">Retry previous submission</button>:<button type="button" disabled={!canConfirm} onClick={()=>void place(false)} className="min-h-[48px] w-full rounded-2xl bg-orange-600 text-white font-black disabled:opacity-50 flex items-center justify-center gap-2"><ShoppingBag className="size-5"/>{placing?"Confirming…":"Confirm pickup order"}</button>}
+
   </div>
  </BottomSheet>;
 }
