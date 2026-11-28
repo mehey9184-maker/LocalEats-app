@@ -1702,7 +1702,7 @@ export function CheckoutScreen({
 
             {/* Milestone 4: Review & Place */}
             <button
-              type="button" aria-current={currentStep === 3 ? "step" : undefined}
+              type="button" aria-current={currentStep === 3 ? "step" : undefined} aria-label="4. Review pickup quote"
               onClick={() => {
                 if (currentStep === 3) return;
                 if (paymentMethod) {
@@ -1730,7 +1730,7 @@ export function CheckoutScreen({
                     : "font-bold text-slate-400"
                 }`}
               >
-                4. Review
+                4. Review pickup quote
               </span>
             </button>
           </div>

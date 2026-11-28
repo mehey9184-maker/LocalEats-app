@@ -162,7 +162,7 @@ try{
     await page.getByText('Review your pickup details',{exact:true}).waitFor();
     const summary=page.getByRole('button',{name:/Cart Summary Preview/i});await summary.focus();await page.keyboard.press('Enter');assert.equal(await summary.getAttribute('aria-expanded'),'true');await page.keyboard.press('Space');assert.equal(await summary.getAttribute('aria-expanded'),'false');
     await capture('checkout');
-    const review=page.getByRole('button',{name:'4. Review',exact:true});
+    const review=page.getByRole('button',{name:'4. Review pickup quote',exact:true});
     await review.waitFor({timeout:10000});
     // Audit pointer reachability only; never execute the quote POST.
     await review.evaluate(e=>e.scrollIntoView({block:'center'}));
