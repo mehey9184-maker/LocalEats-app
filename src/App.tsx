@@ -4389,7 +4389,7 @@ function HomeScreen({
           </div>
 
           {/* Absolute Search Overlay (Appears on click) */}
-          <div className={`absolute inset-x-3 sm:inset-x-4 top-1/2 -translate-y-1/2 flex items-center justify-center gap-2 transition-all duration-300 ${isHeaderSearching ? 'opacity-100 z-10' : 'opacity-0 pointer-events-none -z-10'}`}>
+          <div inert={!isHeaderSearching} aria-hidden={!isHeaderSearching} className={`absolute inset-x-3 sm:inset-x-4 top-1/2 -translate-y-1/2 flex items-center justify-center gap-2 transition-all duration-300 ${isHeaderSearching ? 'opacity-100 z-10' : 'opacity-0 pointer-events-none -z-10'}`}>
              <button
               onClick={() => {
                 setIsHeaderSearching(false);
@@ -4462,7 +4462,7 @@ function HomeScreen({
           </div>
 
           {/* Right Action Icons Grouped in a sleek ergonomic pill container */}
-          <div className={`flex items-center gap-1 shrink-0 transition-opacity duration-300 ${isHeaderSearching ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
+          <div inert={isHeaderSearching} aria-hidden={isHeaderSearching} className={`flex items-center gap-1 shrink-0 transition-opacity duration-300 ${isHeaderSearching ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
             <div className="flex items-center gap-1 bg-slate-100/90 dark:bg-slate-800/90 p-1 rounded-full border border-slate-200/60 dark:border-slate-700/60 backdrop-blur-sm shadow-2xs">
               <button
                 onClick={() => {
