@@ -8561,12 +8561,12 @@ function StoreInfoScreen({
         ) : (
           <div className="w-full h-full relative">
             <BlurUpImage
-              src={shop.logo} fallbackKind="shop"
+              src={shop.logo} fallbackKind="shop" placeholderVariant="hero"
               alt={shop.name}
               className="w-full h-full object-cover"
               blurHash={`https://picsum.photos/seed/${shop.id}/10/10?blur=10`}
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#221610] via-black/20 to-transparent"></div>
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#221610] via-black/20 to-transparent"></div>
           </div>
         )}
 
@@ -8877,9 +8877,11 @@ function StoreInfoScreen({
                     return (
                       <button
                         key={category}
+                        type="button"
+                        aria-pressed={isSelected}
                         id={`cat-btn-${category.replace(/\s+/g, "-")}`}
                         onClick={() => handleCategoryClick(category)}
-                        className={`rounded-full px-4 py-2 transition-all hover:scale-102 duration-200 text-xs md:text-sm font-label whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
+                        className={`min-h-[44px] min-w-[44px] rounded-full px-4 py-2 transition-all hover:scale-102 duration-200 text-[length:max(12px,0.75rem)] md:text-sm font-label whitespace-nowrap cursor-pointer flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-orange-600 ${
                           isSelected
                             ? "bg-orange-600 text-white font-bold shadow-md shadow-orange-600/20"
                             : "bg-slate-100 dark:bg-slate-900 text-slate-500 dark:text-slate-400 border border-slate-200/50 dark:border-slate-800 hover:text-slate-700 dark:hover:text-slate-200 font-medium"
@@ -8911,7 +8913,11 @@ function StoreInfoScreen({
                           id={`category-sec-${category.replace(/\s+/g, "-")}`}
                           className="space-y-4 scroll-mt-44"
                         >
-                          <div
+                          <h3 className="text-xs md:text-sm font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
+                          <button
+                            type="button"
+                            aria-label={`${collapsedCategories[category] ? "Expand" : "Collapse"} ${category} category`}
+                            aria-expanded={!collapsedCategories[category]}
                             onClick={() => {
                               setCollapsedCategories((prev) => ({
                                 ...prev,
@@ -8919,21 +8925,21 @@ function StoreInfoScreen({
                               }));
                               if ("vibrate" in navigator) navigator.vibrate(5);
                             }}
-                            className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80 pb-2 cursor-pointer select-none group/cat"
+                            className="w-full min-h-[44px] flex items-center justify-between gap-2 text-left border-b border-slate-100 dark:border-slate-800/80 pb-2 cursor-pointer select-none group/cat rounded-md focus-visible:outline-2 focus-visible:outline-orange-600"
                           >
-                            <h3 className="text-xs md:text-sm font-black uppercase tracking-wider text-slate-800 dark:text-slate-100 flex items-center gap-2 group-hover/cat:text-orange-600 transition-colors">
+                            <span className="min-w-0 flex flex-wrap items-center gap-2 group-hover/cat:text-orange-600 transition-colors">
                               <span className="text-sm md:text-base">
                                 {getCategoryEmoji(category)}
                               </span>
                               <span>{category}</span>
-                              <span className="text-[10px] text-slate-400 font-bold normal-case ml-1 px-2 py-1 bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded">
+                              <span className="text-[length:max(11px,0.6875rem)] text-slate-600 dark:text-slate-300 font-bold normal-case ml-1 px-2 py-1 bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded">
                                 {collapsedCategories[category]
                                   ? "Tap to expand"
                                   : "Tap to collapse"}
                               </span>
-                            </h3>
-                            <div className="flex items-center gap-2">
-                              <span className="text-[10px] font-mono font-bold text-slate-400 px-2 py-0.5 bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-full">
+                            </span>
+                            <span className="flex shrink-0 items-center gap-2">
+                              <span className="text-[length:max(11px,0.6875rem)] font-mono font-bold text-slate-600 dark:text-slate-300 px-2 py-0.5 bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-full">
                                 {itemsUnderCategory.length}{" "}
                                 {itemsUnderCategory.length === 1
                                   ? "item"
@@ -8942,8 +8948,9 @@ function StoreInfoScreen({
                               <ChevronDown
                                 className={`w-4 h-4 text-slate-400 transition-transform duration-300 ${collapsedCategories[category] ? "" : "rotate-180"}`}
                               />
-                            </div>
-                          </div>
+                            </span>
+                          </button>
+                          </h3>
 
                           {!collapsedCategories[category] ? (
                             <motion.div
@@ -8975,21 +8982,23 @@ function StoreInfoScreen({
                               ))}
                             </motion.div>
                           ) : (
-                            <div
+                            <button
+                              type="button"
+                              aria-label={`Expand ${category} dishes`}
                               onClick={() =>
                                 setCollapsedCategories((prev) => ({
                                   ...prev,
                                   [category]: false,
                                 }))
                               }
-                              className="py-4 text-center bg-slate-50/50 dark:bg-slate-900/30 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors cursor-pointer"
+                              className="w-full min-h-[44px] py-4 text-center bg-slate-50/50 dark:bg-slate-900/30 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 hover:text-slate-800 dark:hover:text-white transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-orange-600"
                             >
                               📁 {itemsUnderCategory.length}{" "}
                               {itemsUnderCategory.length === 1
                                 ? "dish is"
                                 : "dishes are"}{" "}
                               collapsed. Click to expand.
-                            </div>
+                            </button>
                           )}
                         </div>
                       );
