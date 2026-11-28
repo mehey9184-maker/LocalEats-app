@@ -123,8 +123,8 @@ try{
     const guide=page.getByRole('dialog',{name:'Pickup app guide'});
     // Fresh contexts always owe the initial guide. Wait for its scheduled appearance
     // and use its actual Escape handler, rather than race isVisible before mount.
-    await guide.waitFor({state:'visible',timeout:15000});
-    await page.keyboard.press('Escape');await guide.waitFor({state:'hidden'});
+    await guide.getByRole('button',{name:'Close guide',exact:true}).waitFor({state:'visible',timeout:15000});
+    await page.keyboard.press('Escape');await guide.waitFor({state:'detached'});
     assert.equal(await page.evaluate(()=>localStorage.getItem('localeats_tour_seen')),'true');
     assert.equal(await page.evaluate(()=>localStorage.getItem('localeats_interactive_tour_seen')),'true');
     const card=name=>page.getByRole('button',{name:new RegExp('^Fixture '+name+' Kitchen\\.')});
