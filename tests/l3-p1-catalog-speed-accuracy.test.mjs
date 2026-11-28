@@ -196,7 +196,9 @@ test("same-location Home refresh does not replace a full shop list with a partia
  assert.match(handler,/if\(generation!==catalogGeneration\.current\)return/);
  assert.match(handler,/if\(sameLocation\)return/);
  assert.match(handler,/setShops\(partial\.shops\)/);
- const preceding=app.slice(entry-1100,entry);
+ const start=app.lastIndexOf("const fetchShopsData = useCallback",entry);
+ assert.ok(start>=0 && start<entry);
+ const preceding=app.slice(start,entry);
  assert.match(preceding,/const sameLocation=!!key && key===displayedCatalogKeyRef\.current/);
  assert.match(preceding,/if\(!sameLocation\)\{/);
 });
