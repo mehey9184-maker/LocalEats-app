@@ -97,7 +97,8 @@ try{
     assert.equal(visualTheme.saved,String(theme==='dark'),'Actual persisted app theme must match requested theme');
     if(state!=='blocked'&&state!=='home'){
       assert.ok(visualTheme.searchBackground,'Menu search style missing');
-      const rgb=visualTheme.searchBackground.match(/[0-9.]+/g)?.slice(0,3).map(Number);
+      const rgb=await page.evaluate(color=>{const canvas=document.createElement('canvas');canvas.width=1;canvas.height=1;const ctx=canvas.getContext('2d',{colorSpace:'srgb'});if(!ctx||!CSS.supports('color',color))throw Error('Cannot measure computed CSS colour');ctx.fillStyle=color;ctx.fillRect(0,0,1,1);const pixel=ctx.getImageData(0,0,1,1).data;if(pixel[3]!==255)throw Error('Menu background not opaque');return Array.from(pixel.slice(0,3));},visualTheme.searchBackground);
+      visualTheme.searchBackgroundRGB=rgb;
       assert.ok(rgb?.length===3,'Computed menu background unavailable');
       assert.equal(rgb.reduce((a,b)=>a+b,0)<384,theme==='dark','Actual computed menu search background must match theme');
     }
