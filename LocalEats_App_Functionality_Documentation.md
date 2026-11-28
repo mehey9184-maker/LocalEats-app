@@ -229,3 +229,11 @@ Validation: focused policy/render tests plus complete Node test suite, TypeScrip
 
 ## Brand-02 — LocalEats Pin & Plate adoption (2026-11-28, draft)
 Founder approved Option B for both Customer and Merchant. Replace only the reusable LocalEatsLogo symbol and browser-tab favicon, using the identical five paths and #C2410C from the Brand-01 archive. Preserve component props, existing wordmark, dimensions, containers, theme, navigation and functionality. Inline geometry avoids extra app-shell requests; unique React IDs prevent duplicate SVG clip/gradient identifiers. No changes to merchant uploads, order/payment/API/auth behavior, service workers, installed PWA PNGs, push icons, QR/print assets or Production. Those surfaces require a separate coordinated asset/cache/QR acceptance pass. Static contract: `node --test tests/brand-signature-v1.test.mjs`. Visual and CI acceptance remain required before merge; do not imply a release.
+
+
+## Brand-02B — Pin & Plate asset parity (2026-11-28; stacked draft)
+Stacked on Brand-02A. Both apps use the founder-selected five-path orange mark. PNGs are 4x supersampled rasterizations of the SVG. Customer static and generated manifests retain install identity and reference correctly sized PNGs. The legacy cache version advances only within its owned shell namespace; Workbox includes brand static assets. Notification handler, QR payload, permissions, API, payment, order, Firebase and auth behavior remain unchanged. Shop-uploaded images remain untouched. OS/browser controls existing installed icon refresh. Production and all earlier release blockers remain unchanged. Dedicated visual, offline and QR acceptance is required before merge.
+
+
+### Brand-02B acceptance correction
+Run 46181364803 passed asset tests and build but rejected text extent 245.958 within 240-unit viewBox. Keep exact outer dimensions and x/y placement; use font size 32 and SVG textLength 164 with spacingAndGlyphs. Cache regression fixture now explicitly preserves current v3 shell and evicts obsolete v1/v2 plus private API caches. It still preserves Workbox and unrelated caches and forbids replaying private data. Dedicated visual rerun and inherited regression workflow required on same head.

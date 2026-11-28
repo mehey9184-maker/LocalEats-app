@@ -10,7 +10,7 @@
  *  3. Automated cache self-cleaning.
  */
 
-const CACHE_NAME_APP_SHELL = 'localeats-app-shell-v2';
+const CACHE_NAME_APP_SHELL = 'localeats-app-shell-v3';
 // Legacy private API cache is intentionally retired; never persist authenticated responses.
 
 // Standard assets constituting the core App Shell structure
@@ -21,6 +21,13 @@ const STATIC_ASSETS = [
   '/logo.png?v=2',
   '/manifest.json',
   '/manifest.json?v=2',
+  '/manifest.json?v=3',
+  '/localeats-brand-v1.svg',
+  '/pwa-icon-192.png',
+  '/pwa-icon-512.png',
+  '/apple-touch-icon.png',
+  '/icon-192.png',
+  '/badge-72.png',
   '/version.json'
 ];
 

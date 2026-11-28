@@ -67,7 +67,9 @@ export const LocalEatsLogo: React.FC<LocalEatsLogoProps> = ({
             y="44"
             fontFamily="system-ui, -apple-system, sans-serif"
             fontWeight="800"
-            fontSize="34"
+            fontSize="32"
+            textLength="164"
+            lengthAdjust="spacingAndGlyphs"
             letterSpacing="-0.5"
             className="fill-slate-900 dark:fill-white transition-colors duration-200"
           >
