@@ -17,6 +17,7 @@ export default defineConfig(() => {
         injectRegister: 'inline',
         injectManifest: {
           maximumFileSizeToCacheInBytes: 6000000,
+          globPatterns: ['**/*.{js,css,html}', 'localeats-brand-v1.svg', 'logo.png', 'pwa-icon-192.png', 'pwa-icon-512.png', 'apple-touch-icon.png', 'icon-192.png', 'badge-72.png', 'manifest.json'],
         },
         manifest: {
           id: "/",
