@@ -237,3 +237,7 @@ Stacked on Brand-02A. Both apps use the founder-selected five-path orange mark. 
 
 ### Brand-02B acceptance correction
 Run 46181364803 passed asset tests and build but rejected text extent 245.958 within 240-unit viewBox. Keep exact outer dimensions and x/y placement; use font size 32 and SVG textLength 164 with spacingAndGlyphs. Cache regression fixture now explicitly preserves current v3 shell and evicts obsolete v1/v2 plus private API caches. It still preserves Workbox and unrelated caches and forbids replaying private data. Dedicated visual rerun and inherited regression workflow required on same head.
+
+
+## UX-01B measured visual defects (2026-11-28; draft)
+UX-01A audit #282: Customer 46182533720, Merchant 46182536825 passed 4 capture jobs and produced 96 screenshots. All metrics inspected across original and branded variants. Customer cart label clipped at 768/1440 both themes; shortened visible wording to View cart without changing accessible name or estimate. Login password toggle measured 18px at 320; explicit 44px square hit area, focus outline and password input clearance. No login or cart behavior changes. Test workflow captures same fixture before and after; strict after assertions for measured defects. Remaining target-size candidates and full shell overlap require independent evidence; no blanket compliance claim. No Production, merge, security, live data or paid resources.
