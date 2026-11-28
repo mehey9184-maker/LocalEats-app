@@ -8771,14 +8771,17 @@ function StoreInfoScreen({
                   <input
                     type="text"
                     placeholder={`Search dishes at ${shop.name}...`}
+                    aria-label={`Search dishes at ${shop.name}`}
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-10 md:pl-12 pr-10 py-3 md:py-4 bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl text-[10px] md:text-xs font-bold outline-none transition-all focus:ring-2 focus:ring-orange-600/20"
+                    className="w-full min-h-[44px] pl-10 md:pl-12 pr-12 py-3 md:py-4 bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl text-[length:max(12px,0.75rem)] font-bold outline-none transition-all focus:ring-2 focus:ring-orange-600/20"
                   />
                   {searchQuery && (
                     <button
+                      type="button"
+                      aria-label="Clear menu search"
                       onClick={() => setSearchQuery("")}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                      className="absolute right-0 top-1/2 -translate-y-1/2 size-[44px] flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 focus-visible:outline-2 focus-visible:outline-orange-600"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -8786,16 +8789,18 @@ function StoreInfoScreen({
                 </div>
 
                 {/* Sort by Price Controls */}
-                <div className="flex items-center justify-between sm:justify-start gap-1 bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 p-1.5 rounded-2xl shrink-0">
+                <div role="group" aria-label="Sort menu by price" className="flex flex-wrap items-center justify-between sm:justify-start gap-1 bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 p-1.5 rounded-2xl shrink-0">
                   <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 px-2 hidden sm:inline-flex items-center gap-1">
                     <ArrowUpDown className="w-3.5 h-3.5 text-orange-600" /> Price:
                   </span>
                   <button
+                    type="button"
+                    aria-pressed={priceSort === "default"}
                     onClick={() => {
                       setPriceSort("default");
                       if ("vibrate" in navigator) navigator.vibrate(5);
                     }}
-                    className={`px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                    className={`min-h-[44px] min-w-[44px] px-2 py-2 rounded-xl text-[length:max(12px,0.75rem)] font-bold uppercase tracking-normal transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-orange-600 ${
                       priceSort === "default"
                         ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm border border-slate-200/60 dark:border-slate-700 font-black"
                         : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
@@ -8804,11 +8809,13 @@ function StoreInfoScreen({
                     All
                   </button>
                   <button
+                    type="button"
+                    aria-pressed={priceSort === "low-to-high"}
                     onClick={() => {
                       setPriceSort("low-to-high");
                       if ("vibrate" in navigator) navigator.vibrate(5);
                     }}
-                    className={`px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1 ${
+                    className={`min-h-[44px] min-w-[44px] px-2 py-2 rounded-xl text-[length:max(12px,0.75rem)] font-bold uppercase tracking-normal transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-orange-600 flex items-center gap-1 ${
                       priceSort === "low-to-high"
                         ? "bg-orange-600 text-white shadow-md shadow-orange-600/20 font-black"
                         : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
@@ -8819,11 +8826,13 @@ function StoreInfoScreen({
                     <span>Low → High</span>
                   </button>
                   <button
+                    type="button"
+                    aria-pressed={priceSort === "high-to-low"}
                     onClick={() => {
                       setPriceSort("high-to-low");
                       if ("vibrate" in navigator) navigator.vibrate(5);
                     }}
-                    className={`px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1 ${
+                    className={`min-h-[44px] min-w-[44px] px-2 py-2 rounded-xl text-[length:max(12px,0.75rem)] font-bold uppercase tracking-normal transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-orange-600 flex items-center gap-1 ${
                       priceSort === "high-to-low"
                         ? "bg-orange-600 text-white shadow-md shadow-orange-600/20 font-black"
                         : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
