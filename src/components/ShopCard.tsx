@@ -403,10 +403,10 @@ export const MenuItemCard = memo(
 
             <button
               type="button"
-              className={`h-9 min-w-0 max-w-full px-3.5 rounded-xl flex items-center justify-center gap-1.5 whitespace-nowrap shadow-sm transition-[color,background-color,border-color,box-shadow,filter,scale,transform] duration-100 motion-reduce:transition-none text-[11px] font-black uppercase tracking-wider ${
+              className={`h-9 min-h-[44px] min-w-[44px] max-w-full px-3.5 rounded-xl flex items-center justify-center gap-1.5 whitespace-nowrap shadow-sm transition-[color,background-color,border-color,box-shadow,filter,scale,transform] duration-100 motion-reduce:transition-none text-[11px] font-black uppercase tracking-wider ${
                 isUnavailable
                   ? "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 cursor-not-allowed"
-                  : "bg-orange-600 text-white shadow-orange-600/20 group-hover:bg-orange-700 active:scale-95 active:brightness-90 motion-reduce:active:scale-100 cursor-pointer"
+                  : "bg-[#C2410C] text-white shadow-orange-600/20 group-hover:bg-[#9A3412] active:scale-95 active:brightness-90 motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700 dark:focus-visible:outline-orange-400 cursor-pointer"
               }`}
             >
               <span>
