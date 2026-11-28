@@ -200,3 +200,23 @@ test("same-location Home refresh does not replace a full shop list with a partia
  assert.match(preceding,/const sameLocation=!!key && key===displayedCatalogKeyRef\.current/);
  assert.match(preceding,/if\(!sameLocation\)\{/);
 });
+
+
+for(const mode of ["public","nearby"]){
+ test(mode+" reconnect invalidates a still-fresh cached catalog and stale in-flight generation",async()=>{
+  let price=25,listingReads=0,hold=false,release=()=>{},started=()=>{};
+  const point={lat:-26.01,lng:28.19};
+  const src={shops:async()=>{listingReads++;return {shops:[{...shop("reconnect"),distance_km:1}]};},menu:async()=>{const captured=price;if(hold){started();await new Promise(resolve=>{release=resolve;});}return {menu_items:[{...item,price:captured}]};}};
+  const reader=mode==="public"?createPublicBrowseCatalogReader(src,mapPickupShop):createNearbyCatalogReader(src,mapPickupShop);
+  const read=options=>mode==="public"?reader(options):reader(point,options);
+  assert.equal((await read({})).shops[0].menu[0].price,25);
+  assert.equal((await read({})).shops[0].menu[0].price,25);assert.equal(listingReads,1);
+  reader.invalidate();price=31;
+  assert.equal((await read({})).shops[0].menu[0].price,31);assert.equal(listingReads,2);
+  hold=true;let progress=0;const entered=new Promise(resolve=>{started=resolve;});
+  const old=read({force:true,onProgress:()=>progress++});const oldOutcome=assert.rejects(old,/superseded/);
+  await entered;reader.invalidate();hold=false;price=39;
+  assert.equal((await read({})).shops[0].menu[0].price,39);release();await oldOutcome;
+  assert.equal(progress,0);assert.equal((await read({})).shops[0].menu[0].price,39);assert.equal(listingReads,4);
+ });
+}
