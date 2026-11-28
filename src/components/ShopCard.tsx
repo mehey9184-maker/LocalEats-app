@@ -379,7 +379,7 @@ export const MenuItemCard = memo(
                 {item.name}
               </h4>
             </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-2 leading-relaxed">
+            <p className="text-[12px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-2 leading-relaxed">
               {item.description || "No item description available."}
             </p>
             {item.dietary_tags && item.dietary_tags.length > 0 && (
@@ -405,7 +405,7 @@ export const MenuItemCard = memo(
               type="button"
               className={`h-9 min-w-0 max-w-full px-3.5 rounded-xl flex items-center justify-center gap-1.5 whitespace-nowrap shadow-sm transition-[color,background-color,border-color,box-shadow,filter,scale,transform] duration-100 motion-reduce:transition-none text-[11px] font-black uppercase tracking-wider ${
                 isUnavailable
-                  ? "bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500 cursor-not-allowed"
+                  ? "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 cursor-not-allowed"
                   : "bg-orange-600 text-white shadow-orange-600/20 group-hover:bg-orange-700 active:scale-95 active:brightness-90 motion-reduce:active:scale-100 cursor-pointer"
               }`}
             >
