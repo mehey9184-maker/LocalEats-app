@@ -150,18 +150,6 @@ export function CheckoutScreen({
     }
   });
 
-  const isCardMachineIntegrationEnabled = useMemo(() => {
-    const primaryShopId = cart.length > 0 ? cart[0].shopId : shops[0]?.id || "";
-    const pShop = shops.find((s) => s.id === primaryShopId);
-    if (!pShop) return false;
-    return (
-      localStorage.getItem("localeats_card_machine_enabled_" + pShop.id) === "true" ||
-      (pShop as any).card_machine_enabled === true ||
-      (pShop as any).card_machine_enabled === "true"
-    );
-  }, [shops, cart]);
-
-  const [cardHolder, setCardHolder] = useState(userProfile?.fullName || "");
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [isCartSummaryExpanded, setIsCartSummaryExpanded] = useState(false);
@@ -247,43 +235,6 @@ export function CheckoutScreen({
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
-  const [cardNumber, setCardNumber] = useState("");
-  const [cardExpiry, setCardExpiry] = useState("");
-  const [cardCvv, setCardCvv] = useState("");
-
-  const [savedCards, setSavedCards] = useState<Array<{ id: string; cardHolder: string; cardNumber: string; expiry: string; cardType: string }>>(() => {
-    try {
-      const cached = localStorage.getItem("localeats_saved_cards");
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch (_) {}
-    return [
-      { id: "c1", cardHolder: userProfile?.fullName || "LOCAL CUSTOMER", cardNumber: "•••• •••• •••• 4242", expiry: "08/28", cardType: "Visa" },
-      { id: "c2", cardHolder: userProfile?.fullName || "LOCAL CUSTOMER", cardNumber: "•••• •••• •••• 8819", expiry: "12/29", cardType: "Mastercard" },
-    ];
-  });
-  const [selectedSavedCardId, setSelectedSavedCardId] = useState<string>("c1");
-  const [saveCardForFuture, setSaveCardForFuture] = useState<boolean>(true);
-
-  useEffect(() => {
-    if (selectedSavedCardId && selectedSavedCardId !== "new") {
-      const found = savedCards.find((c) => c.id === selectedSavedCardId);
-      if (found) {
-        setCardHolder(found.cardHolder);
-        setCardNumber(found.cardNumber);
-        setCardExpiry(found.expiry);
-        setCardCvv("•••");
-      }
-    } else if (selectedSavedCardId === "new") {
-      setCardHolder(userProfile?.fullName || "");
-      setCardNumber("");
-      setCardExpiry("");
-      setCardCvv("");
-    }
-  }, [selectedSavedCardId]);
-
   const [userOrderCount, setUserOrderCount] = useState<number>(() => {
     try {
       const cached = localStorage.getItem("cached_orders");
@@ -357,9 +308,6 @@ export function CheckoutScreen({
     const resolvedPhone = userProfile?.phone || cachedProfile?.phone;
     if (!customerPhone.trim() && resolvedPhone) {
       setCustomerPhone(resolvedPhone);
-    }
-    if (!cardHolder.trim() && resolvedName) {
-      setCardHolder(resolvedName);
     }
   }, [userProfile]);
 
@@ -1225,18 +1173,6 @@ export function CheckoutScreen({
       return;
     }
 
-    // Validation Gate: Enforce Card Details for Credit/Debit Card payments
-    if (paymentMethod === "card_machine") {
-      if (!cardHolder.trim() || cardNumber.replace(/\s/g, "").length < 16 || cardExpiry.length < 5 || cardCvv.length < 3) {
-        setLoading(false);
-        setNotification({
-          message: "Please enter complete, valid credit card credentials to securely authenticate card payment.",
-          type: "error",
-        });
-        return;
-      }
-    }
-
     // Append cash change details into instructions beautifully for rider dispatcher
     let finalDeliveryInstructions = "";
     if (paymentMethod === "cash") {
@@ -1248,12 +1184,8 @@ export function CheckoutScreen({
             : `Needs change for ${cashChangeOption}`;
       finalDeliveryInstructions = `[CASH CHANGE REQUEST: ${changeStr}]`;
     } else if (paymentMethod === "card_machine") {
-      const cleanNum = cardNumber.replace(/\s/g, "");
-      const maskedCard = `${cleanNum.slice(0, 4)} ${cleanNum.slice(4, 6)}•• •••• ${cleanNum.slice(-4)}`;
-      const terminalIdVal = localStorage.getItem("localeats_card_machine_terminal_id_" + primaryShop.id) || "POS-TERM-101";
-      const brandVal = localStorage.getItem("localeats_card_machine_brand_" + primaryShop?.id) || "Yoco Go";
-      
-      finalDeliveryInstructions = `[CARD_MACHINE_PAYMENT: Holder: ${cardHolder.trim()}, Card: ${maskedCard}, Exp: ${cardExpiry}, CVV: ${cardCvv}, Terminal: ${terminalIdVal}, Brand: ${brandVal}]`;
+      // Physical terminal payment only; never serialize payment credentials.
+      finalDeliveryInstructions = "[PAY_AT_SHOP: CARD_TERMINAL]";
     }
 
     // Append promo code tagging into delivery instructions for backend once-per-client tracking
@@ -1406,27 +1338,6 @@ export function CheckoutScreen({
       }
         if (orderNotes.trim()) {
           localStorage.setItem("localeats_last_order_notes", orderNotes.trim());
-        }
-
-        // Save new card details securely for future 1-tap checkout if requested
-        if (paymentMethod === "card_machine" && selectedSavedCardId === "new" && saveCardForFuture && cardNumber.trim()) {
-          try {
-            const rawDigits = cardNumber.replace(/\D/g, "");
-            if (rawDigits.length >= 12) {
-              const last4 = rawDigits.slice(-4);
-              const cardType = rawDigits.startsWith("4") ? "Visa" : "Mastercard";
-              const newCardObj = {
-                id: "c_" + Date.now(),
-                cardHolder: cardHolder.trim() || userProfile?.fullName || "LOCAL CUSTOMER",
-                cardNumber: `•••• •••• •••• ${last4}`,
-                expiry: cardExpiry || "12/28",
-                cardType,
-              };
-              const updatedSavedCards = [...savedCards, newCardObj];
-              setSavedCards(updatedSavedCards);
-              localStorage.setItem("localeats_saved_cards", JSON.stringify(updatedSavedCards));
-            }
-          } catch (e) {}
         }
 
         // Calculate proportional discount per item to persist exact client payments into database
@@ -1687,11 +1598,11 @@ export function CheckoutScreen({
           <div className="flex items-center justify-between text-xs max-w-lg mx-auto">
             <div className="flex items-center gap-1.5 font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">
               <Sparkles className="w-3.5 h-3.5 text-orange-500 animate-pulse" />
-              <span>Checkout Momentum</span>
+              <span>Checkout progress</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/20 shadow-xs">
-                {goalGradientPercent}% Complete
+                {goalGradientPercent}% ready
               </span>
               <span className="text-[10px] font-black text-slate-400">
                 {currentStep === 1 ? "Step 2 of 4" : currentStep === 2 ? "Step 3 of 4" : "Step 4 of 4"}
@@ -1721,12 +1632,12 @@ export function CheckoutScreen({
 
             {/* Milestone 2: Delivery */}
             <button
-              type="button"
+              type="button" aria-current={currentStep === 1 ? "step" : undefined}
               onClick={() => {
                 setCurrentStep(1);
                 triggerHaptic(5);
               }}
-              className="flex flex-col items-center text-center cursor-pointer transition-transform active:scale-95"
+              className="min-h-[44px] min-w-0 flex flex-col items-center text-center cursor-pointer transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-orange-600 rounded-md"
             >
               <div
                 className={`size-6 rounded-full flex items-center justify-center text-[10px] font-black transition-all mb-1 ${
@@ -1740,7 +1651,7 @@ export function CheckoutScreen({
                 {currentStep > 1 ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : "2"}
               </div>
               <span
-                className={`text-[9px] uppercase tracking-tight truncate max-w-full ${
+                className={`text-[length:max(11px,0.6875rem)] uppercase tracking-tight break-words max-w-full ${
                   currentStep === 1
                     ? "font-black text-orange-600 dark:text-orange-400"
                     : currentStep > 1
@@ -1748,13 +1659,13 @@ export function CheckoutScreen({
                       : "font-bold text-slate-400"
                 }`}
               >
-                2. Pickup details
+                2. Details
               </span>
             </button>
 
             {/* Milestone 3: Payment */}
             <button
-              type="button"
+              type="button" aria-current={currentStep === 2 ? "step" : undefined}
               onClick={() => {
                 if (currentStep > 1) {
                   setCurrentStep(2);
@@ -1763,7 +1674,7 @@ export function CheckoutScreen({
                   handleNextToStep2();
                 }
               }}
-              className="flex flex-col items-center text-center cursor-pointer transition-transform active:scale-95"
+              className="min-h-[44px] min-w-0 flex flex-col items-center text-center cursor-pointer transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-orange-600 rounded-md"
             >
               <div
                 className={`size-6 rounded-full flex items-center justify-center text-[10px] font-black transition-all mb-1 ${
@@ -1777,7 +1688,7 @@ export function CheckoutScreen({
                 {currentStep > 2 ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : "3"}
               </div>
               <span
-                className={`text-[9px] uppercase tracking-tight truncate max-w-full ${
+                className={`text-[length:max(11px,0.6875rem)] uppercase tracking-tight break-words max-w-full ${
                   currentStep === 2
                     ? "font-black text-orange-600 dark:text-orange-400"
                     : currentStep > 2
@@ -1791,7 +1702,7 @@ export function CheckoutScreen({
 
             {/* Milestone 4: Review & Place */}
             <button
-              type="button"
+              type="button" aria-current={currentStep === 3 ? "step" : undefined} aria-label="4. Review pickup quote"
               onClick={() => {
                 if (currentStep === 3) return;
                 if (paymentMethod) {
@@ -1801,7 +1712,7 @@ export function CheckoutScreen({
                   handleNextToStep3();
                 }
               }}
-              className="flex flex-col items-center text-center cursor-pointer transition-transform active:scale-95"
+              className="min-h-[44px] min-w-0 flex flex-col items-center text-center cursor-pointer transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-orange-600 rounded-md"
             >
               <div
                 className={`size-6 rounded-full flex items-center justify-center text-[10px] font-black transition-all mb-1 ${
@@ -1813,7 +1724,7 @@ export function CheckoutScreen({
                 4
               </div>
               <span
-                className={`text-[9px] uppercase tracking-tight truncate max-w-full ${
+                className={`text-[length:max(11px,0.6875rem)] uppercase tracking-tight break-words max-w-full ${
                   currentStep === 3
                     ? "font-black text-orange-600 dark:text-orange-400"
                     : "font-bold text-slate-400"
@@ -2507,7 +2418,7 @@ export function CheckoutScreen({
                   </h5>
                   <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-400 font-bold mt-1">
                     You have selected <span className="text-orange-600 dark:text-orange-400 font-extrabold uppercase">Counter Pickup</span>. 
-                    This means you will collect the food yourself, and you will simply <span className="font-black underline decoration-orange-500 underline-offset-2">swipe your bank card</span> or pay cash at the store counter when you arrive.
+                    Collect your food and pay at the shop when you arrive. Card payment depends on the shop having a physical terminal.
                   </p>
                 </div>
               </div>
@@ -2944,7 +2855,7 @@ export function CheckoutScreen({
           </section>}
 
           {/* SECTION 6: Payment Method & Cash change Chip Request */}
-          <section ref={paymentMethodSectionRef} className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-850 p-4 rounded-3xl shadow-sm space-y-4">
+          <section ref={paymentMethodSectionRef} aria-label="Payment at the shop" className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-850 p-4 rounded-3xl shadow-sm space-y-4">
             <h3 className="text-xs font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 flex items-center gap-1.5">
               <CreditCard className="w-4 h-4 text-orange-500" />
               Settlement Method
@@ -2957,15 +2868,14 @@ export function CheckoutScreen({
               >
                 <span className="text-lg shrink-0">💵</span>
                 <p className="text-xs font-black tracking-tight leading-snug">
-                  Local COD Supported! Pay cash right at your door with complete
-                  peace of mind.
+                  {deliveryType === "collection" ? "Pay at the shop when collecting your food." : "Local COD supported. Pay cash at your door."}
                 </p>
               </div>
             )}
 
             <div className="flex flex-col gap-2.5">
               <label
-                className={`flex items-center justify-between p-3.5 rounded-2xl border-2 cursor-pointer transition-all ${
+                className={`flex items-center justify-between p-3.5 rounded-2xl border-2 cursor-pointer transition-all gap-2 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-orange-600 ${
                   isCoaDisabled
                     ? "opacity-50 cursor-not-allowed border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/20"
                     : paymentMethod === "cash"
@@ -3000,11 +2910,7 @@ export function CheckoutScreen({
                   <div className="text-left flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <p className="text-slate-950 dark:text-white text-sm font-black uppercase tracking-tight">
-                        {isCashTrustActive
-                          ? "Cash on Arrival (COA)"
-                          : deliveryType === "collection"
-                            ? "Pay Cash at Counter"
-                            : "Cash on Delivery (COD)"}
+                        {deliveryType === "collection" ? "Cash at the counter" : isCashTrustActive ? "Cash on Arrival (COA)" : "Cash on Delivery (COD)"}
                       </p>
                       {isCashTrustActive && userOrderCount === 0 && (
                         <span className="bg-emerald-600 text-white text-[10px] whitespace-nowrap font-black px-2 py-1 rounded uppercase tracking-wider animate-pulse shrink-0">
@@ -3012,11 +2918,11 @@ export function CheckoutScreen({
                         </span>
                       )}
                     </div>
-                    <p className="text-slate-400 text-[10px] font-bold tracking-tight">
+                    <p className="text-slate-600 dark:text-slate-300 text-[length:max(12px,0.75rem)] font-medium tracking-tight">
                       {isCoaDisabled
                         ? "COA limit of R350 exceeded for returning users."
                         : deliveryType === "collection"
-                          ? "Pay cash directly to the shop assistant at the counter when you retrieve your order."
+                          ? "Pay cash when collecting your food. No online payment."
                           : isCashTrustActive
                             ? "Pay safely with cash or mobile wallet when rider arrives at your door."
                             : "Pay cash directly to the delivery rider at your door."}
@@ -3045,37 +2951,33 @@ export function CheckoutScreen({
                       setPaymentMethod("cash");
                     }
                   }}
-                  className="hidden"
+                  className="sr-only"
                 />
               </label>
 
               {deliveryType === "collection" && (
                 <label
-                  className={`flex items-center justify-between p-3.5 rounded-2xl border-2 cursor-pointer transition-all ${paymentMethod === "card_machine" ? "border-orange-500 bg-orange-500/5 dark:bg-orange-500/10" : "border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900/50"}`}
+                  className={`flex items-center justify-between p-3.5 rounded-2xl border-2 cursor-pointer transition-all gap-2 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-orange-600 ${paymentMethod === "card_machine" ? "border-orange-500 bg-orange-500/5 dark:bg-orange-500/10" : "border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900/50"}`}
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
                     <div
-                      className={`size-9 rounded-full flex items-center justify-center ${paymentMethod === "card_machine" ? "bg-orange-600 text-white" : "bg-slate-100 dark:bg-slate-800 text-slate-500"}`}
+                      className={`size-9 shrink-0 rounded-full flex items-center justify-center ${paymentMethod === "card_machine" ? "bg-orange-600 text-white" : "bg-slate-100 dark:bg-slate-800 text-slate-500"}`}
                     >
                       <CreditCard className="w-4 h-4" />
                     </div>
-                    <div className="text-left">
+                    <div className="min-w-0 text-left">
                       <p className="text-slate-950 dark:text-white text-sm font-black uppercase tracking-tight">
-                        {isCardMachineIntegrationEnabled 
-                          ? "Direct Card Terminal Sync" 
-                          : "Pay by Card on Arrival (Swipe at Counter)"}
+                        Card at the counter
                       </p>
-                      <p className="text-slate-400 text-[10px] font-bold tracking-tight">
-                        {isCardMachineIntegrationEnabled 
-                          ? "Sync payment with shop's connected card terminal machine" 
-                          : "Simply swipe or tap your credit/debit card on the shop's terminal machine when you arrive to fetch your food."}
+                      <p className="text-slate-600 dark:text-slate-300 text-[length:max(12px,0.75rem)] font-medium tracking-tight">
+                        Pay by card at the shop, where a physical terminal is available.
                       </p>
                     </div>
                   </div>
                   <div
-                    className={`size-5 rounded-full border-2 flex items-center justify-center ${paymentMethod === "card_machine" ? "border-orange-500" : "border-slate-300"}`}
+                    className={`size-5 shrink-0 rounded-full border-2 flex items-center justify-center ${paymentMethod === "card_machine" ? "border-orange-500" : "border-slate-300"}`}
                   >
-                    {false && paymentMethod === "card_machine" && (
+                    {paymentMethod === "card_machine" && (
                       <div className="size-2.5 bg-orange-500 rounded-full animate-scale-in" />
                     )}
                   </div>
@@ -3085,261 +2987,18 @@ export function CheckoutScreen({
                     value="card_machine"
                     checked={paymentMethod === "card_machine"}
                     onChange={() => setPaymentMethod("card_machine")}
-                    className="hidden"
+                    className="sr-only"
                   />
                 </label>
               )}
             </div>
 
             {paymentMethod === "card_machine" && deliveryType === "collection" && (
-              <div className="p-4 bg-slate-50 dark:bg-slate-950 rounded-2xl border border-slate-100 dark:border-slate-800 space-y-4 animate-in slide-in-from-top-2 duration-300">
-                <p className="text-[10px] text-slate-400 font-extrabold uppercase tracking-widest flex items-center gap-1.5">
-                  <CreditCard className="w-3.5 h-3.5 text-primary" />
-                  {isCardMachineIntegrationEnabled ? "Enter Direct Terminal Payment Card Details" : "Enter Credit / Debit Card Payment Details"}
-                </p>
-
-                {/* SAVED CARDS SELECTOR COMPONENT */}
-                {savedCards.length > 0 && (
-                  <div className="space-y-2">
-                    <div className="flex justify-between items-center">
-                      <label className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400 dark:text-slate-500 flex items-center gap-1.5">
-                        <CreditCard className="w-3.5 h-3.5 text-orange-500" />
-                        Select Saved Card for 1-Tap Checkout
-                      </label>
-                      <span className="text-[9px] font-black uppercase text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">
-                        Saved Cards ({savedCards.length})
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {savedCards.map((c) => {
-                        const isSelected = selectedSavedCardId === c.id;
-                        return (
-                          <button
-                            key={c.id}
-                            type="button"
-                            onClick={() => {
-                              setSelectedSavedCardId(c.id);
-                              triggerHaptic(10);
-                            }}
-                            className={`p-3 rounded-2xl border-2 text-left transition-all cursor-pointer flex items-center justify-between ${
-                              isSelected
-                                ? "border-orange-500 bg-orange-500/10 dark:bg-orange-500/20 text-slate-900 dark:text-white shadow-sm"
-                                : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:border-orange-300"
-                            }`}
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <div className={`p-2 rounded-xl text-xs font-black ${isSelected ? "bg-orange-600 text-white" : "bg-slate-100 dark:bg-slate-800 text-slate-500"}`}>
-                                💳
-                              </div>
-                              <div className="min-w-0">
-                                <p className="text-xs font-extrabold font-mono tracking-wider truncate">
-                                  {c.cardNumber}
-                                </p>
-                                <p className="text-[9px] font-bold text-slate-400 uppercase truncate">
-                                  {c.cardType} • Exp: {c.expiry}
-                                </p>
-                              </div>
-                            </div>
-                            {isSelected && (
-                              <span className="text-[9px] font-black uppercase bg-emerald-500 text-white px-2 py-0.5 rounded-full shrink-0">
-                                1-Tap Ready
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
-
-                      {/* Option to add custom new card */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedSavedCardId("new");
-                          triggerHaptic(10);
-                        }}
-                        className={`p-3 rounded-2xl border-2 text-left transition-all cursor-pointer flex items-center gap-2.5 ${
-                          selectedSavedCardId === "new"
-                            ? "border-orange-500 bg-orange-500/10 dark:bg-orange-500/20 text-slate-900 dark:text-white shadow-sm"
-                            : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:border-orange-300"
-                        }`}
-                      >
-                        <div className="p-2 bg-slate-100 dark:bg-slate-800 rounded-xl text-xs font-black">
-                          <Plus className="w-4 h-4 text-orange-500" />
-                        </div>
-                        <div>
-                          <p className="text-xs font-extrabold uppercase">
-                            Use New Card...
-                          </p>
-                          <p className="text-[9px] font-medium text-slate-400">
-                            Enter details manually
-                          </p>
-                        </div>
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {/* VISUAL CREDIT CARD COMPONENT */}
-                <div className="relative h-44 w-full bg-gradient-to-br from-[#1e293b] via-[#334155] to-[#0f172a] rounded-2xl p-5 text-white shadow-xl overflow-hidden flex flex-col justify-between border border-white/10">
-                  {/* Card Background Patterns */}
-                  <div className="absolute right-0 top-0 size-32 bg-primary/10 rounded-full blur-2xl font-sans" />
-                  <div className="absolute left-10 bottom-0 size-24 bg-blue-500/10 rounded-full blur-xl font-sans" />
-
-                  {/* Top Bar: Chip & Brand */}
-                  <div className="flex justify-between items-start">
-                    <div className="flex flex-col gap-1">
-                      {/* Gold Chip Card Logo */}
-                      <div className="w-10 h-7 bg-gradient-to-tr from-yellow-300 to-yellow-500 rounded-md border border-yellow-200/50 flex flex-col justify-around p-1 shadow-inner relative overflow-hidden">
-                        <div className="h-full w-full opacity-40 flex flex-col justify-between">
-                          <div className="flex justify-between"><div className="border border-black flex-1"></div><div className="border border-black flex-1"></div></div>
-                          <div className="flex justify-between"><div className="border border-black flex-1"></div><div className="border border-black flex-1"></div></div>
-                        </div>
-                      </div>
-                      <p className="text-[10px] whitespace-nowrap text-slate-300 uppercase tracking-widest font-black leading-none mt-1">Smart Chip</p>
-                    </div>
-                    {/* Visual Brand Name */}
-                    <div className="text-right">
-                      <p className="font-extrabold text-xs uppercase tracking-widest bg-gradient-to-r from-orange-400 to-pink-500 bg-clip-text text-transparent mb-0.5">LOCAL CARDSECURE</p>
-                      <p className="text-[7px] text-slate-400 font-bold uppercase tracking-wider">Direct Terminal Sync</p>
-                    </div>
-                  </div>
-
-                  {/* Card Number display */}
-                  <div className="my-1">
-                    <p className="font-mono text-base md:text-lg tracking-widest text-[#f8fafc] font-semibold text-center drop-shadow-md">
-                      {cardNumber || "••••  ••••  ••••  ••••"}
-                    </p>
-                  </div>
-
-                  {/* Bottom details: Holder & Expiry */}
-                  <div className="flex justify-between items-end">
-                    <div className="text-left">
-                      <p className="text-[7px] text-slate-400 font-extrabold uppercase tracking-wider leading-none mb-0.5">Cardholder Name</p>
-                      <p className="font-sans text-xs font-black uppercase tracking-wider text-slate-100 cut-text max-w-[180px]">
-                        {cardHolder || "NAME SURNAME"}
-                      </p>
-                    </div>
-                    <div className="flex gap-4">
-                      <div className="text-center">
-                        <p className="text-[7px] text-slate-400 font-extrabold uppercase tracking-wider leading-none mb-0.5">Expires</p>
-                        <p className="font-mono text-xs font-bold text-slate-100">
-                          {cardExpiry || "MM/YY"}
-                        </p>
-                      </div>
-                      <div className="text-center font-sans">
-                        <p className="text-[7px] text-slate-400 font-extrabold uppercase tracking-wider leading-none mb-0.5">CVV</p>
-                        <p className="font-mono text-xs font-bold text-slate-100">
-                          {cardCvv ? "•••" : "000"}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* FORM FIELDS WITH RESPONSIVE BEHAVIOR */}
-                <div className="space-y-3.5">
-                  <div>
-                    <label className="text-[9px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 ml-1">
-                      Cardholder Name
-                    </label>
-                    <input
-                      type="text"
-                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 mt-1 text-xs font-bold text-slate-800 dark:text-slate-200"
-                      placeholder="e.g. John Doe"
-                      value={cardHolder}
-                      onChange={(e) => setCardHolder(e.target.value)}
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 font-sans">
-                    <div>
-                      <label className="text-[9px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 ml-1">
-                        Card Number
-                      </label>
-                      <input
-                        type="text"
-                        maxLength={19}
-                        className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 mt-1 text-xs font-mono font-bold text-slate-800 dark:text-slate-200"
-                        placeholder="e.g. 5231 4452 8890 1204"
-                        value={cardNumber}
-                        onChange={(e) => {
-                          const val = e.target.value.replace(/\D/g, "");
-                          const formatted = val
-                            .replace(/(\d{4})+(?=\d)/g, "$1 ")
-                            .slice(0, 19);
-                          setCardNumber(formatted);
-                        }}
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label className="text-[9px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 ml-1">
-                          Expiry Date
-                        </label>
-                        <input
-                          type="text"
-                          maxLength={5}
-                          className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 mt-1 text-xs font-mono font-bold text-slate-800 dark:text-slate-200 text-center"
-                          placeholder="MM/YY"
-                          value={cardExpiry}
-                          onChange={(e) => {
-                            let val = e.target.value.replace(/\D/g, "");
-                            if (val.length > 2) {
-                              val = val.slice(0, 2) + "/" + val.slice(2, 4);
-                            }
-                            setCardExpiry(val);
-                          }}
-                        />
-                      </div>
-
-                      <div>
-                        <label className="text-[9px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 ml-1">
-                          CVV Code
-                        </label>
-                        <input
-                          type="text"
-                          maxLength={3}
-                          className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 mt-1 text-xs font-mono font-bold text-slate-800 dark:text-slate-200 text-center"
-                          placeholder="***"
-                          value={cardCvv}
-                          onChange={(e) => {
-                            const val = e.target.value.replace(/\D/g, "").slice(0, 3);
-                            setCardCvv(val);
-                          }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {selectedSavedCardId === "new" && (
-                    <div className="pt-1">
-                      <label className="flex items-center gap-2 cursor-pointer p-2 bg-orange-500/10 rounded-xl border border-orange-500/20">
-                        <input
-                          type="checkbox"
-                          checked={saveCardForFuture}
-                          onChange={(e) => setSaveCardForFuture(e.target.checked)}
-                          className="h-4 w-4 rounded border-slate-300 text-orange-600 focus:ring-orange-500 accent-orange-600 cursor-pointer"
-                        />
-                        <span className="text-xs font-extrabold text-orange-900 dark:text-orange-300">
-                          Save card details securely for 1-Tap future checkouts
-                        </span>
-                      </label>
-                    </div>
-                  )}
-                </div>
-
-                <div className="p-3 bg-indigo-50/50 dark:bg-indigo-950/20 rounded-xl border border-indigo-100/50 dark:border-indigo-800/30 flex items-start gap-2">
-                  <span className="text-[11px] leading-none">🔒</span>
-                  <p className="text-[9px] text-indigo-700 dark:text-indigo-400 font-semibold font-sans leading-snug">
-                    Terminal Charge Authorized: By submitting, your payment details are secured on the local point-of-sale queue. The merchant will capture R {totalAmount.toFixed(2)} directly on the connected card machine ({localStorage.getItem("localeats_card_machine_brand_" + primaryShop?.id) || "Yoco Terminal"}).
-                  </p>
-                </div>
-              </div>
+              <p role="status" className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-3 text-sm text-slate-700 dark:text-slate-200">
+                Pay using the shop’s physical card terminal when collecting your food, where available. No online payment or card details required.
+              </p>
             )}
 
-
-            
           </section>
 
           {/* SECTION 6.5: Support Rider with Optional Tip */}
@@ -3720,29 +3379,29 @@ export function CheckoutScreen({
       {/* STICKY FLOATING MOBILE BOTTOM CHECKOUT CTA BAR WITH SMART COLLAPSE */}
       {isCheckoutBannerCollapsed || isCheckoutScrollCollapsed ? (
         /* Minimal Floating Pill Indicator when scrolling down or collapsed */
-        <div 
+        <button type="button" aria-label="Expand checkout bar"
           onClick={() => {
             setIsCheckoutBannerCollapsed(false);
             setIsCheckoutScrollCollapsed(false);
           }}
-          className="fixed bottom-3 right-3 z-[80] md:hidden bg-slate-900/95 backdrop-blur-md text-white border border-slate-700/80 px-3 py-1.5 rounded-full shadow-2xl flex items-center gap-2 cursor-pointer active:scale-95 transition-all"
+          className="fixed min-h-[44px] bottom-3 right-3 z-[80] md:hidden bg-slate-900/95 backdrop-blur-md text-white border border-slate-700/80 px-3 py-1.5 rounded-full shadow-2xl flex items-center gap-2 cursor-pointer active:scale-95 transition-all"
         >
           <span className="text-xs font-black font-mono text-orange-400">
             R {totalAmount.toFixed(2)}
           </span>
           <span className="text-slate-600 text-[10px]">•</span>
-          <div className="bg-orange-600 hover:bg-orange-500 text-white font-extrabold text-[10px] uppercase px-2 py-0.5 rounded-full flex items-center gap-1">
-            <span>Step {currentStep}/3</span>
+          <span className="bg-orange-600 hover:bg-orange-500 text-white font-extrabold text-[10px] uppercase px-2 py-0.5 rounded-full flex items-center gap-1">
+            <span>Step {currentStep + 1}/4</span>
             <ChevronUp className="w-3 h-3" />
-          </div>
-        </div>
+          </span>
+        </button>
       ) : (
         /* Expanded Compact Row Banner */
         <div className="fixed bottom-0 left-0 right-0 z-[80] md:hidden bg-slate-950/95 backdrop-blur-md border-t border-slate-800/80 px-3.5 py-2 shadow-2xl animate-in slide-in-from-bottom duration-200">
           <div className="max-w-xl mx-auto flex items-center justify-between gap-3">
             <div className="flex flex-col min-w-0">
               <span className="text-[10px] whitespace-nowrap font-black uppercase tracking-widest text-slate-400">
-                Total (Step {currentStep}/3)
+                {quotedPickup ? "Quoted" : "Estimate"} (Step {currentStep + 1}/4)
               </span>
               <span className="text-base font-black font-mono text-orange-400 leading-none mt-0.5">
                 R {totalAmount.toFixed(2)}
@@ -3754,7 +3413,7 @@ export function CheckoutScreen({
                 <button
                   type="button"
                   onClick={handleNextToStep2}
-                  className="bg-orange-600 hover:bg-orange-500 active:scale-95 text-white font-black text-[11px] py-2 px-3.5 rounded-xl shadow-md shadow-orange-600/20 uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
+                  className="bg-orange-600 hover:bg-orange-500 active:scale-95 text-white font-black text-[11px] min-h-[44px] py-2 px-3.5 rounded-xl shadow-md shadow-orange-600/20 uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
                 >
                   <span>Proceed</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -3765,7 +3424,7 @@ export function CheckoutScreen({
                 <button
                   type="button"
                   onClick={handleNextToStep3}
-                  className="bg-orange-600 hover:bg-orange-500 active:scale-95 text-white font-black text-[11px] py-2 px-3.5 rounded-xl shadow-md shadow-orange-600/20 uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
+                  className="bg-orange-600 hover:bg-orange-500 active:scale-95 text-white font-black text-[11px] min-h-[44px] py-2 px-3.5 rounded-xl shadow-md shadow-orange-600/20 uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
                 >
                   <span>Final Review</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -3777,7 +3436,7 @@ export function CheckoutScreen({
                   type="button"
                   onClick={handleConfirm}
                   disabled={checkoutActionDisabled}
-                  className={`relative overflow-hidden py-2 px-3.5 rounded-xl font-black text-[11px] uppercase tracking-wider flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer disabled:cursor-not-allowed ${
+                  className={`relative overflow-hidden min-h-[44px] py-2 px-3.5 rounded-xl font-black text-[11px] uppercase tracking-wider flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer disabled:cursor-not-allowed ${
                     checkoutActionDisabled
                       ? "bg-slate-800 text-slate-500 cursor-not-allowed"
                       : "bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-600/20"
@@ -3801,7 +3460,7 @@ export function CheckoutScreen({
               <button
                 type="button"
                 onClick={() => setIsCheckoutBannerCollapsed(true)}
-                className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-white rounded-lg hover:bg-white/10 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-orange-400"
                 title="Collapse checkout bar"
               >
                 <ChevronDown className="w-4 h-4" />
