@@ -22,7 +22,14 @@ try{
   if(customer){
     const explore=page.getByRole('button',{name:'Explore local food',exact:true});
     try{await explore.waitFor({timeout:25000});}catch(e){await capture('blocked-startup');throw e;}
-    await capture('actual-welcome');await explore.click();await page.getByRole('button',{name:'Home',exact:true}).waitFor({timeout:25000});
+    await page.locator('#popia-legal-bar').waitFor();
+    await capture('actual-welcome');
+    const legal=page.locator('#popia-legal-bar');const bounds=await legal.boundingBox();assert.ok(bounds&&bounds.height<=height/2,'Privacy bar exceeds half viewport');
+    await explore.evaluate(e=>e.scrollIntoView({block:'center'}));await explore.click({trial:true});
+    await page.getByRole('button',{name:'Accept',exact:true}).click();
+    assert.equal(await page.evaluate(()=>localStorage.getItem('localeats_popia_consent')),'acknowledged');
+    await page.getByRole('button',{name:'Essential Only',exact:true}).click();
+    await explore.click();await page.getByRole('button',{name:'Home',exact:true}).waitFor({timeout:25000});
     // Observe actual guest shell; startup consent/guide overlays are recorded, not bypassed.
     await capture('actual-guest-home');
   }else{

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useLayoutEffect } from "react";
 import { 
   ShieldAlert, 
   X, 
@@ -35,6 +35,19 @@ export function PopiaLegalDrawer({ onConsentChange }: PopiaLegalDrawerProps) {
     }
   }, [onConsentChange]);
 
+  const legalBar = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const bar = legalBar.current;
+    const root = document.documentElement;
+    if (!bar) return;
+    const measure = () => root.style.setProperty("--localeats-legal-clearance", Math.ceil(bar.getBoundingClientRect().height) + "px");
+    measure();
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    observer?.observe(bar);
+    window.addEventListener("resize", measure);
+    return () => { observer?.disconnect(); window.removeEventListener("resize", measure); root.style.removeProperty("--localeats-legal-clearance"); };
+  }, [hasAcknowledged]);
+
   const handleAcknowledge = () => {
     try {
       localStorage.setItem("localeats_popia_consent", "acknowledged");
@@ -54,9 +67,10 @@ export function PopiaLegalDrawer({ onConsentChange }: PopiaLegalDrawerProps) {
       {!hasAcknowledged && (
         <div 
           id="popia-legal-bar"
-          className="fixed bottom-0 left-0 right-0 z-[999] bg-slate-950/95 backdrop-blur-md text-slate-100 py-3.5 px-6 text-xs flex flex-wrap items-center justify-between gap-3 border-t border-orange-500/20 tracking-wide select-none shadow-xl"
+          ref={legalBar}
+          className="fixed bottom-0 left-0 right-0 z-[999] bg-slate-950/95 backdrop-blur-md text-slate-100 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] px-4 sm:px-6 text-xs flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2 sm:gap-3 border-t border-orange-500/20 tracking-wide select-none shadow-xl max-h-[50dvh] overflow-y-auto"
         >
-          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          <div className="flex items-center gap-2.5 min-w-0 w-full sm:w-auto sm:flex-1">
             <span className="inline-flex items-center justify-center bg-orange-500/20 text-orange-400 p-1.5 rounded-full shrink-0 animate-pulse">
               <ShieldCheck className="w-4 h-4" />
             </span>
@@ -65,7 +79,7 @@ export function PopiaLegalDrawer({ onConsentChange }: PopiaLegalDrawerProps) {
             </p>
           </div>
           
-          <div className="flex items-center gap-3">
+          <div className="flex items-center justify-end gap-3 shrink-0">
             <button 
               id="popia-review-btn"
               onClick={() => setIsOpen(true)}
