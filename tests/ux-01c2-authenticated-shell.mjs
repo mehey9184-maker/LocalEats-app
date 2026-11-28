@@ -94,6 +94,26 @@ try{
       await page.getByRole('button',{name:'Home',exact:true}).waitFor({timeout:25000});
       await capture('home');
       const guide=page.getByRole('dialog',{name:'Pickup app guide'});if(await guide.isVisible())await page.keyboard.press('Escape');
+      // Closed search should never be reachable by keyboard. Capture actual focus state.
+      const search=page.getByRole('button',{name:'Search stores',exact:true});
+      const hiddenSearch=page.locator('#header-search-input');
+      await hiddenSearch.focus();
+      const closedSearchFocusable=await hiddenSearch.evaluate(e=>e===document.activeElement);
+      await search.click();await hiddenSearch.waitFor({state:'visible'});await hiddenSearch.focus();
+      assert.ok(await hiddenSearch.evaluate(e=>e===document.activeElement),'Open search must accept keyboard focus');
+      await page.getByRole('button',{name:'Close search',exact:true}).click();
+      const reachable=[];
+      for(const name of ['Check location','Maybe Later','ENABLE ALERTS']){
+        const control=page.getByRole('button',{name,exact:true}).first();
+        if(!await control.count())continue;
+        await control.evaluate(e=>e.scrollIntoView({block:'center'}));
+        let actionable=true;try{await control.click({trial:true,timeout:1500});}catch{actionable=false;}
+        reachable.push({name,actionable,box:await control.boundingBox()});
+        await page.screenshot({path:join(out,variant+'-scroll-'+name.replaceAll(' ','-')+'-'+width+'-'+theme+'.png'),animations:'disabled'});
+      }
+      await page.evaluate(()=>window.scrollTo(0,0));
+      results.push({width,height,theme,variant,state:'scroll-and-search',closedSearchFocusable,reachable,mutations:[...mutations],errors:[...errors]});
+      await writeFile(join(out,'results.json'),JSON.stringify(results,null,2));
       await page.getByRole('button',{name:'Profile',exact:true}).click();
       await page.waitForTimeout(500);await capture('profile');
       assert.ok(reads.some(r=>r.path==='/api/v1/profiles/me'&&r.authorized),'Real profile read did not reach synthetic fixture');
