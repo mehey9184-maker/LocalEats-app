@@ -24,9 +24,12 @@ for(const [width,height] of [[320,640],[390,844],[1440,900]]){
   const page=await context.newPage();await page.goto(base+'/__brand-fixture');
   await page.evaluate(t=>document.documentElement.classList.toggle('dark',t==='dark'),theme);
   await page.getByRole('img',{name:'LocalEats',exact:true}).first().waitFor();
+  // The actual component animates its fill over 200ms. Finish the transition before measuring, not by relaxing the colour assertion.
+  await page.evaluate(async()=>{await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame); const text=document.querySelector('svg[aria-label=LocalEats] text'); if(text)await Promise.allSettled(text.getAnimations().map(a=>a.finished));});
+  await page.screenshot({path:join(artifacts,'logo-'+width+'-'+theme+'.png')});
   const report=await page.evaluate(()=>{const logos=[...document.querySelectorAll('svg[role=img][aria-label=LocalEats]')];const ids=[...document.querySelectorAll('svg [id]')].map(n=>n.id);return {count:logos.length,unique:new Set(ids).size===ids.length,overflow:document.documentElement.scrollWidth>innerWidth,boxes:logos.map(s=>{const b=s.getBoundingClientRect(),t=s.querySelector('text'),tb=t?.getBBox();return {left:b.left,right:b.right,width:b.width,height:b.height,textEnd:tb?tb.x+tb.width:0,textFill:t?getComputedStyle(t).fill:null,paths:s.querySelectorAll('g[fill="#C2410C"] path').length};})};});
-  assert.equal(report.count,2);assert.ok(report.unique);assert.equal(report.overflow,false);for(const b of report.boxes){assert.ok(b.left>=0&&b.right<=width+1&&b.width>0&&b.height>0);assert.equal(b.paths,5);assert.ok(b.textEnd<=240.5,'wordmark overflows viewBox: '+b.textEnd);if(b.textFill)assert.equal(theme==='dark',b.textFill==='rgb(255, 255, 255)');}
-  await page.screenshot({path:join(artifacts,'logo-'+width+'-'+theme+'.png')});results.push({width,theme,logo:'pass',report});
+  assert.equal(report.count,2);assert.ok(report.unique);assert.equal(report.overflow,false);for(const b of report.boxes){assert.ok(b.left>=0&&b.right<=width+1&&b.width>0&&b.height>0);assert.equal(b.paths,5);assert.ok(b.textEnd<=240.5,'wordmark overflows viewBox: '+b.textEnd);if(b.textFill)assert.equal(theme==='dark',b.textFill==='rgb(255, 255, 255)',JSON.stringify({width,theme,box:b}));}
+  results.push({width,theme,logo:'pass',report});
   
   await context.close();
  }
