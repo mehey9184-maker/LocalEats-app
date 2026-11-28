@@ -47,12 +47,12 @@ test("old API caches are evicted without deleting Workbox or unrelated caches", 
     addEventListener:(type,fn)=>handlers.set(type,fn),
     clients:{claim:async()=>{}}
   };
-  const caches = {keys:async()=>["localeats-api-v2","localeats-app-shell-v1","workbox-precache-v1","localeats-app-shell-v2","other"],delete:async(name)=>{deleted.push(name);return true;}};
+  const caches = {keys:async()=>["localeats-api-v2","localeats-app-shell-v1","workbox-precache-v1","localeats-app-shell-v2","localeats-app-shell-v3","other"],delete:async(name)=>{deleted.push(name);return true;}};
   vm.runInNewContext(worker,{self,caches,fetch:async()=>{},console:{log(){}},Request,Response,URL,Date});
   let promise;
   handlers.get("activate")({waitUntil:p=>{promise=p;}});
   await promise;
-  assert.deepEqual(deleted.sort(),["localeats-api-v2","localeats-app-shell-v1"]);
+  assert.deepEqual(deleted.sort(),["localeats-api-v2","localeats-app-shell-v1","localeats-app-shell-v2"]);
 });
 
 test("offline private API GET fails closed instead of replaying another account's cached response", async () => {
