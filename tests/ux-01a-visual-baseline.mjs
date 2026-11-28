@@ -40,6 +40,19 @@ try{
   assert.equal(writes.length,0,'Unexpected mutation attempt in isolated fixture');
   assert.deepEqual(pageErrors,[],'Browser exception in '+filename);
   assert.equal(metrics.theme,theme);
+  if(process.env.UX_REQUIRE_FIXES==='true'&&scene.name==='navigation'){
+    const label=page.getByText('View cart',{exact:true});await label.waitFor();
+    assert.equal(await label.evaluate(e=>e.scrollWidth>e.clientWidth+1),false,'Cart label must not clip');
+    const box=await label.boundingBox();assert.ok(box&&box.width>0&&box.height>0);
+    const cart=page.getByRole('button',{name:/View shopping cart:/});
+    assert.ok(await cart.count()===1);assert.match(await cart.getAttribute('aria-label'),/estimated subtotal R 25.00/);
+  }
+  if(process.env.UX_REQUIRE_FIXES==='true'&&scene.name==='login'){
+    const toggle=page.getByRole('button',{name:'Show password',exact:true});
+    const bounds=await toggle.boundingBox();assert.ok(bounds&&bounds.width>=44&&bounds.height>=44,'Password toggle hit area');
+    await toggle.focus();await page.keyboard.press('Enter');assert.equal(await page.locator('#login-password-input').getAttribute('type'),'text');
+    await page.getByRole('button',{name:'Hide password',exact:true}).press('Enter');assert.equal(await page.locator('#login-password-input').getAttribute('type'),'password');
+  }
   await context.close();
  }
  console.log('UX_BASELINE_CAPTURED',JSON.stringify({captures:reports.length,scenes:scenes.map(s=>s.name),source:process.env.UX_AUDIT_SHA}));

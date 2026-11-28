@@ -65,8 +65,8 @@ export const FloatingCartButton: React.FC<FloatingCartButtonProps> = ({
               </span>
             </div>
             <div className="text-left min-w-0">
-              <p className="text-xs font-black text-white truncate">
-                View Food Cart
+              <p className="text-xs font-black text-white break-normal">
+                View cart
               </p>
               <p className="text-[10px] font-bold text-orange-400">
                 {totalCount} {totalCount === 1 ? "dish" : "dishes"} selected

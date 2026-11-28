@@ -729,7 +729,7 @@ export function LoginScreen({
                         setPassword(e.target.value);
                         if (authError) setAuthError(null);
                       }}
-                      className="form-input flex w-full rounded-xl text-slate-900 dark:text-slate-100 focus:outline-0 focus:ring-2 focus:ring-primary/20 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 h-14 placeholder:text-slate-400 pl-12 pr-12 text-base font-normal leading-normal transition-all"
+                      className="form-input flex w-full rounded-xl text-slate-900 dark:text-slate-100 focus:outline-0 focus:ring-2 focus:ring-primary/20 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 h-14 placeholder:text-slate-400 pl-12 pr-[56px] text-base font-normal leading-normal transition-all"
                       placeholder="••••••••"
                       type={showPassword ? "text" : "password"}
                       required
@@ -738,7 +738,7 @@ export function LoginScreen({
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-primary transition-colors cursor-pointer"
+                      className="absolute right-1 top-1/2 -translate-y-1/2 w-[44px] h-[44px] flex items-center justify-center rounded-lg text-slate-400 hover:text-primary transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
                       aria-label={
                         showPassword ? "Hide password" : "Show password"
                       }
