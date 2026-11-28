@@ -5089,7 +5089,7 @@ function HomeScreen({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3 px-1">
             <div className="flex items-center gap-3 justify-between sm:justify-start">
               <div className="flex flex-col">
-                <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-0.5">
+                <h3 className="text-[length:max(12px,0.75rem)] font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wide mb-0.5">
                   Local Merchants
                 </h3>
                 <div className="h-1 w-8 bg-orange-600 rounded-full"></div>
@@ -5097,12 +5097,12 @@ function HomeScreen({
               {loadingShops ? (
                 <div className="flex items-center gap-1.5 px-3 py-1 bg-amber-50 dark:bg-amber-950/40 rounded-full border border-amber-100 dark:border-amber-900/40">
                   <Loader2 className="w-3 h-3 text-amber-600 animate-spin" />
-                  <span className="text-[9px] font-black text-amber-600 uppercase tracking-widest animate-pulse">
-                    Syncing...
+                  <span role="status" className="text-[length:max(12px,0.75rem)] font-semibold text-amber-800 dark:text-amber-200">
+                    Loading shops…
                   </span>
                 </div>
               ) : (
-                <span className="text-[9px] font-bold text-orange-600 bg-orange-50 dark:bg-orange-950/30 px-2.5 py-1 rounded-full border border-orange-100 dark:border-orange-500/20">
+                <span className="text-[length:max(12px,0.75rem)] font-semibold text-orange-800 dark:text-orange-200 bg-orange-50 dark:bg-orange-950/30 px-2.5 py-1 rounded-full border border-orange-100 dark:border-orange-500/20">
                   {sortedShops.length} {sortedShops.length === 1 ? "shop" : "shops"} listed
                 </span>
               )}
@@ -5163,7 +5163,7 @@ function HomeScreen({
 
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-2 max-w-xs mx-auto font-medium leading-relaxed">
               {shops.length === 0
-                ? (fetchError || "No approved, available pickup shops found within 4 km of your real location.")
+                ? (fetchError ? (!isOnline ? "Reconnect to refresh the shop list. Previously saved shop names may be available below." : "We couldn’t load shops right now. Try reloading to check the latest listings.") : "No shops are listed right now. Reload to check for new listings.")
                 : searchQuery
                 ? `No merchants matching "${searchQuery}". Try a different keyword.`
                 : `No kitchens currently open in "${selectedCategory}".`}
@@ -5198,7 +5198,7 @@ function HomeScreen({
                   className="w-full px-6 py-3.5 bg-orange-600 hover:bg-orange-700 text-white rounded-2xl font-bold text-xs uppercase tracking-widest shadow-lg shadow-orange-600/25 active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-2"
                 >
                   <RefreshCw className="w-4 h-4" />
-                  Reload Shops & Live Data
+                  Reload shops
                 </button>
               ) : (
                 <button
@@ -5222,17 +5222,16 @@ function HomeScreen({
                 <div className="flex justify-between items-center mb-1.5">
                   <span className="font-bold text-xs text-slate-800 dark:text-slate-200 flex items-center gap-2">
                     <span className="relative flex h-2 w-2">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                      <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-slate-500"></span>
                     </span>
                     Pickup Status
                   </span>
-                  <span className="text-[9px] font-black bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full uppercase tracking-wider border border-emerald-200 dark:border-emerald-800">
+                  <span className="text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700">
                     Not taking orders
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-normal">
-                  {pickupOrderingEnabled() ? "Pickup pilot. Use your real location. Pay at the shop; follow order status and Ready notifications in-app." : "Pickup development. Catalog reads require real location. Order submission and Ready notifications remain disabled until database activation."}
+                  {pickupOrderingEnabled() ? "Browse listed menus and use your device location to check pickup eligibility. No shop is currently listed here." : "You can browse listed menus when available. Online orders are not available right now."}
                 </p>
               </div>
             )}
@@ -8256,6 +8255,8 @@ function StoreInfoScreen({
   const storeStatus = getStoreStatus();
   const outsidePickupArea = isOutsidePickupArea(shop);
   const locationUnknown=shop.distance===undefined;
+  const menuBrowseOnly = outsidePickupArea || locationUnknown || !storeStatus.isOpen || !pickupOrderingEnabled();
+  const menuStatusLabel = outsidePickupArea ? "Outside 4 km" : locationUnknown ? "Location needed" : !storeStatus.isOpen ? "Closed" : !pickupOrderingEnabled() ? "Not taking orders" : storeStatus.text;
   const shopMenu = shop.menu;
 
   const filteredMenu = useMemo(() => {
@@ -8621,16 +8622,17 @@ function StoreInfoScreen({
                 {shop.category}
               </span>
               <span
-                className={`text-[10px] font-black px-2 py-0.5 rounded-md uppercase tracking-widest shadow-lg flex items-center gap-1 ${storeStatus.isOpen ? "bg-emerald-600 text-white" : "bg-rose-700 text-white"}`}
+                data-testid="menu-availability-status"
+                className={`text-[10px] font-black px-2 py-0.5 rounded-md uppercase tracking-widest shadow-lg flex items-center gap-1 ${menuBrowseOnly ? "bg-slate-700 text-white" : "bg-emerald-600 text-white"}`}
               >
                 <span
-                  className={`w-1.5 h-1.5 rounded-full bg-white ${storeStatus.isOpen ? "animate-pulse" : ""}`}
+                  className={`w-1.5 h-1.5 rounded-full bg-white ${!menuBrowseOnly ? "animate-pulse" : ""}`}
                 />
-                {storeStatus.text}
+                {menuStatusLabel}
               </span>
               <div className="flex items-center gap-1 bg-white/20 backdrop-blur-md px-2 py-0.5 rounded-md text-white text-[10px] font-bold">
                 <Clock className="w-3 h-3" />
-                Pickup at shop
+                {menuBrowseOnly ? "Browse menu only" : "Pickup at shop"}
               </div>
             </div>
             <h1 className="text-2xl sm:text-3xl md:text-5xl font-black text-white tracking-tighter drop-shadow-xl">
