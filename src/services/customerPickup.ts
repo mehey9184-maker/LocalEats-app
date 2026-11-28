@@ -11,7 +11,9 @@ import type {PickupOrder} from '../pickup/client';
 export const customerPickupApi=createPickupApi(import.meta.env.VITE_LOCALEATS_API_URL || "", async()=>{
   const user=auth.currentUser;
   if(!user || user.isAnonymous) throw new Error("Please sign in with your existing account.");
-  return user.getIdToken();
+  const token=await user.getIdToken();
+  if(auth.currentUser?.uid!==user.uid||auth.currentUser?.isAnonymous!==false)throw new Error("Your account changed. Sign in again to continue.");
+  return token;
 },fetch,{requireExplicitHttps:import.meta.env.PROD});
 
 const readVerifiedNearbyCatalog=createNearbyCatalogReader({

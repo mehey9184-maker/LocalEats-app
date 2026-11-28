@@ -192,8 +192,8 @@ import { WidgetErrorBoundary } from "./components/WidgetErrorBoundary";
 
 // These full-page modules are not needed to paint Home or Discover.
 // Their existing Suspense/loading and error boundaries remain unchanged.
-const CheckoutScreen = lazy(() =>
-  import("./screens/CheckoutScreen").then(({ CheckoutScreen }) => ({ default: CheckoutScreen }))
+const PickupReviewModal = lazy(() =>
+  import("./components/PickupReviewModal").then(({ PickupReviewModal }) => ({ default: PickupReviewModal }))
 );
 const PickupTrackingScreen = lazy(() =>
   import("./screens/PickupTrackingScreen").then(({ PickupTrackingScreen }) => ({ default: PickupTrackingScreen }))
@@ -383,6 +383,8 @@ export default function App() {
   const [currentScreenStack, setCurrentScreenStack] = useState<Screen[]>(["splash"]);
   const currentScreen = currentScreenStack[currentScreenStack.length - 1];
   const previousScreen = currentScreenStack.length > 1 ? currentScreenStack[currentScreenStack.length - 2] : null;
+  // Keep the originating browsing surface mounted beneath the pickup review.
+  const displayScreen = currentScreen === "checkout" ? (previousScreen && ["home","store-info","discover","explore","order-history","profile","settings","notifications","contact"].includes(previousScreen) ? previousScreen : "home") : currentScreen;
 
   const transitionHistoryRef = useRef<{ screen: Screen; timestamp: number }[]>([]);
 
@@ -3022,7 +3024,7 @@ export default function App() {
 
           <AnimatePresence mode="wait">
             <motion.div
-              key={currentScreen}
+              key={displayScreen}
               initial={reduceScreenMotion ? false : {opacity:0,y:10,scale:0.995}}
               animate={{opacity:1,y:0,scale:1}}
               exit={reduceScreenMotion ? {opacity:1} : {opacity:0,y:-8,scale:0.995}}
@@ -3117,7 +3119,7 @@ export default function App() {
                   setNotification={setNotification}
                 />
               )}
-              {currentScreen === "home" && (
+              {displayScreen === "home" && (
                 <HomeScreen
                   userProfile={userProfile}
                   session={session}
@@ -3174,7 +3176,7 @@ export default function App() {
                   onOpenCart={() => setIsCartDrawerOpen(true)}
                 />
               )}
-              {currentScreen === "notifications" && (
+              {displayScreen === "notifications" && (
                 <NotificationsScreen
                   notifications={notifications}
                   onTrackPickup={openPickupTracking}
@@ -3321,7 +3323,7 @@ export default function App() {
                   }}
                 />
               )}
-              {currentScreen === "discover" && (
+              {displayScreen === "discover" && (
                 <DiscoverScreen
                   userProfile={userProfile}
                   shops={visibleShops}
@@ -3346,7 +3348,7 @@ export default function App() {
                   loadingShops={loadingShops}
                 />
               )}
-              {currentScreen === "explore" && (
+              {displayScreen === "explore" && (
                 <ExploreScreen
                   shops={visibleShops}
                   onHome={() => setCurrentScreen("home")}
@@ -3371,7 +3373,7 @@ export default function App() {
                   addToCart={addToCart}
                 />
               )}
-              {currentScreen === "store-info" && (selectedStore ? (
+              {displayScreen === "store-info" && (selectedStore ? (
                 <StoreInfoScreen
                   onBack={() => {
                     if ("vibrate" in navigator) navigator.vibrate(5);
@@ -3435,7 +3437,7 @@ export default function App() {
                   </div>
                 </section>
               ))}
-              {currentScreen === "settings" && (
+              {displayScreen === "settings" && (
                 <SettingsScreen
                   userProfile={userProfile}
                   setUserProfile={setUserProfile}
@@ -3543,7 +3545,7 @@ export default function App() {
                   onRunHeartbeatPing={runHeartbeatPing}
                 />
               )}
-              {currentScreen === "profile" && canManageCustomerProfile(auth.currentUser, session?.user?.id) && (
+              {displayScreen === "profile" && canManageCustomerProfile(auth.currentUser, session?.user?.id) && (
                 <ProfileScreen
                   onBack={() => setCurrentScreen(previousScreen || "home")}
                   onSave={async (data) => {
@@ -3559,48 +3561,12 @@ export default function App() {
                   isOnline={isOnline}
                 />
               )}
-              {currentScreen === "contact" && (
+              {displayScreen === "contact" && (
                 <ContactScreen
                   onBack={() => setCurrentScreen(previousScreen || "profile")}
                   userProfile={userProfile}
                   showAlert={showAlert}
                 />
-              )}
-              {currentScreen === "checkout" && (
-                <WidgetErrorBoundary fallbackName="Checkout">
-                  <Suspense fallback={<div className="p-8 text-center text-slate-500 flex items-center justify-center min-h-screen">Loading...</div>}>
-                    <CheckoutScreen
-                      userProfile={userProfile}
-                      session={session}
-                      shops={visibleShops}
-                      isOnline={isOnline}
-                      onBack={() => setCurrentScreen(previousScreen || "home")}
-                      onConfirm={() => {setOrderAgainEnabled(true);setCurrentScreen("order-history");}}
-                  onVerifiedPickupPlaced={(orderId: string) => {
-                    // Only the authenticated, successful API submission calls this.
-                    const uid = session?.user?.id;
-                    if (uid && orderId && auth.currentUser?.uid === uid &&
-                        typeof Notification !== "undefined" && Notification.permission !== "granted") {
-                      setPostOrderPushPrompt({uid, orderId});
-                    }
-                  }}
-                      onIncompleteProfile={() => {
-                        setPreviousScreen("checkout");
-                        navigateToProfile("complete-profile");
-                      }}
-                      cart={cart}
-                      setCart={setCart}
-                      setNotification={setNotification}
-                      showAlert={showAlert}
-                      showConfirm={showConfirm}
-                      userLocation={userLocation}
-                      runWithProcessing={runWithProcessing}
-                      setPreviousScreen={setPreviousScreen}
-                      setCurrentScreen={setCurrentScreen}
-                      triggerHaptic={triggerHaptic}
-                    />
-                  </Suspense>
-                </WidgetErrorBoundary>
               )}
               {currentScreen === "order-success" && (
                 <OrderSuccessScreen
@@ -3613,7 +3579,7 @@ export default function App() {
                   triggerHaptic={triggerHaptic}
                 />
               )}
-              {currentScreen === "order-history" && (
+              {displayScreen === "order-history" && (
                 <OrderHistoryScreen
                   key={historyUserId}
                   signedIn={!!historyUserId}
@@ -3642,9 +3608,38 @@ export default function App() {
             cart={cart}
             shops={shops}
             currentScreen={currentScreen}
-            onOpenCart={() => setIsCartDrawerOpen(true)}
+            onOpenCart={requestCheckout}
             triggerHaptic={triggerHaptic}
           />
+
+          {currentScreen === "checkout" && (
+            <WidgetErrorBoundary fallbackName="Checkout">
+              <Suspense fallback={<div className="fixed inset-0 z-[200] bg-slate-950/60 flex items-center justify-center text-white">Loading pickup review…</div>}>
+                <PickupReviewModal
+                  key={session?.user?.id || "signed-out"}
+                  cart={cart}
+                  shop={visibleShops.find(s => s.id === cart[0]?.shopId)}
+                  location={userLocation}
+                  online={isOnline}
+                  uid={signedInCustomer(auth.currentUser, session?.user?.id) ? session?.user?.id : undefined}
+                  profile={userProfile}
+                  onClose={() => setCurrentScreen(displayScreen)}
+                  onSignIn={() => {checkoutReturn.current.request();setCurrentScreen("login");}}
+                  onReload={reloadPickupShops}
+                  onChangeQuantity={updateCartQuantity}
+                  onRemoveItem={removeItemFromCart}
+                  onPlaced={(order,clearReviewedCart) => {
+                    const uid = session?.user?.id;
+                    if (!uid || auth.currentUser?.uid !== uid || order.user_id !== uid) return;
+                    if(clearReviewedCart)setCart([]);setOrderAgainEnabled(true);
+                    if (typeof Notification !== "undefined" && Notification.permission !== "granted")
+                      setPostOrderPushPrompt({uid, orderId:order.id});
+                    openPickupTracking(order.id);
+                  }}
+                />
+              </Suspense>
+            </WidgetErrorBoundary>
+          )}
 
           {/* Slide-Over Cart Drawer */}
           <CartDrawer
