@@ -7,3 +7,5 @@ Paired before/after actual-component browser capture and strict assertions on ch
 
 ## Actual entry correction
 Run 46183694044 failed at 320x568: actual privacy bar 294.5px, text squeezed into narrow column; pointer interception. Preserve notice wording, review and acknowledgement handler. Stack mobile text and actions, safe-area bottom, bounded scrollable height; measure actual bar via ResizeObserver, reserve that clearance in welcome. Test asserts normal pointer actionability before acknowledgement (trial only), explicitly accepts privacy and Essential Only cookies through UI, then enters guest Home. No forced click or preset consent. Rerun all gates.
+
+Run 46183933653: 320x568 actual welcome banner 129.328px (previous 294.5), trial pointer passed; privacy + essential cookies acknowledged normally, guest Home captured. Gate stopped on blocked POST Firestore Listen/channel (read subscription transport, not a mutation). Exact origin/path/method now classified separately but still aborted; all other non-GET/HEAD blocked and must be zero. No request transmitted to live backend. Full matrix rerun remains necessary.
