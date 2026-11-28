@@ -173,10 +173,15 @@ try{
     await capture('discovery');
     // Open the distant menu, verify browse-only and no cart changes.
     await card('Far').focus();await page.keyboard.press('Enter');
-    await page.getByText('OUTSIDE 4 KM',{exact:true}).first().waitFor();
+    // The header badge is visually uppercased by CSS; match its semantic text case-insensitively.
+    await page.getByText(/^\s*(?:[•●]\s*)?outside 4 km\s*$/i).first().waitFor();
+    await page.getByText('Outside your pickup area',{exact:true}).waitFor();
+    await page.getByText(/This shop is 6\.1 km away\. LocalEats supports ordering only within 4 km\./i).waitFor();
     await page.getByRole('button',{name:'Outside area',exact:true}).first().click();
     await page.getByText('This shop is more than 4 km away. You can browse its real menu, but ordering is unavailable from your current location.',{exact:true}).waitFor();
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('cart')||'[]').length),0);
+    assert.equal(quotes.length,0,'Outside-area action must not request a pickup quote');
+    assert.equal(creates.length,0,'Outside-area action must not create an order');
     await capture('outside-restriction');
     await page.getByRole('button',{name:'OK',exact:true}).click();
     await page.getByRole('button',{name:'Home',exact:true}).click();
