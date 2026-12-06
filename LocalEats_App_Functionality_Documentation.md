@@ -70,6 +70,8 @@ LocalEats is a comprehensive food discovery and ordering application for local l
 - **Coordinate Collision Safety**: Shops missing explicit GPS coordinates utilize a deterministic hashing and scattering algorithm (based on their shop ID) to distribute them gracefully and prevent marker stacking on a single default pixel.
 
 ## Update History
+- **2026-11-07 Firebase security REVIEW ONLY:** Customer and Merchant bundled configurations target the same Firebase project and named Firestore database, but their source rule files differ. Customer `firestore.rules` has broad public permissions. Added a separate non-deployed pickup-only candidate (`security/review/firestore-pickup-launch-candidate_REVIEW_ONLY.rules`), synthetic cross-account emulator test, CI and rollout/compatibility gate (`docs/FIREBASE_PICKUP_SECURITY_GATE_20261107.md`). No active rules, Firebase deployment configuration, Production permissions, ordering switches, design or client flows changed. The actual deployed rules for the named database still require inspection; do not assert a live fix.
+
 *(Assistant Maintenance Protocol: Summarize all successful code changes below this line)*
 
 - **2026-11-18 Pickup receipts.** In Order History, customers can open a receipt for a collected pickup. It shows the order number, confirmed rand amount and cash or card machine method from the server payment event, and the collection event time if available. The order total remains separate. Older pickups without proof show an unavailable message; failed requests can be retried. Receipt reads use the signed-in account, time out, and are cancelled when closed or when the account changes.
