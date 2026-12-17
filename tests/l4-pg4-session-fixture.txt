@@ -1,0 +1,16 @@
+import React,{useEffect,useState,useRef} from 'react';
+import {createRoot} from 'react-dom/client';
+import {customerPickupApi,capturePickupSession} from './src/services/customerPickup';
+import {readPickupWithDeadline} from './src/services/pickupRead';
+import {shouldPollCustomerHistory,ACTIVE_HISTORY_MS} from './src/services/historyPollingPolicy';
+globalThis.user='fixture-a';
+globalThis.token=uid=>{if(!globalThis.tokenHold)return Promise.resolve(uid);globalThis.tokenHold=false;return new Promise(r=>globalThis.releaseToken=()=>r(uid));};
+globalThis.switchUser=uid=>{const u=uid?{uid,getIdToken:()=>globalThis.token(uid)}:null;globalThis.before?.(u);globalThis.user=uid;globalThis.observer?.(u)};
+function Fixture({mode}){
+ const [historyUserId,setUid]=useState('fixture-a'),[pickupHistory,setPickupHistory]=useState(null),[orders,setOrders]=useState([]),[notifications,setNotifications]=useState([]),[error,setNotification]=useState(null);
+ const refreshPickupHistory=useRef(()=>{}),historyScreenRef=useRef('order-history');
+ globalThis.wake=()=>refreshPickupHistory.current();globalThis.changeUid=uid=>{globalThis.switchUser(uid);setUid(uid)};
+ const effect=mode==='original'?(__ORIGINAL__):(__GUARDED__);useEffect(effect,[historyUserId]);
+ return React.createElement('pre',{id:'state'},JSON.stringify({pickupHistory,orders,notifications,error}));
+}
+const root=createRoot(document.getElementById('root'));globalThis.mount=mode=>root.render(React.createElement(Fixture,{mode,key:mode}));

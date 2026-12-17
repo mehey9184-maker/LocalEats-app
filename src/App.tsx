@@ -1,6 +1,6 @@
 import type { PickupOrder } from "./pickup/client";
 import {MAX_PICKUP_ITEM_QUANTITY, retryPickupDiscovery, isOutsidePickupArea, isWithinPickupArea} from "./services/pickupMapping";
-import {readPickupCatalog, readPublicBrowseCatalogProgressive, customerPickupApi, pickupOrderingEnabled, cancelCustomerPickup, hasPendingPickupCancellation} from "./services/customerPickup";
+import {readPickupCatalog, readPublicBrowseCatalogProgressive, customerPickupApi, pickupOrderingEnabled, cancelCustomerPickup, hasPendingPickupCancellation, capturePickupSession} from "./services/customerPickup";
 import {DATA_SAVER_CHANGE_EVENT,readDataSaverEnabled} from "./services/dataSaverPreference";
 import {saveOfflineShopDirectory} from "./services/offlineShopDirectory";
 import {OfflineShopDirectory} from "./components/OfflineShopDirectory";
@@ -2192,10 +2192,18 @@ export default function App() {
     const refresh = async (wake=false) => {
       if (!active) return;
       if (inFlight || inboxInFlight) {if(wake)wakePending=true;return;}
+      // UID alone cannot distinguish a rapid A→B→A auth transition.
+      const ticket=capturePickupSession();
+      const current=()=>active && ticket.uid===historyUserId && ticket.current();
+      if(!current()){verifiedRows=null;return;}
       inFlight = true;
       lastRefreshStarted=Date.now();
       const controller = new AbortController();
       feedRequest = controller;
+      const finishFeed=()=>{
+        if(feedRequest===controller)feedRequest=null;
+        if(active && wakePending){wakePending=false;void refresh();}
+      };
       setPickupHistory(previous => ({
         userId: historyUserId,
         orders: previous?.userId === historyUserId ? previous.orders : null,
@@ -2204,11 +2212,11 @@ export default function App() {
         refreshing: true,
       }));
       try {
-        const { orders: rows } = await readPickupWithDeadline(signal => customerPickupApi.orders(false,signal),{signal:controller.signal});
+        const { orders: rows } = await readPickupWithDeadline(signal => customerPickupApi.orders(false,signal,current),{signal:controller.signal});
         if (!Array.isArray(rows)) throw new Error("Invalid order history");
         const ownedOrders = rows.filter(order => order.user_id === historyUserId);
         verifiedRows=ownedOrders.length===rows.length?ownedOrders:null;
-        if (active) {
+        if (current()) {
           setPickupHistory({
             userId: historyUserId,
             orders: ownedOrders.filter(order => order.delivery_type === "collection"),
@@ -2223,7 +2231,7 @@ export default function App() {
         }
       } catch {
         verifiedRows=null;
-        if (active) setPickupHistory(previous => ({
+        if (current()) setPickupHistory(previous => ({
           userId: historyUserId,
           orders: previous?.userId === historyUserId ? previous.orders : null,
           historyCursor: previous?.userId === historyUserId ? previous.historyCursor : undefined,
@@ -2233,27 +2241,26 @@ export default function App() {
       } finally {
         inFlight = false;
       }
-      if (!active || inboxInFlight) return;
+      if (!current() || inboxInFlight) {verifiedRows=null;finishFeed();return;}
       inboxInFlight = true;
       try {
-        const inbox = await readPickupWithDeadline(signal=>customerPickupApi.notifications(signal),{signal:controller.signal});
+        const inbox = await readPickupWithDeadline(signal=>customerPickupApi.notifications(signal,current),{signal:controller.signal});
         if(!Array.isArray(inbox.notifications))throw new Error("Invalid notification inbox");
         readyInboxErrorShown = false;
-        if (active) setNotifications((inbox.notifications ?? []).map((event: any) => ({
+        if (current()) setNotifications((inbox.notifications ?? []).map((event: any) => ({
           id: event.id, title: "Your pickup is ready",
           message: "Open your order for pickup details.",
           type: "order", read: false, timestamp: Date.parse(event.occurred_at), orderId: event.order_id,
         })) as unknown as AppNotification[]);
       } catch {
         verifiedRows=null;
-        if (active && !readyInboxErrorShown) {
+        if (current() && !readyInboxErrorShown) {
           readyInboxErrorShown = true;
           setNotification({type:"error", message:"Ready notifications could not refresh. Retry; no state was inferred."});
         }
       } finally {
         inboxInFlight = false;
-        if(feedRequest===controller)feedRequest=null;
-        if(active && wakePending){wakePending=false;void refresh();}
+        finishFeed();
       }
     };
     refreshPickupHistory.current = () => { void refresh(true); };

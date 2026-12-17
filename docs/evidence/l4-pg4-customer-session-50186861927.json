@@ -1,0 +1,51 @@
+{
+  "pr": 206,
+  "head": "167d863e117e3a6383b3bba53311df71cfb8650d",
+  "run": 50186861927,
+  "job": 154773748648,
+  "first_run": 50186553295,
+  "first_run_regression": {
+    "pass": 250,
+    "fail": 2,
+    "reason": "static source assertions stale exact call/guard"
+  },
+  "final": {
+    "root_tests": 252,
+    "pass": 252,
+    "fail": 0,
+    "typescript": "pass",
+    "build": "pass",
+    "browser": [
+      {
+        "id": "baseline-stale-history-published"
+      },
+      {
+        "id": "guarded-history-stale-discard-fresh-wake-owned-only"
+      },
+      {
+        "id": "guarded-inbox-stale-discard-fresh-wake"
+      },
+      {
+        "id": "stale-token-acquisition-no-request-or-claim"
+      },
+      {
+        "id": "separate-second-read-rechecks-revocation"
+      },
+      {
+        "id": "original-scoped-backoff-retained"
+      },
+      {
+        "id": "signout-aborts-and-clears"
+      },
+      {
+        "id": "FINAL",
+        "fixture_only": true,
+        "separate_auth": true,
+        "public_orders": false,
+        "hosted_requests": 0,
+        "ui_layout_changed": false
+      }
+    ]
+  },
+  "stream_runtime": false
+}

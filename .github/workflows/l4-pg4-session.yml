@@ -1,0 +1,47 @@
+name: L4-PG4 guarded original Customer separate reads (NO DEPLOY)
+on:
+  pull_request:
+    branches: [release/l4-r2a-reconciled-pickup-20261125]
+    paths:
+      - '.github/workflows/l4-pg4-session.yml'
+      - 'src/App.tsx'
+      - 'src/pickup/client.ts'
+      - 'tests/l4-pg4-session-*'
+permissions:
+  contents: read
+jobs:
+  original:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+      - name: Exact source and locked dependencies
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+          test "$(git diff --name-only 7c58a8c3c2442b5590da690ad0112b7ecf03e871 HEAD -- src | sort | paste -sd ' ' -)" = 'src/App.tsx src/pickup/client.ts'
+          git diff --exit-code 7c58a8c3c2442b5590da690ad0112b7ecf03e871 HEAD -- package.json package-lock.json .npmrc
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Actual guarded and baseline effect plus inherited full Customer checks
+        run: |
+          set -euo pipefail
+          sudo unshare --net -- bash -euc '
+            ip link set lo up
+            test "$(ip -o link show | wc -l)" -eq 1
+            test -z "$(ip route show default)"
+            exec setpriv --reuid="$1" --regid="$2" --init-groups env -i PATH="$3" HOME="$4" CI=true VITE_PICKUP_ORDERING_ENABLED=false PICKUP_WRITES_ENABLED=false DELIVERY_WRITES_ENABLED=false bash -euc "node tests/l4-pg4-session-browser.mjs; npm run lint; node --experimental-strip-types --test tests/*.test.mjs; npm run build"
+          ' _ "$(id -u)" "$(id -g)" "$PATH" "$HOME" | tee pg4-session.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pg4-customer-session-evidence
+          path: pg4-session.log
+          if-no-files-found: warn

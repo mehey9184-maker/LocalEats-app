@@ -135,7 +135,7 @@ export function createPickupApi(baseUrl:string,token:()=>Promise<string>,transpo
     if(!result.order?.id || typeof result.replayed!=="boolean") throw new PickupApiError(503,"UNCONFIRMED","Order persistence is unconfirmed. Retry the same request.");
     return {order:result.order,replayed:result.replayed};
   },
-  orders:(merchant=false,signal?:AbortSignal)=>request(merchant ? "/api/v1/merchant/orders" : "/api/v1/orders","GET",undefined,false,signal),
+  orders:(merchant=false,signal?:AbortSignal,current?:()=>boolean)=>request(merchant ? "/api/v1/merchant/orders" : "/api/v1/orders","GET",undefined,false,signal,current),
   history:async(before:PickupHistoryBefore,signal?:AbortSignal):Promise<PickupHistoryPage>=>{
     const query=new URLSearchParams({before_id:before.id,before_created_at:before.created_at});
     const result=await request("/api/v1/orders/history?"+query,"GET",undefined,false,signal);
@@ -146,7 +146,7 @@ export function createPickupApi(baseUrl:string,token:()=>Promise<string>,transpo
   },
   order:(id:string,signal?:AbortSignal)=>request("/api/v1/orders/"+encodeURIComponent(id),"GET",undefined,false,signal),
   command:(id:string,action:string,payload:unknown,merchant=true,signal?:AbortSignal,current?:()=>boolean)=>request((merchant ? "/api/v1/merchant/orders" : "/api/v1/orders")+"/"+encodeURIComponent(id)+"/"+action,"POST",payload,false,signal,current),
-  notifications:(signal?:AbortSignal)=>request("/api/v1/notifications","GET",undefined,false,signal),
+  notifications:(signal?:AbortSignal,current?:()=>boolean)=>request("/api/v1/notifications","GET",undefined,false,signal,current),
   subscribe:(id:string,fcm_token:string)=>request("/api/v1/push-subscriptions/"+id,"PUT",{fcm_token,permission_granted:true}),
   revoke:(id:string)=>request("/api/v1/push-subscriptions/"+id,"DELETE"),
  };
