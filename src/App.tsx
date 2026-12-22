@@ -2396,7 +2396,7 @@ export default function App() {
     setPickupTrackingTarget({uid: historyUserId, orderId});
     setCurrentScreen("order-tracking");
   }, [historyUserId]);
-  const updatePickupReminder = usePickupReadyReminder(historyUserId, currentPickupHistory, notifications, openPickupTracking);
+  const {updatePickupReminder, isReadyAcknowledged} = usePickupReadyReminder(historyUserId, currentPickupHistory, notifications, openPickupTracking);
 
   const reloadPickupShops = () => {
     // Public discovery must be retryable even when GPS permission is denied.
@@ -3658,9 +3658,11 @@ export default function App() {
             shops={shops}
             currentScreen={currentScreen}
             hasCart={cart.length > 0}
-            onOpenTracking={(_orderId) => {
+            isReadyAcknowledged={isReadyAcknowledged}
+            onOpenTracking={(orderId) => {
               setPreviousScreen(currentScreen);
-              setCurrentScreen("order-tracking");
+              if (orderId) openPickupTracking(orderId);
+              else setCurrentScreen("order-tracking");
             }}
             triggerHaptic={triggerHaptic}
           />
