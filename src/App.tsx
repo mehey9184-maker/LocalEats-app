@@ -1,3 +1,4 @@
+import "./components/homePolish.css";
 import {usePickupMealReview} from "./hooks/usePickupMealReview";
 import {LocationActionCard,OrderAlertActionCard,CatalogRecoveryActionCard,AppUpdateActionCard,isLocationRecoveryMessage} from "./components/CustomerActionCards";
 import {shopWarningGuidance} from "./services/shopCardTrustState";
@@ -2793,7 +2794,7 @@ export default function App() {
     <div className="relative w-full max-w-[100vw] overflow-x-hidden">
 
       <AnimatePresence mode="wait">
-        <div className="relative w-full max-w-[100vw] overflow-x-hidden">
+        <div className={`relative w-full max-w-[100vw] overflow-x-hidden ${currentScreen==="home"?"le-home-polish":""}`}>
           <Toaster position="top-center" expand={true} richColors closeButton />
           {postOrderPushPrompt !== null &&
             postOrderPushPrompt.uid === session?.user?.id &&
@@ -4212,7 +4213,7 @@ function HomeScreen({
   }
 
   return (
-    <div className="bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen flex flex-col font-sans relative shadow-xl">
+    <div className="le-home-content bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen flex flex-col font-sans relative shadow-xl">
       <SystemStatusIndicator />
       {/* TopBar - Anchored flush to the top edge with zero rounded outer borders */}
       <header
