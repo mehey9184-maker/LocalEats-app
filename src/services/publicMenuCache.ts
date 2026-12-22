@@ -6,7 +6,7 @@ export function createPublicMenuCache<T extends {menu_items?:unknown[]}>(
 ){
  const verified=new Map<string,{time:number;result:T}>();
  const pending=new Map<string,Promise<T>>();
- async function read(id:string):Promise<T>{
+ async function read(id:string,priorityLoad?:(id:string)=>Promise<T>):Promise<T>{
   if(typeof id!=="string"||!id)throw Error("Invalid shop.");
   const cached=verified.get(id),age=cached?now()-cached.time:Infinity;
   if(cached&&age>=0&&age<PUBLIC_MENU_TTL_MS)return structuredClone(cached.result);
@@ -14,7 +14,7 @@ export function createPublicMenuCache<T extends {menu_items?:unknown[]}>(
   const running=pending.get(id);
   if(running)return structuredClone(await running);
   const task=(async()=>{
-   const result=await load(id);
+   const result=await (priorityLoad??load)(id);
    if(!Array.isArray(result.menu_items)||result.menu_items.some(value=>{
      const row=value as Record<string,unknown>|null;
      return !row||typeof row!=="object"||String(row.shop_id)!==id||row.id==null||

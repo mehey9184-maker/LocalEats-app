@@ -51,7 +51,7 @@ test("approved public catalog includes distant shops but cannot activate pickup 
  assert.match(service,/VITE_PICKUP_ORDERING_ENABLED === "true"/);
  assert.match(service,/if\(!pickupOrderingEnabled\(\)\)blockPickupSubmission\(\)/);
  assert.match(client,/quote:\(intent:unknown/);
- assert.match(client,/create:async\(intent:unknown\)/);
+ assert.match(client,/create:async\(intent:unknown,signal\?:AbortSignal/);
 });
 
 test("original ShopCard stays navigable while distant cards are visibly distinct and cannot add menu items",()=>{

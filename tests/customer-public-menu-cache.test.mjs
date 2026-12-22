@@ -22,5 +22,5 @@ test('catalog refresh follows browse screens, opt-in nearby alerts, and visibili
  assert.match(app,/if\(!catalogReadNeeded\)return/);
  assert.match(app,/catalogScreenActive\|\|nearbyShopAlerts/);
  assert.match(app,/useNetworkHeartbeat\(15000, currentScreen === "settings"\)/);
- assert.match(app,/setInterval\(refreshVisible, 30000\)/);
+ assert.match(app,/shouldPollCustomerHistory\(verifiedRows,historyScreenRef\.current,lastRefreshStarted,Date\.now\(\)\)/);
 });

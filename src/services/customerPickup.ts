@@ -4,15 +4,30 @@ import {createPickupApi} from "../pickup/client";
 import {mapPickupShop, pickupCartIntent, requireRealLocation, blockPickupSubmission, pickupDistanceKm} from "./pickupMapping";
 import {createNearbyCatalogReader, type NearbyCatalog} from "./nearbyCatalogCache";
 import {createPublicMenuCache} from "./publicMenuCache";
+import {createPublicBrowseCatalogReader} from "./publicBrowseCatalog";
 import type {CartItem} from "../types";
 import {createPickupCancellation,pickupCancellationKey} from './pickupCancellation';
 import type {PickupOrder} from '../pickup/client';
+import {boundedPickupMutation,isDefinitivePickupRejection} from "./pickupMutationRecovery";
+
+// Invalidate an in-flight mutation across sign-out/sign-in, including A→B→A.
+// The before-state hook catches local transitions; the observer also sees external changes.
+let pickupSessionGeneration=0;
+let pickupObservedUid=auth.currentUser?.uid;
+auth.beforeAuthStateChanged?.(()=>{pickupSessionGeneration++;});
+auth.onAuthStateChanged?.(user=>{if(user?.uid!==pickupObservedUid){pickupObservedUid=user?.uid;pickupSessionGeneration++;}});
+export function capturePickupSession(){
+ const user=auth.currentUser, generation=pickupSessionGeneration;
+ const uid=user?.uid;
+ return {uid,current:()=>!!uid && auth.currentUser?.uid===uid && pickupSessionGeneration===generation};
+}
+const runningCreates=new Map<string,Promise<PickupOrder>>();
 
 export const customerPickupApi=createPickupApi(import.meta.env.VITE_LOCALEATS_API_URL || "", async()=>{
   const user=auth.currentUser;
   if(!user || user.isAnonymous) throw new Error("Please sign in with your existing account.");
   return user.getIdToken();
-},fetch,{requireExplicitHttps:import.meta.env.PROD});
+},fetch,{requireExplicitHttps:import.meta.env.PROD,batchCatalogMenus:true});
 
 const publicMenuCache=createPublicMenuCache(async id=>{
  const controller=new AbortController();
@@ -21,6 +36,12 @@ const publicMenuCache=createPublicMenuCache(async id=>{
  finally{clearTimeout(deadline);}
 });
 export function invalidatePublicMenuReads(){ publicMenuCache.invalidate(); }
+const readPriorityMenu=(id:string)=>publicMenuCache.read(id,async shopId=>{
+ const controller=new AbortController();
+ const deadline=setTimeout(()=>controller.abort(),5000);
+ try{return await customerPickupApi.priorityMenu(shopId,controller.signal);}
+ finally{clearTimeout(deadline);}
+});
 
 const readVerifiedNearbyCatalog=createNearbyCatalogReader({
   // Discovery displays all approved, non-archived public shops. Server quote
@@ -37,9 +58,10 @@ const readVerifiedNearbyCatalog=createNearbyCatalogReader({
     }).sort((a,b)=>a.distance_km-b.distance_km);
     return {shops};
   },
+  priorityMenu: readPriorityMenu,
   menu: id => publicMenuCache.read(id),
 }, mapPickupShop);
-export async function readPickupCatalog(location:{lat:number;lng:number}|null,options:{force?:boolean}={}):Promise<NearbyCatalog> {
+export async function readPickupCatalog(location:{lat:number;lng:number}|null,options:{force?:boolean;onProgress?:(partial:NearbyCatalog)=>void}={}):Promise<NearbyCatalog> {
   if(options.force)invalidatePublicMenuReads();
  return readVerifiedNearbyCatalog(location,options);
 }
@@ -49,30 +71,17 @@ export async function readPickupCatalog(location:{lat:number;lng:number}|null,op
  * Never infers pickup eligibility or substitutes fake distances/coordinates.
  * The API returns only approved nonarchived shops; every menu is read-only.
  */
-let publicBrowsePending:Promise<NearbyCatalog>|null=null;
-export async function readPublicBrowseCatalog():Promise<NearbyCatalog>{
- if(publicBrowsePending)return publicBrowsePending;
- const task=loadPublicBrowseCatalog();
- publicBrowsePending=task;
- try{return await task}finally{if(publicBrowsePending===task)publicBrowsePending=null}
-}
-async function loadPublicBrowseCatalog():Promise<NearbyCatalog>{
- const listing=await customerPickupApi.approvedShops();
- if(!Array.isArray(listing.shops))throw new Error("The public shop catalog is unavailable.");
- const menus=await Promise.all(listing.shops.map(async raw=>{
-   if(!raw || typeof raw.id!=="string" || !raw.id || typeof raw.is_active!=="boolean")
-     return null;
-   try{
-     const itemList=await publicMenuCache.read(raw.id);
-     if(!Array.isArray(itemList.menu_items))return null;
-     return mapPickupShop({...raw,distance_km:undefined},itemList.menu_items);
-   }catch{return null;}
- }));
- const shops=menus.filter((shop):shop is NonNullable<typeof shop>=>shop!==null);
- const incomplete=shops.length!==menus.length;
- if(incomplete && shops.length===0 && menus.length>0)
-   throw new Error("Shop menus could not be loaded. Please retry.");
- return {shops,incomplete};
+const publicBrowseReader=createPublicBrowseCatalogReader({
+ shops:()=>customerPickupApi.approvedShops(),
+ menu:id=>publicMenuCache.read(id),
+ priorityMenu:readPriorityMenu,
+},mapPickupShop);
+export async function readPublicBrowseCatalog():Promise<NearbyCatalog>{return publicBrowseReader();}
+export async function readPublicBrowseCatalogProgressive(
+ onProgress:(partial:NearbyCatalog)=>void,options:{force?:boolean}={},
+):Promise<NearbyCatalog>{
+ if(options.force)invalidatePublicMenuReads();
+ return publicBrowseReader({...options,onProgress});
 }
 
 export async function quotePickupCart(cart:CartItem[],location:{lat:number;lng:number}|null,name:string,phone:string,method:string,signal?:AbortSignal) {
@@ -87,7 +96,7 @@ export {blockPickupSubmission};
 
 export const pickupOrderingEnabled=()=>import.meta.env?.VITE_PICKUP_ORDERING_ENABLED === "true";
 export const cancelCustomerPickup=createPickupCancellation({
- identity:()=>auth.currentUser?.uid,enabled:pickupOrderingEnabled,command:customerPickupApi.command,
+ identity:()=>auth.currentUser?.uid,captureSession:()=>capturePickupSession().current,enabled:pickupOrderingEnabled,command:customerPickupApi.command,
  storage:{getItem:key=>sessionStorage.getItem(key),setItem:(key,value)=>sessionStorage.setItem(key,value),removeItem:key=>sessionStorage.removeItem(key)},
 });
 export function hasPendingPickupCancellation(order:PickupOrder):boolean {
@@ -98,7 +107,7 @@ export function hasPendingPickupCancellation(order:PickupOrder):boolean {
 export async function submitPickupQuote(review:Awaited<ReturnType<typeof quotePickupCart>>|null) {
  if(!pickupOrderingEnabled())blockPickupSubmission();
  if(review && review.quote.can_submit !== true)throw new Error("Pickup ordering is not available for this quote.");
- const uid=auth.currentUser?.uid;
+ const {uid,current}=capturePickupSession();
  if(!uid)throw new Error("Sign in before submitting an order.");
  const key=`pickup-create:${uid}`;
  const stored=sessionStorage.getItem(key);
@@ -110,15 +119,28 @@ export async function submitPickupQuote(review:Awaited<ReturnType<typeof quotePi
  // Keep the unresolved request if its consent or response cannot be verified.
  const consentTotalMinor=pending?.consent?.total_minor;
  const consentPaymentMethod=pending?.payment_method;
- if(!Number.isSafeInteger(consentTotalMinor) || consentTotalMinor<0 ||
+ if(!pending || typeof pending!=="object" || Array.isArray(pending) ||
+    typeof pending.idempotency_key!=="string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(pending.idempotency_key) ||
+    typeof pending.shop_id!=="string" || !pending.shop_id || pending.consent?.currency!=="ZAR" ||
+    typeof pending.consent?.pricing_fingerprint!=="string" || !/^[0-9a-f]{64}$/.test(pending.consent.pricing_fingerprint) ||
+    !Number.isSafeInteger(consentTotalMinor) || consentTotalMinor<0 ||
     !["cash","card_machine"].includes(consentPaymentMethod))
   throw new Error("The pending pickup request has invalid consent or payment details.");
- sessionStorage.setItem(key,JSON.stringify(pending));
+ const serialized=JSON.stringify(pending);
+ const active=runningCreates.get(key);
+ if(active)return active;
+ if(!current())throw Error("Your session changed. Retry the original submission in its account.");
+ sessionStorage.setItem(key,serialized);
+ const unchanged=()=>current() && sessionStorage.getItem(key)===serialized;
+ const task=(async()=>{
  let result:Awaited<ReturnType<typeof customerPickupApi.create>>;
- try{result=await customerPickupApi.create(pending);}catch(error){
-  if(error && typeof error==="object" && "status" in error && [400,403,404,409,422].includes(Number(error.status)))sessionStorage.removeItem(key);
+ try{result=await boundedPickupMutation(signal=>customerPickupApi.create(JSON.parse(serialized),signal,unchanged));}catch(error){
+  // A retry after an unknown outcome may race the earlier commit; an error
+  // from this attempt alone is not proof that the earlier attempt never committed.
+  if(!stored && unchanged() && isDefinitivePickupRejection(error,"create"))sessionStorage.removeItem(key);
   throw error;
  }
+ if(!unchanged())throw Error("Your session or pending submission changed. Retry the original submission in its account.");
  if(result.order.user_id!==uid || result.order.shop_id!==pending.shop_id || result.order.delivery_type!=="collection")throw new Error("Order persistence was not confirmed for your account and shop.");
  const persistedTotalMinor=result.order.total_price == null ? NaN : Math.round(Number(result.order.total_price)*100);
  if(!Number.isSafeInteger(persistedTotalMinor) || persistedTotalMinor!==consentTotalMinor ||
@@ -126,4 +148,7 @@ export async function submitPickupQuote(review:Awaited<ReturnType<typeof quotePi
   throw new Error("The API returned an order that does not match the confirmed total or payment choice.");
  sessionStorage.removeItem(key);
  return result.order;
+ })().finally(()=>runningCreates.delete(key));
+ runningCreates.set(key,task);
+ return task;
 }

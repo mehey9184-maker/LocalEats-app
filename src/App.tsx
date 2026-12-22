@@ -1,11 +1,12 @@
 import type { PickupOrder } from "./pickup/client";
 import {MAX_PICKUP_ITEM_QUANTITY, retryPickupDiscovery, isOutsidePickupArea, isWithinPickupArea} from "./services/pickupMapping";
-import {readPickupCatalog, readPublicBrowseCatalog, invalidatePublicMenuReads, customerPickupApi, pickupOrderingEnabled, cancelCustomerPickup, hasPendingPickupCancellation} from "./services/customerPickup";
+import {readPickupCatalog, readPublicBrowseCatalogProgressive, customerPickupApi, pickupOrderingEnabled, cancelCustomerPickup, hasPendingPickupCancellation, capturePickupSession} from "./services/customerPickup";
 import {usePickupReadyReminder} from "./hooks/usePickupReadyReminder";
 import {compareNearbyCatalog, type CatalogBaseline} from "./services/nearbyShopAlerts";
 import {nearbyCatalogKey} from "./services/nearbyCatalogCache";
 import {shopRatingLabel,shopRatingFacts,restaurantMetadata} from "./services/catalogFacts";
 import {readPickupWithDeadline} from './services/pickupRead';
+import {shouldPollCustomerHistory,ACTIVE_HISTORY_MS} from "./services/historyPollingPolicy";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -1171,13 +1172,16 @@ export default function App() {
     }
     setIsSyncing(true);
     setFetchError(null);
+    const showVerifiedProgress=(partial:{shops:Shop[];incomplete:boolean})=>{
+      if(generation!==catalogGeneration.current||sameLocation)return;
+      displayedCatalogKeyRef.current=key;
+      setShops(partial.shops);
+      setLoadingShops(false);
+    };
     try {
-      if(_force && !userLocation)invalidatePublicMenuReads();
       const result=!userLocation
-        ? await readPublicBrowseCatalog()
-        : _force
-          ? await readPickupCatalog(userLocation,{force:true})
-          : await readPickupCatalog(userLocation);
+        ? await readPublicBrowseCatalogProgressive(showVerifiedProgress,{force:_force})
+        : await readPickupCatalog(userLocation,{force:_force,onProgress:showVerifiedProgress});
       if(generation!==catalogGeneration.current)return;
       displayedCatalogKeyRef.current=key;
       setShops(result.shops);
@@ -2295,11 +2299,16 @@ export default function App() {
     historyCursor?: Pick<PickupOrder,"id"|"created_at"|"user_id">;
   } | null>(null);
   const refreshPickupHistory = useRef<() => void>(() => {});
+  const historyScreenRef=useRef(currentScreen);
+  historyScreenRef.current=currentScreen;
 
   useEffect(() => {
     let active = true;
     let inFlight = false;
     let inboxInFlight = false;
+    let wakePending=false;
+    let verifiedRows:PickupOrder[]|null=null;
+    let lastRefreshStarted=0;
     // Never repeat the same transient inbox error every 30 seconds while
     // the API is unavailable; the Orders screen still preserves its error state.
     let readyInboxErrorShown = false;
@@ -2310,11 +2319,21 @@ export default function App() {
       setPickupHistory(null);
       return;
     }
-    const refresh = async () => {
-      if (!active || inFlight) return;
+    const refresh = async (wake=false) => {
+      if (!active) return;
+      if (inFlight || inboxInFlight) {if(wake)wakePending=true;return;}
+      // UID alone cannot distinguish a rapid A→B→A auth transition.
+      const ticket=capturePickupSession();
+      const current=()=>active && ticket.uid===historyUserId && ticket.current();
+      if(!current()){verifiedRows=null;return;}
       inFlight = true;
+      lastRefreshStarted=Date.now();
       const controller = new AbortController();
       feedRequest = controller;
+      const finishFeed=()=>{
+        if(feedRequest===controller)feedRequest=null;
+        if(active && wakePending){wakePending=false;void refresh();}
+      };
       setPickupHistory(previous => ({
         userId: historyUserId,
         orders: previous?.userId === historyUserId ? previous.orders : null,
@@ -2323,10 +2342,11 @@ export default function App() {
         refreshing: true,
       }));
       try {
-        const { orders: rows } = await readPickupWithDeadline(signal => customerPickupApi.orders(false,signal),{signal:controller.signal});
+        const { orders: rows } = await readPickupWithDeadline(signal => customerPickupApi.orders(false,signal,current),{signal:controller.signal});
         if (!Array.isArray(rows)) throw new Error("Invalid order history");
         const ownedOrders = rows.filter(order => order.user_id === historyUserId);
-        if (active) {
+        verifiedRows=ownedOrders.length===rows.length?ownedOrders:null;
+        if (current()) {
           setPickupHistory({
             userId: historyUserId,
             orders: ownedOrders.filter(order => order.delivery_type === "collection"),
@@ -2340,7 +2360,8 @@ export default function App() {
           })) as unknown as Order[]);
         }
       } catch {
-        if (active) setPickupHistory(previous => ({
+        verifiedRows=null;
+        if (current()) setPickupHistory(previous => ({
           userId: historyUserId,
           orders: previous?.userId === historyUserId ? previous.orders : null,
           historyCursor: previous?.userId === historyUserId ? previous.historyCursor : undefined,
@@ -2348,36 +2369,40 @@ export default function App() {
           refreshing: false,
         }));
       } finally {
-        if(feedRequest === controller) feedRequest = null;
         inFlight = false;
       }
-      if (!active || inboxInFlight) return;
+      if (!current() || inboxInFlight) {verifiedRows=null;finishFeed();return;}
       inboxInFlight = true;
       try {
-        const inbox = await customerPickupApi.notifications();
+        const inbox = await readPickupWithDeadline(signal=>customerPickupApi.notifications(signal,current),{signal:controller.signal});
+        if(!Array.isArray(inbox.notifications))throw new Error("Invalid notification inbox");
         readyInboxErrorShown = false;
-        if (active) setNotifications((inbox.notifications ?? []).map((event: any) => ({
+        if (current()) setNotifications((inbox.notifications ?? []).map((event: any) => ({
           id: event.id, title: "Your pickup is ready",
           message: "Open your order for pickup details.",
           type: "order", read: false, timestamp: Date.parse(event.occurred_at), orderId: event.order_id,
         })) as unknown as AppNotification[]);
       } catch {
-        if (active && !readyInboxErrorShown) {
+        verifiedRows=null;
+        if (current() && !readyInboxErrorShown) {
           readyInboxErrorShown = true;
           setNotification({type:"error", message:"Ready notifications could not refresh. Retry; no state was inferred."});
         }
       } finally {
         inboxInFlight = false;
+        finishFeed();
       }
     };
-    refreshPickupHistory.current = () => { void refresh(); };
+    refreshPickupHistory.current = () => { void refresh(true); };
     void refresh();
     // FCM is a wake-up hint, not the source of order state. Verify server
-    // history on focus, reconnect, push and every 30 seconds while visible.
+    // history on focus, reconnect, push and active/verified-idle ticks.
     const refreshVisible = () => {
-      if (document.visibilityState === "visible" && navigator.onLine) void refresh();
+      if (document.visibilityState === "visible" && navigator.onLine) void refresh(true);
     };
-    const timer = setInterval(refreshVisible, 30000);
+    const timer = setInterval(()=>{
+      if(document.visibilityState==="visible" && navigator.onLine && shouldPollCustomerHistory(verifiedRows,historyScreenRef.current,lastRefreshStarted,Date.now()))void refresh();
+    }, ACTIVE_HISTORY_MS);
     window.addEventListener("focus", refreshVisible);
     window.addEventListener("online", refreshVisible);
     window.addEventListener("localeats-pickup-ready", refreshVisible);
