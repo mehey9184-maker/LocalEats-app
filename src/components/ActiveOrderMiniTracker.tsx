@@ -10,6 +10,7 @@ interface ActiveOrderMiniTrackerProps {
   onOpenTracking: (orderId?: string) => void;
   triggerHaptic?: (intensity?: number) => void;
   hasCart?: boolean;
+  isReadyAcknowledged?: (orderId: string) => boolean;
 }
 
 export const ActiveOrderMiniTracker: React.FC<ActiveOrderMiniTrackerProps> = ({
@@ -19,6 +20,7 @@ export const ActiveOrderMiniTracker: React.FC<ActiveOrderMiniTrackerProps> = ({
   onOpenTracking,
   triggerHaptic,
   hasCart = false,
+  isReadyAcknowledged,
 }) => {
   const [minimized, setMinimized] = useState(false);
 
@@ -46,6 +48,7 @@ export const ActiveOrderMiniTracker: React.FC<ActiveOrderMiniTrackerProps> = ({
     const s = (o.status || "").toLowerCase();
     return (
       o.delivery_type === "collection" &&
+      !((s === "ready_for_pickup" || s === "ready") && isReadyAcknowledged?.(String(o.id))) &&
       s !== "collected" &&
       s !== "completed" &&
       s !== "delivered" &&
@@ -176,7 +179,7 @@ export const ActiveOrderMiniTracker: React.FC<ActiveOrderMiniTrackerProps> = ({
               <button
                 type="button"
                 onClick={handleClick}
-                className="px-3 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-[11px] font-bold shadow-md shadow-orange-600/20 active:scale-95 transition-all flex items-center gap-1 cursor-pointer"
+                className="min-h-11 px-3 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-[11px] font-bold shadow-md shadow-orange-600/20 active:scale-95 transition-all flex items-center gap-1 cursor-pointer"
               >
                 <span>Track</span>
                 <ChevronRight className="w-3.5 h-3.5" />
@@ -185,8 +188,8 @@ export const ActiveOrderMiniTracker: React.FC<ActiveOrderMiniTrackerProps> = ({
               <button
                 type="button"
                 onClick={() => setMinimized(true)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-                title="Minimize live tracker"
+                className="min-h-11 min-w-11 flex items-center justify-center p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                aria-label="Minimize live tracker" title="Minimize live tracker"
               >
                 <X className="w-4 h-4" />
               </button>

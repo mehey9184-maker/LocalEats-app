@@ -1,4 +1,4 @@
-import {useEffect, useRef} from "react";
+import {useEffect, useRef, useState} from "react";
 import {toast} from "sonner";
 import type {PickupOrder} from "../pickup/client";
 import type {AppNotification} from "../types";
@@ -12,6 +12,7 @@ export function usePickupReadyReminder(
   notifications: AppNotification[],
   openTracking: (orderId: string) => void,
 ) {
+  const [, refreshAcknowledgement] = useState(0);
   const memory = useRef(new Map<string, PickupReminderState>());
   const displayed = useRef(new Map<string, string | number>());
   const keyFor = (orderId: string) => `localeats-pickup-reminder:${uid}:${orderId}`;
@@ -73,12 +74,14 @@ export function usePickupReadyReminder(
     memory.current.clear();
   }, [uid]);
 
-  return (orderId: string, action: "acknowledge" | "snooze") => {
+  const updatePickupReminder = (orderId: string, action: "acknowledge" | "snooze") => {
     if (!readyOrders().some(order => order.id === orderId)) return;
     const key = keyFor(orderId);
     const state = action === "snooze" ? schedulePickupReminder(Date.now()) : {acknowledged: true};
     save(key, state);
     dismiss(key);
-    toast.success(action === "snooze" ? "Reminder set for this open tab in 10 minutes" : "Pickup reminder dismissed");
+    refreshAcknowledgement(value => value + 1);
+    toast.success(action === "snooze" ? "Reminder set for this open tab in 10 minutes" : "Reminder dismissed. Your pickup is still available in Orders.");
   };
+  return {updatePickupReminder, isReadyAcknowledged: (orderId: string) => !!uid && read(keyFor(orderId)).acknowledged === true};
 }

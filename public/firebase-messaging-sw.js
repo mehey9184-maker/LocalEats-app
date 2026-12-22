@@ -23,18 +23,27 @@ self.addEventListener('notificationclick', event => {
 importScripts('https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js');
 firebase.initializeApp({"apiKey":"AIzaSyB8aAWQbB1BrNI8KLmuD0pOarK3F7oKNv0","authDomain":"localeats-5e26e.firebaseapp.com","projectId":"localeats-5e26e","storageBucket":"localeats-5e26e.firebasestorage.app","messagingSenderId":"281496568360","appId":"1:281496568360:web:da3ff1fc40b9fb29e1188a"});
-const messaging=firebase.messaging();
-
-messaging.onBackgroundMessage(payload => {
-  // The SDK already displays notification payloads; only display data-only
-  // messages here to avoid duplicated browser notifications.
+// Initialize the FCM SDK for subscription maintenance and foreground messages.
+firebase.messaging();
+// FCM's onBackgroundMessage is skipped whenever any window is classified
+// visible. Route our authenticated data-only Ready message through the actual
+// PushEvent, as on Merchant, so that Android's background classification
+// cannot suppress the system notification. Notification payloads stay SDK-owned.
+self.addEventListener('push', event => {
+  let payload;
+  try { payload=event.data?.json(); } catch { return; }
+  if (!payload || payload.from !== '281496568360') return;
   if (payload.notification) return;
   if (payload.data?.type !== 'pickup_ready') return;
-  const eventId = String(payload.data.event_id || 'ready').slice(0,80);
+  const eventId=payload.data.event_id;
+  if (typeof eventId !== 'string' || !eventId.trim()) return;
+  event.waitUntil(showPickupReady(eventId));
+});
+function showPickupReady(eventId) {
   return self.registration.showNotification('Your kota is ready for collection', {
     body:'Open LocalEats to check your order. Pay at the shop before collection.',
     icon:'/logo.png',badge:'/logo.png',
-    tag:'localeats-pickup-'+eventId,
+    tag:'localeats-pickup-'+eventId.slice(0,80),renotify:false,
     data:{type:'pickup_ready'},
   });
-});
+}

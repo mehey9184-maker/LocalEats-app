@@ -151,12 +151,10 @@ export function useNetworkHeartbeat(intervalMs = 15000, enabled = true) {
   useEffect(() => {
     if (!enabled) return;
 
-    // Run initial ping
-    runHeartbeatPing();
-
-    const interval = setInterval(() => {
-      runHeartbeatPing();
-    }, intervalMs);
+    // Diagnostics are visible only while their screen is open.
+    const pingVisible=()=>{if(document.visibilityState==="visible")void runHeartbeatPing();};
+    pingVisible();
+    const interval = setInterval(pingVisible, intervalMs);
 
     return () => clearInterval(interval);
   }, [enabled, intervalMs, runHeartbeatPing]);

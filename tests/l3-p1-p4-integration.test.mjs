@@ -57,7 +57,7 @@ test("P3 reduced-motion ShopCard + P4 truthful inactive state remain together",(
 test("P1 progressive catalog persists only P2 names-only complete directory",()=>{
  const app=read("src/App.tsx");
  assert.match(app,/readPublicBrowseCatalogProgressive\(showVerifiedProgress,\{force:_force\}\)/);
- assert.match(app,/readPickupCatalog\(userLocation,\{force:true,onProgress:showVerifiedProgress\}\)/);
+ assert.match(app,/readPickupCatalog\(userLocation,\{force:_force,onProgress:showVerifiedProgress\}\)/);
  assert.match(app,/if\(!result\.incomplete\)\{[\s\S]{0,250}saveOfflineShopDirectory\(result\.shops/);
  assert.match(app,/document\.visibilityState==="visible" && navigator\.onLine/);
  assert.match(app,/navigator\.onLine===false/);

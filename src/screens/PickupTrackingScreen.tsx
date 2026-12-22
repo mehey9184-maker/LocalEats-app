@@ -72,7 +72,7 @@ export function PickupTrackingScreen(props:Props){
         className={`inline-flex min-h-11 items-center px-3 rounded-xl border text-sm font-semibold ${actionFeedback}`}>Get directions</a>}
        {props.onReadyReminder && <>
         <button type="button" disabled={error||refreshing} onClick={()=>props.onReadyReminder?.(order.id,'acknowledge')}
-         className={`min-h-11 px-3 rounded-xl border text-sm font-semibold disabled:opacity-50 ${actionFeedback}`}>Got it</button>
+         className={`min-h-11 px-3 rounded-xl border text-sm font-semibold disabled:opacity-50 ${actionFeedback}`}>Dismiss reminder</button>
         <button type="button" disabled={error||refreshing} onClick={()=>props.onReadyReminder?.(order.id,'snooze')}
          className={`min-h-11 px-3 rounded-xl border text-sm font-semibold disabled:opacity-50 ${actionFeedback}`}>Remind me in 10 min</button>
        </>}

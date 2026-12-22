@@ -1,6 +1,7 @@
+import {isRootAppWorker,observeRootUpdate} from "./services/appUpdate";
 import type { PickupOrder } from "./pickup/client";
 import {MAX_PICKUP_ITEM_QUANTITY, retryPickupDiscovery, isOutsidePickupArea, isWithinPickupArea} from "./services/pickupMapping";
-import {readPickupCatalog, readPublicBrowseCatalogProgressive, customerPickupApi, pickupOrderingEnabled, cancelCustomerPickup, hasPendingPickupCancellation} from "./services/customerPickup";
+import {readPickupCatalog, readPublicBrowseCatalogProgressive, customerPickupApi, pickupOrderingEnabled, cancelCustomerPickup, hasPendingPickupCancellation, capturePickupSession} from "./services/customerPickup";
 import {DATA_SAVER_CHANGE_EVENT,readDataSaverEnabled} from "./services/dataSaverPreference";
 import {saveOfflineShopDirectory} from "./services/offlineShopDirectory";
 import {OfflineShopDirectory} from "./components/OfflineShopDirectory";
@@ -9,6 +10,7 @@ import {compareNearbyCatalog, type CatalogBaseline} from "./services/nearbyShopA
 import {nearbyCatalogKey} from "./services/nearbyCatalogCache";
 import {shopRatingLabel,shopRatingFacts,restaurantMetadata} from "./services/catalogFacts";
 import {readPickupWithDeadline} from './services/pickupRead';
+import {shouldPollCustomerHistory,ACTIVE_HISTORY_MS} from "./services/historyPollingPolicy";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -38,24 +40,6 @@ import {
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { Toaster, toast } from "sonner";
 import { MapLegend } from "./components/MapLegend";
-import QRCode from "qrcode";
-import {
-  BarChart,
-  Bar,
-  LineChart,
-  Line,
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  Cell,
-  PieChart,
-  Pie,
-  Legend,
-} from "recharts";
 
 import type { Html5Qrcode } from "html5-qrcode";
 
@@ -217,7 +201,6 @@ import { AppSkeletonLoader } from "./components/AppSkeletonLoader";
 import { AuthSkeleton } from "./components/AuthSkeleton";
 import { AdminErrorLogsSection } from "./components/AdminErrorLogsSection";
 import { FirestoreDiagnosticComponent } from "./components/FirestoreDiagnosticComponent";
-import jsPDF from "jspdf";
 import { useTranslation } from "./contexts/LanguageContext";
 export type { UserProfile } from "./types";
 import {
@@ -245,7 +228,6 @@ import {
   getShopStatus,
   isShopAway,
   SUPPORTED_CITIES,
-  APP_VERSION,
   DEFAULT_COORDS,
   DEFAULT_MENU_IMAGE,
   DEFAULT_SHOP_LOGO,
@@ -272,11 +254,11 @@ import { LOCAL_PROMO_DB, urlBase64ToUint8Array } from "./constants/promos";
 
 // Address lookup is only needed within profile editing.
 const AddressSearch = lazy(() => import("./components/MapComponents").then(({AddressSearch}) => ({default:AddressSearch})));
-import { NotificationsScreen } from "./screens/NotificationsScreen";
-import { OrderRating } from "./screens/OrderRating";
-import { SettingsScreen } from "./screens/SettingsScreen";
-import { ContactScreen } from "./screens/ContactScreen";
-import { OrderHistoryScreen } from "./screens/OrderHistoryScreen";
+const NotificationsScreen = lazy(() => import("./screens/NotificationsScreen").then(module => ({default:module.NotificationsScreen})));
+const OrderRating = lazy(() => import("./screens/OrderRating").then(module => ({default:module.OrderRating})));
+const SettingsScreen = lazy(() => import("./screens/SettingsScreen").then(module => ({default:module.SettingsScreen})));
+const ContactScreen = lazy(() => import("./screens/ContactScreen").then(module => ({default:module.ContactScreen})));
+const OrderHistoryScreen = lazy(() => import("./screens/OrderHistoryScreen").then(module => ({default:module.OrderHistoryScreen})));
 import {
   TOWNSHIPS,
   TownshipConfig,
@@ -493,7 +475,7 @@ export default function App() {
     }
   }, [currentScreen, session?.user?.id, setCurrentScreen]);
   const [isUpdateAvailable, setIsUpdateAvailable] = useState(false);
-  const [appVersion, setAppVersion] = useState("4.0"); // Initialize with 4.0
+  const appVersion = "4.0";
   const [isOnline, setIsOnline] = useState(navigator.onLine);
 
   const [isCartDrawerOpen, setIsCartDrawerOpen] = useState(false);
@@ -659,7 +641,7 @@ export default function App() {
   const [isSyncing, setIsSyncing] = useState(false);
 
   // Network Heartbeat Monitor
-  const { metrics: heartbeatMetrics, isPinging: isPingingHeartbeat, runHeartbeatPing } = useNetworkHeartbeat(15000, true);
+  const { metrics: heartbeatMetrics, isPinging: isPingingHeartbeat, runHeartbeatPing } = useNetworkHeartbeat(15000, currentScreen === "settings");
 
   // Continuous background offline cart synchronization and network state monitoring
   // Retained carts are local only. Legacy order/cancellation replay is disabled.
@@ -1145,6 +1127,10 @@ export default function App() {
       nearbyAlertToast.current=null;
     }
   };
+  const catalogScreenActive=["home","explore","discover","store-info"].includes(currentScreen);
+  const catalogReadNeeded=catalogScreenActive||nearbyShopAlerts;
+  const catalogReadNeededRef=useRef(catalogReadNeeded);
+  catalogReadNeededRef.current=catalogReadNeeded;
   const fetchShopsData = useCallback(async (_retries=0,_force=false) => {
     const generation=++catalogGeneration.current;
     const key=userLocation ? nearbyCatalogKey(userLocation) : "browse-only:no-gps";
@@ -1175,11 +1161,7 @@ export default function App() {
     setIsSyncing(true);
     setFetchError(null);
     const showVerifiedProgress=(partial:{shops:Shop[];incomplete:boolean})=>{
-      // Only reveal verified shop/menu pairs from the active GPS/browse key.
-      // Old requests cannot repaint Home after location or refresh changes.
       if(generation!==catalogGeneration.current)return;
-      // Same-location revalidation must keep previously visible complete cards.
-      // Replacing them with a partial list makes shops vanish and reappear.
       if(sameLocation)return;
       displayedCatalogKeyRef.current=key;
       setShops(partial.shops);
@@ -1188,9 +1170,7 @@ export default function App() {
     try {
       const result=!userLocation
         ? await readPublicBrowseCatalogProgressive(showVerifiedProgress,{force:_force})
-        : _force
-          ? await readPickupCatalog(userLocation,{force:true,onProgress:showVerifiedProgress})
-          : await readPickupCatalog(userLocation,{onProgress:showVerifiedProgress});
+        : await readPickupCatalog(userLocation,{force:_force,onProgress:showVerifiedProgress});
       if(generation!==catalogGeneration.current)return;
       displayedCatalogKeyRef.current=key;
       setShops(result.shops);
@@ -1452,7 +1432,7 @@ export default function App() {
         console.log("[Auto Sync on Reconnect]", req);
         return true;
       });
-      fetchShopsData();
+      if(catalogReadNeededRef.current && document.visibilityState==="visible")void fetchShopsData();
       syncOfflineOrders();
     };
     const handleOffline = () => {
@@ -1563,7 +1543,7 @@ export default function App() {
           ? await Notification.requestPermission() : Notification.permission;
         if (permission !== "granted") {
           toast.error(permission === "denied"
-            ? "Notifications blocked. Allow LocalEats in Chrome site settings and Windows notifications."
+            ? "Notifications blocked. Allow LocalEats in browser site settings and your device notification settings."
             : "Notifications not enabled. You can turn them on later.");
           return false;
         }
@@ -1977,64 +1957,49 @@ export default function App() {
   };
 
   const handleUpdateProfile = async (
-    data: any,
+    data: Partial<UserProfile>,
     showSuccess: boolean = true,
     successCallback?: () => void,
   ) => {
-    const updated = { ...userProfile, ...data };
-    setUserProfile(updated);
-
-    if (session?.user?.id) {
-      const action = async () => {
-        // Sync user_metadata natively into Supabase Auth
-        const { error: authError } = await supabase.auth.updateUser({
-          data: {
-            full_name: updated.fullName,
-            fullName: updated.fullName,
-          }
-        });
-        
-        if (authError) {
-          console.warn("[handleUpdateProfile] Supabase Auth update notice:", authError.message);
-        }
-
-        const { error } = await upsertProfileWithRPC({
-          user_id: session.user.id,
-          fullName: updated.fullName,
-          email: updated.email,
-          phone: updated.phone,
-          city: updated.city,
-          address: updated.address,
-          country: updated.country,
-          role: updated.role,
-          photo_url: updated.photoURL,
-          language: updated.language || "en",
-          latitude: updated.latitude,
-          longitude: updated.longitude,
-        });
-
-        if (error) {
-          throw error;
-        }
-      };
-
-      if (showSuccess) {
-        await runWithProcessing(action, () => {
-          if (successCallback) successCallback();
-        });
-      } else {
-        // Just do the action without the success tick overlay if asked
-        try {
-          await action();
-        } catch (err: any) {
-          console.warn("Notice saving profile in background:", err);
-        } finally {
-          if (successCallback) successCallback();
-        }
-      }
-    } else {
-      if (successCallback) successCallback();
+    const ticket=capturePickupSession();
+    const account=auth.currentUser;
+    if(!account || account.isAnonymous || ticket.uid!==session?.user?.id || !ticket.current())
+      throw new Error("Sign in to save your own profile.");
+    // The server independently permits only the controlled pilot customer unless
+    // the separate public profile capability is enabled. Do not enable old queues.
+    if(!customerProfileWritesEnabled() && !pickupOrderingEnabled())
+      throw new Error("Profile saving is not available yet.");
+    const updates:Record<string,unknown>={};
+    for(const key of ["fullName","phone","city","address","country","language"] as const)
+      if(typeof data[key]==="string")updates[key]=data[key];
+    if(data.photoURL!==undefined)updates.photo_url=data.photoURL||null;
+    if(Object.hasOwn(data,"latitude")||Object.hasOwn(data,"longitude")){
+      updates.latitude=data.latitude??null;
+      updates.longitude=data.longitude??null;
     }
+    if(Object.keys(updates).length===0)throw new Error("No profile changes to save.");
+    if(showSuccess)setProcessingState("saving");
+    try{
+      const confirmed=await hostedProfileRequest(import.meta.env.VITE_LOCALEATS_API_URL||"",account,"POST",updates,fetch,import.meta.env.PROD);
+      if(!confirmed || !ticket.current())throw new Error("Profile save was not confirmed for your current account.");
+      // Server echoes the authorized saved fields; never show an optimistic save.
+      setUserProfile(previous=>{
+        const next={...previous};
+        for(const key of ["fullName","phone","city","address","country","language"] as const)
+          if(Object.hasOwn(confirmed,key))next[key]=typeof confirmed[key]==="string"?confirmed[key] as string:"";
+        if(Object.hasOwn(confirmed,"photo_url"))next.photoURL=typeof confirmed.photo_url==="string"?confirmed.photo_url:"";
+        if(Object.hasOwn(updates,"latitude")){
+          next.latitude=typeof confirmed.latitude==="number"?confirmed.latitude:undefined;
+          next.longitude=typeof confirmed.longitude==="number"?confirmed.longitude:undefined;
+        }
+        return next;
+      });
+      successCallback?.();
+      if(showSuccess)setNotification({message:"Profile saved.",type:"success"});
+    }catch(error){
+      if(showSuccess)setNotification({message:"Profile save was not confirmed. Please try again.",type:"error"});
+      throw error;
+    }finally{if(showSuccess)setProcessingState("idle");}
   };
 
   useEffect(() => {
@@ -2272,47 +2237,29 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    // Consolidated update check logic
-    const checkVersion = async () => {
-      try {
-        // Try version.json first
-        const vResponse = await fetch("/version.json?t=" + Date.now()).catch(() => null);
-        if (vResponse && vResponse.ok) {
-          const vData = await vResponse.json().catch(() => null);
-          if (vData && vData.version) {
-            setAppVersion(vData.version);
-            if (vData.version !== APP_VERSION.split(" ")[0]) {
-              setIsUpdateAvailable(true);
-            }
-            return; // Success
-          }
-        }
-
-        // Fallback to metadata.json as backup version source
-        const mResponse = await fetch("/metadata.json").catch(() => null);
-        if (mResponse && mResponse.ok) {
-          const mData = await mResponse.json().catch(() => null);
-          if (mData && mData.version) {
-            setAppVersion(mData.version);
-            const lastKnownVersion = safeLocalStorageGet(
-              "last_known_version",
-              null,
-            );
-            if (lastKnownVersion && lastKnownVersion !== mData.version) {
-              setIsUpdateAvailable(true);
-            }
-            safeLocalStorageSet("last_known_version", mData.version);
-          }
-        }
-      } catch (e) {
-        // Silently fail update checks to avoid console clutter on flaky connections
-      }
+    if (!("serviceWorker" in navigator)) return;
+    const container = navigator.serviceWorker;
+    const stop = observeRootUpdate(container,window.location.origin,()=>setIsUpdateAvailable(true));
+    let lastAttempt=0;
+    const check=async()=>{
+      if(document.visibilityState!=="visible"||!navigator.onLine||Date.now()-lastAttempt<5*60_000)return;
+      lastAttempt=Date.now();
+      try{
+        const registration=await container.getRegistration("/");
+        if(registration && isRootAppWorker(registration.active,window.location.origin)) await registration.update();
+      }catch{/* Offline worker check can retry on next visible interval. */}
     };
-
-    const timer = setInterval(checkVersion, 300000); // Check every 5 mins
-    checkVersion(); // Initial check
-    return () => clearInterval(timer);
-  }, []);
+    void check();
+    window.addEventListener("load",check);
+    window.addEventListener("online",check);
+    document.addEventListener("visibilitychange",check);
+    const timer=dataSaverEnabled?undefined:window.setInterval(check,5*60_000);
+    return ()=>{
+      stop();window.removeEventListener("load",check);window.removeEventListener("online",check);
+      document.removeEventListener("visibilitychange",check);
+      if(timer!==undefined)window.clearInterval(timer);
+    };
+  },[dataSaverEnabled]);
 
   const historyUserId = session?.user?.id;
   const [pickupHistory, setPickupHistory] = useState<{
@@ -2320,11 +2267,16 @@ export default function App() {
     historyCursor?: Pick<PickupOrder,"id"|"created_at"|"user_id">;
   } | null>(null);
   const refreshPickupHistory = useRef<() => void>(() => {});
+  const historyScreenRef=useRef(currentScreen);
+  historyScreenRef.current=currentScreen;
 
   useEffect(() => {
     let active = true;
     let inFlight = false;
     let inboxInFlight = false;
+    let wakePending=false;
+    let verifiedRows:PickupOrder[]|null=null;
+    let lastRefreshStarted=0;
     // Never repeat the same transient inbox error every 30 seconds while
     // the API is unavailable; the Orders screen still preserves its error state.
     let readyInboxErrorShown = false;
@@ -2335,11 +2287,21 @@ export default function App() {
       setPickupHistory(null);
       return;
     }
-    const refresh = async () => {
-      if (!active || inFlight) return;
+    const refresh = async (wake=false) => {
+      if (!active) return;
+      if (inFlight || inboxInFlight) {if(wake)wakePending=true;return;}
+      // UID alone cannot distinguish a rapid A→B→A auth transition.
+      const ticket=capturePickupSession();
+      const current=()=>active && ticket.uid===historyUserId && ticket.current();
+      if(!current()){verifiedRows=null;return;}
       inFlight = true;
+      lastRefreshStarted=Date.now();
       const controller = new AbortController();
       feedRequest = controller;
+      const finishFeed=()=>{
+        if(feedRequest===controller)feedRequest=null;
+        if(active && wakePending){wakePending=false;void refresh();}
+      };
       setPickupHistory(previous => ({
         userId: historyUserId,
         orders: previous?.userId === historyUserId ? previous.orders : null,
@@ -2348,10 +2310,11 @@ export default function App() {
         refreshing: true,
       }));
       try {
-        const { orders: rows } = await readPickupWithDeadline(signal => customerPickupApi.orders(false,signal),{signal:controller.signal});
+        const { orders: rows } = await readPickupWithDeadline(signal => customerPickupApi.orders(false,signal,current),{signal:controller.signal});
         if (!Array.isArray(rows)) throw new Error("Invalid order history");
         const ownedOrders = rows.filter(order => order.user_id === historyUserId);
-        if (active) {
+        verifiedRows=ownedOrders.length===rows.length?ownedOrders:null;
+        if (current()) {
           setPickupHistory({
             userId: historyUserId,
             orders: ownedOrders.filter(order => order.delivery_type === "collection"),
@@ -2365,7 +2328,8 @@ export default function App() {
           })) as unknown as Order[]);
         }
       } catch {
-        if (active) setPickupHistory(previous => ({
+        verifiedRows=null;
+        if (current()) setPickupHistory(previous => ({
           userId: historyUserId,
           orders: previous?.userId === historyUserId ? previous.orders : null,
           historyCursor: previous?.userId === historyUserId ? previous.historyCursor : undefined,
@@ -2373,36 +2337,40 @@ export default function App() {
           refreshing: false,
         }));
       } finally {
-        if(feedRequest === controller) feedRequest = null;
         inFlight = false;
       }
-      if (!active || inboxInFlight) return;
+      if (!current() || inboxInFlight) {verifiedRows=null;finishFeed();return;}
       inboxInFlight = true;
       try {
-        const inbox = await customerPickupApi.notifications();
+        const inbox = await readPickupWithDeadline(signal=>customerPickupApi.notifications(signal,current),{signal:controller.signal});
+        if(!Array.isArray(inbox.notifications))throw new Error("Invalid notification inbox");
         readyInboxErrorShown = false;
-        if (active) setNotifications((inbox.notifications ?? []).map((event: any) => ({
+        if (current()) setNotifications((inbox.notifications ?? []).map((event: any) => ({
           id: event.id, title: "Your pickup is ready",
           message: "Open your order for pickup details.",
           type: "order", read: false, timestamp: Date.parse(event.occurred_at), orderId: event.order_id,
         })) as unknown as AppNotification[]);
       } catch {
-        if (active && !readyInboxErrorShown) {
+        verifiedRows=null;
+        if (current() && !readyInboxErrorShown) {
           readyInboxErrorShown = true;
           setNotification({type:"error", message:"Ready notifications could not refresh. Retry; no state was inferred."});
         }
       } finally {
         inboxInFlight = false;
+        finishFeed();
       }
     };
-    refreshPickupHistory.current = () => { void refresh(); };
+    refreshPickupHistory.current = () => { void refresh(true); };
     void refresh();
     // FCM is a wake-up hint, not the source of order state. Verify server
-    // history on focus, reconnect, push and every 30 seconds while visible.
+    // history on focus, reconnect, push and active/verified-idle ticks.
     const refreshVisible = () => {
-      if (document.visibilityState === "visible" && navigator.onLine) void refresh();
+      if (document.visibilityState === "visible" && navigator.onLine) void refresh(true);
     };
-    const timer = setInterval(refreshVisible, 30000);
+    const timer = setInterval(()=>{
+      if(document.visibilityState==="visible" && navigator.onLine && shouldPollCustomerHistory(verifiedRows,historyScreenRef.current,lastRefreshStarted,Date.now()))void refresh();
+    }, ACTIVE_HISTORY_MS);
     window.addEventListener("focus", refreshVisible);
     window.addEventListener("online", refreshVisible);
     window.addEventListener("localeats-pickup-ready", refreshVisible);
@@ -2430,7 +2398,7 @@ export default function App() {
     setPickupTrackingTarget({uid: historyUserId, orderId});
     setCurrentScreen("order-tracking");
   }, [historyUserId]);
-  const updatePickupReminder = usePickupReadyReminder(historyUserId, currentPickupHistory, notifications, openPickupTracking);
+  const {updatePickupReminder, isReadyAcknowledged} = usePickupReadyReminder(historyUserId, currentPickupHistory, notifications, openPickupTracking);
 
   const reloadPickupShops = () => {
     if(!navigator.onLine){
@@ -2445,18 +2413,13 @@ export default function App() {
   useEffect(() => {
     // Public listing is GET-only. Location is needed for distances and orders,
     // not to read the genuine approved menus.
-    void fetchShopsData();
-    const timer = setInterval(() => {
-      // Preserve one-minute live catalog revalidation while the user is active,
-      // but don't spend mobile data in hidden tabs or offline.
-      if(document.visibilityState==="visible" && navigator.onLine)void fetchShopsData();
-    },60000);
-    const refreshVisible=()=>{
-      if(document.visibilityState==="visible" && navigator.onLine)void fetchShopsData();
-    };
-    document.addEventListener("visibilitychange",refreshVisible);
-    return () => { catalogGeneration.current++;clearInterval(timer);document.removeEventListener("visibilitychange",refreshVisible); };
-  }, [fetchShopsData, !!userLocation]);
+    if(!catalogReadNeeded)return;
+    const refresh=()=>{if(document.visibilityState==="visible" && navigator.onLine)void fetchShopsData();};
+    refresh();
+    const timer=setInterval(refresh,60000);
+    document.addEventListener("visibilitychange",refresh);
+    return ()=>{catalogGeneration.current++;clearInterval(timer);document.removeEventListener("visibilitychange",refresh);};
+  },[fetchShopsData,catalogReadNeeded]);
 
   useEffect(() => {
     if (currentScreen === "home" || currentScreen === "explore" || currentScreen === "discover") {
@@ -3163,6 +3126,7 @@ export default function App() {
                   orders={orders}
                   showAlert={showAlert}
                   appVersion={appVersion}
+                  isUpdateAvailable={isUpdateAvailable}
                   triggerHaptic={triggerHaptic}
                   orderAgainEnabled={orderAgainEnabled}
                   onEnableOrderAgain={() => setOrderAgainEnabled(true)}
@@ -3173,6 +3137,8 @@ export default function App() {
                 />
               )}
               {currentScreen === "notifications" && (
+                <WidgetErrorBoundary fallbackName="Notifications">
+                  <Suspense fallback={<div role="status" className="p-8 text-center text-slate-500">Loading…</div>}>
                 <NotificationsScreen
                   notifications={notifications}
                   onTrackPickup={openPickupTracking}
@@ -3188,6 +3154,8 @@ export default function App() {
                     setNotifications((prev) => prev.filter((n) => n.id !== id))
                   }
                 />
+                  </Suspense>
+                </WidgetErrorBoundary>
               )}
               {currentScreen === "order-tracking" && (
                 <WidgetErrorBoundary fallbackName="Order Tracking">
@@ -3214,6 +3182,8 @@ export default function App() {
                 </WidgetErrorBoundary>
               )}
               {currentScreen === "review" && pendingReview && (
+                <WidgetErrorBoundary fallbackName="OrderRating">
+                  <Suspense fallback={<div role="status" className="p-8 text-center text-slate-500">Loading…</div>}>
                 <OrderRating
                   pendingReview={pendingReview}
                   onSnooze={() => {
@@ -3318,6 +3288,8 @@ export default function App() {
                     setCurrentScreen("order-history");
                   }}
                 />
+                  </Suspense>
+                </WidgetErrorBoundary>
               )}
               {currentScreen === "discover" && (
                 <DiscoverScreen
@@ -3434,6 +3406,8 @@ export default function App() {
                 </section>
               ))}
               {currentScreen === "settings" && (
+                <WidgetErrorBoundary fallbackName="Settings">
+                  <Suspense fallback={<div role="status" className="p-8 text-center text-slate-500">Loading…</div>}>
                 <SettingsScreen
                   userProfile={userProfile}
                   setUserProfile={setUserProfile}
@@ -3540,6 +3514,8 @@ export default function App() {
                   isPingingHeartbeat={isPingingHeartbeat}
                   onRunHeartbeatPing={runHeartbeatPing}
                 />
+                  </Suspense>
+                </WidgetErrorBoundary>
               )}
               {currentScreen === "profile" && canManageCustomerProfile(auth.currentUser, session?.user?.id) && (
                 <ProfileScreen
@@ -3558,11 +3534,15 @@ export default function App() {
                 />
               )}
               {currentScreen === "contact" && (
+                <WidgetErrorBoundary fallbackName="Contact">
+                  <Suspense fallback={<div role="status" className="p-8 text-center text-slate-500">Loading…</div>}>
                 <ContactScreen
                   onBack={() => setCurrentScreen(previousScreen || "profile")}
                   userProfile={userProfile}
                   showAlert={showAlert}
                 />
+                  </Suspense>
+                </WidgetErrorBoundary>
               )}
               {currentScreen === "checkout" && (
                 <WidgetErrorBoundary fallbackName="Checkout">
@@ -3612,6 +3592,8 @@ export default function App() {
                 />
               )}
               {currentScreen === "order-history" && (
+                <WidgetErrorBoundary fallbackName="OrderHistory">
+                  <Suspense fallback={<div role="status" className="p-8 text-center text-slate-500">Loading…</div>}>
                 <OrderHistoryScreen
                   key={historyUserId}
                   signedIn={!!historyUserId}
@@ -3631,6 +3613,8 @@ export default function App() {
                     setCurrentScreen("store-info");
                   }}
                 />
+                  </Suspense>
+                </WidgetErrorBoundary>
               )}
             </motion.div>
           </AnimatePresence>
@@ -3680,9 +3664,11 @@ export default function App() {
             shops={shops}
             currentScreen={currentScreen}
             hasCart={cart.length > 0}
-            onOpenTracking={(_orderId) => {
+            isReadyAcknowledged={isReadyAcknowledged}
+            onOpenTracking={(orderId) => {
               setPreviousScreen(currentScreen);
-              setCurrentScreen("order-tracking");
+              if (orderId) openPickupTracking(orderId);
+              else setCurrentScreen("order-tracking");
             }}
             triggerHaptic={triggerHaptic}
           />
@@ -3832,6 +3818,7 @@ function HomeScreen({
   orders,
   showAlert,
   appVersion,
+  isUpdateAvailable,
   triggerHaptic,
   isOnline,
   orderAgainEnabled = true,
@@ -3876,6 +3863,7 @@ function HomeScreen({
   orders: Order[];
   showAlert: (title: string, message: string) => void;
   appVersion: string;
+  isUpdateAvailable: boolean;
   triggerHaptic: (pattern?: number | number[], actionType?: "button_press" | "order_update" | "cart_animation") => void;
   isOnline: boolean;
   orderAgainEnabled?: boolean;
@@ -3887,7 +3875,6 @@ function HomeScreen({
 }) {
   const { t, language } = useTranslation();
   const reduceHomeMotion=useReducedMotion();
-  const isUpdateAvailable = false;
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
@@ -4362,15 +4349,6 @@ function HomeScreen({
   return (
     <div className="bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen flex flex-col font-sans relative shadow-xl">
       <SystemStatusIndicator />
-      {isUpdateAvailable && (
-        <button
-          onClick={() => window.location.reload()}
-          className="fixed bottom-24 left-1/2 -translate-x-1/2 bg-blue-600 text-white px-6 py-3 rounded-full shadow-xl z-[9999] font-bold flex items-center gap-2"
-        >
-          <RefreshCw className="w-5 h-5" />
-          Update Available!
-        </button>
-      )}
       {/* TopBar - Anchored flush to the top edge with zero rounded outer borders */}
       <header
         ref={headerRef}
@@ -4915,6 +4893,10 @@ function HomeScreen({
       </header>
 
       <main className="flex-grow flex flex-col p-4 max-w-screen-xl mx-auto w-full" style={{ paddingTop: headerHeight ? `calc(${headerHeight}px + 1rem)` : "120px" }}>
+        {isUpdateAvailable && <div role="status" className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-orange-200 dark:border-orange-900 bg-orange-50 dark:bg-orange-950/40 p-3">
+          <p className="flex-1 min-w-0 text-sm font-semibold text-orange-900 dark:text-orange-100">A LocalEats update is ready. Update when you're ready.</p>
+          <button type="button" onClick={()=>window.location.reload()} className="min-h-11 inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 text-white font-bold text-sm"><RefreshCw className="w-4 h-4" aria-hidden="true"/> Update app</button>
+        </div>}
         {/* Compact Persistent Delivery Status Widget (Removed to prevent duplication with global persistent tracker) */}
 
         <motion.div
@@ -7000,22 +6982,9 @@ function ProfileScreen({
       return;
     }
 
-    if (!phone.trim()) {
-      setNotification({ message: "Phone Number cannot be empty.", type: "error" });
-      return;
-    }
-
-    if (!validateSAPhone(phone)) {
+    if (phone.trim() && !validateSAPhone(phone)) {
       setNotification({
         message: "Invalid South African phone format. Please use a valid number like 071 234 5678 or +27 71 234 5678.",
-        type: "error",
-      });
-      return;
-    }
-
-    if (!address.trim()) {
-      setNotification({
-        message: "Delivery address cannot be empty.",
         type: "error",
       });
       return;
@@ -7025,11 +6994,9 @@ function ProfileScreen({
     try {
       const updateData: Partial<UserProfile> = {
         fullName: fullName.trim(),
-        phone: phone.trim(),
-        address: address.trim(),
+        ...(isPhoneDirty || phone.trim() ? {phone:phone.trim()} : {}),
+        ...(isAddressDirty || isLocationDirty ? {address:address.trim(),latitude,longitude} : {}),
         city: city.trim() || "Johannesburg",
-        latitude,
-        longitude,
       };
 
       const saveFunc = onUpdateProfile || onSave;
@@ -7314,11 +7281,11 @@ function ProfileScreen({
                   <div className="flex items-center gap-2.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
                     <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                      All details verified & saved
+                      {justSaved ? "Profile save confirmed" : "No unsaved changes"}
                     </p>
                   </div>
                   <span className="text-[10px] font-mono text-slate-400 font-medium">
-                    Synced to cloud
+                    {justSaved ? "Server confirmed" : "Save profile to verify"}
                   </span>
                 </motion.div>
               )}
@@ -7356,7 +7323,7 @@ function ProfileScreen({
               </div>
             </div>
             <p className="text-[11px] text-slate-400 ml-1">
-              Visible to your drivers and restaurants on active orders.
+              Visible to the merchant on active orders.
             </p>
           </div>
 
@@ -7389,7 +7356,7 @@ function ProfileScreen({
               </div>
             </div>
             <p className="text-[11px] text-slate-400 ml-1">
-              Used for WhatsApp tracking and driver calls on delivery.
+              Optional in your profile. Required when you place a pickup order.
             </p>
           </div>
 
@@ -7397,7 +7364,7 @@ function ProfileScreen({
           <div className="space-y-2">
             <div className="flex items-center justify-between ml-1">
               <label className="text-xs font-bold text-primary uppercase tracking-widest">
-                Delivery Address & Pin
+                Delivery Address & Pin (optional)
               </label>
               {latitude && longitude ? (
                 <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800/40 flex items-center gap-1">
@@ -7405,7 +7372,7 @@ function ProfileScreen({
                 </span>
               ) : (
                 <span className="text-[10px] text-amber-600 dark:text-amber-400 font-bold bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-full border border-amber-200 dark:border-amber-800/40">
-                  Pin Needed
+                  Optional for pickup
                 </span>
               )}
             </div>
@@ -7427,7 +7394,7 @@ function ProfileScreen({
               </Suspense>
             </WidgetErrorBoundary>
             <p className="text-[11px] text-slate-400 ml-1">
-              Pin accuracy ensures exact doorstep delivery to your house or workplace.
+              Not needed for pickup. Pickup eligibility uses your actual device location.
             </p>
           </div>
 
@@ -7499,7 +7466,7 @@ function ProfileScreen({
             ) : (
               <>
                 <CheckCircle2 className="w-5 h-5 text-emerald-400" />
-                <span>Saved & Up to Date</span>
+                <span>Save Profile</span>
               </>
             )}
           </button>
