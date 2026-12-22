@@ -19,14 +19,14 @@ export function SignupFlowHeader({step,onBack}:{step:1|2;onBack:()=>void}){
     <LocalEatsLogo width={151} height={41}/>
     <span className="w-11 shrink-0" aria-hidden="true"/>
    </header>
-   <div className="mt-5" aria-label={`Step ${step} of 2`}>
+   <div className="mt-5" aria-label={`Step ${step} of 4`}>
     <div className="flex min-w-0 items-center justify-between gap-2">
      <div className="flex items-center gap-2">
       <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#fff1e6] text-orange-700 dark:bg-orange-950/40 dark:text-orange-400">
        <StepIcon className="h-4 w-4" strokeWidth={2} aria-hidden="true"/>
       </span>
       <span className="text-[11px] font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-300">
-       Step {step} of 2
+       Step {step} of 4
       </span>
      </div>
      <span className="min-w-0 text-right text-[10px] font-extrabold uppercase tracking-[0.04em] text-orange-800 dark:text-orange-400">
@@ -34,9 +34,9 @@ export function SignupFlowHeader({step,onBack}:{step:1|2;onBack:()=>void}){
      </span>
     </div>
     <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700" aria-hidden="true">
-     <motion.div className="h-full rounded-full bg-[#c2410c]"
+     <motion.div className="h-full rounded-full bg-orange-500"
       initial={reduceMotion?false:{width:"0%"}}
-      animate={{width:step===1?"50%":"100%"}}
+      animate={{width:step===1?"12.5%":"37.5%"}}
       transition={reduceMotion?{duration:0}:{duration:0.55,ease:[0.22,1,0.36,1]}}/>
     </div>
    </div>

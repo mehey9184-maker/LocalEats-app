@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Utensils,
@@ -56,6 +56,9 @@ export function LoginScreen({
     }
   });
   const [password, setPassword] = useState("");
+  const [fieldErrors,setFieldErrors]=useState<{email?:string;password?:string}>({});
+  const emailRef=useRef<HTMLInputElement>(null);
+  const passwordRef=useRef<HTMLInputElement>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(() => {
     try {
@@ -95,14 +98,13 @@ export function LoginScreen({
   // Never treat localStorage or an unverified browser assertion as login.
 
   const handleLogin = async () => {
-    if (!identifier || !password) {
-      setAuthError({
-        type: "generic",
-        title: "Missing Information",
-        message:
-          "Please enter both your email address and password to continue.",
-        suggestion: "Check that both fields are filled in before tapping Login.",
-      });
+    const next:{email?:string;password?:string}={};
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier.trim()))next.email="Enter a valid email address, e.g. name@example.com.";
+    if(!password)next.password="Enter your password. If you forgot it, use Reset Password.";
+    setFieldErrors(next);
+    if(next.email||next.password){
+      setAuthError(null);
+      (next.email?emailRef:passwordRef).current?.focus();
       return;
     }
     setLoading(true);
@@ -686,6 +688,7 @@ export function LoginScreen({
 
             {/* Login Form with Keyboard Enter Key Support */}
             <form
+              noValidate
               onSubmit={(e) => {
                 e.preventDefault();
                 handleLogin();
@@ -701,18 +704,23 @@ export function LoginScreen({
                     <Mail className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
                     <input
                       id="login-email-input"
+                      ref={emailRef}
+                      aria-invalid={Boolean(fieldErrors.email)}
+                      aria-describedby={fieldErrors.email?"login-email-error":undefined}
                       value={identifier}
                       onChange={(e) => {
                         setIdentifier(e.target.value);
+                        setFieldErrors(v=>({...v,email:undefined}));
                         if (authError) setAuthError(null);
                       }}
-                      className="form-input flex w-full rounded-xl text-slate-900 dark:text-slate-100 focus:outline-0 focus:ring-2 focus:ring-primary/20 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 h-14 placeholder:text-slate-400 pl-12 pr-4 text-base font-normal leading-normal transition-all"
+                      className={"form-input flex w-full rounded-xl text-slate-900 dark:text-slate-100 focus:outline-0 focus:ring-2 focus:ring-primary/20 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 h-14 placeholder:text-slate-400 pl-12 pr-4 text-base font-normal leading-normal transition-all"+(fieldErrors.email?" field-attention":"")}
                       placeholder="Enter your email"
                       type="email"
                       required
                       autoComplete="username"
                     />
                   </div>
+                  {fieldErrors.email&&<p id="login-email-error" role="alert" className="mt-2 text-xs font-medium text-red-700 dark:text-red-300">{fieldErrors.email}</p>}
                 </label>
                 <label className="flex flex-col w-full">
                   <div className="flex justify-between items-center pb-2">
@@ -724,12 +732,16 @@ export function LoginScreen({
                     <Lock className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
                     <input
                       id="login-password-input"
+                      ref={passwordRef}
+                      aria-invalid={Boolean(fieldErrors.password)}
+                      aria-describedby={fieldErrors.password?"login-password-error":undefined}
                       value={password}
                       onChange={(e) => {
                         setPassword(e.target.value);
+                        setFieldErrors(v=>({...v,password:undefined}));
                         if (authError) setAuthError(null);
                       }}
-                      className="form-input flex w-full rounded-xl text-slate-900 dark:text-slate-100 focus:outline-0 focus:ring-2 focus:ring-primary/20 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 h-14 placeholder:text-slate-400 pl-12 pr-12 text-base font-normal leading-normal transition-all"
+                      className={"form-input flex w-full rounded-xl text-slate-900 dark:text-slate-100 focus:outline-0 focus:ring-2 focus:ring-primary/20 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 h-14 placeholder:text-slate-400 pl-12 pr-12 text-base font-normal leading-normal transition-all"+(fieldErrors.password?" field-attention":"")}
                       placeholder="••••••••"
                       type={showPassword ? "text" : "password"}
                       required
@@ -750,6 +762,7 @@ export function LoginScreen({
                       )}
                     </button>
                   </div>
+                  {fieldErrors.password&&<p id="login-password-error" role="alert" className="mt-2 text-xs font-medium text-red-700 dark:text-red-300">{fieldErrors.password}</p>}
                 </label>
                 <div className="flex flex-col gap-2.5 px-1">
                   <div className="flex items-center justify-between">

@@ -16,7 +16,7 @@ import { Shop, MenuItem } from "../types";
 import { BlurUpImage } from "./BlurUpImage";
 import {shopRatingLabel,pickupDistanceLabel} from '../services/catalogFacts';
 import {isOutsidePickupArea} from '../services/pickupMapping';
-import {shopCardTrustState} from '../services/shopCardTrustState';
+import {shopCardTrustState,shopWarningGuidance} from '../services/shopCardTrustState';
 import {
   getShopStatus,
   isShopAway,
@@ -53,6 +53,8 @@ export const ShopCard = memo(
       nextOpeningTime:status.nextOpeningTime,
     });
 
+    const warning=shopWarningGuidance({outsidePickupArea,locationUnknown,notAcceptingOrders,isOpen:status.isOpen,
+      openingTime:shop.opening_time,closingTime:shop.closing_time,storedActive:shop.stored_is_active});
     // Dynamic price tier based on menu items average
     const getPriceTier = (s: Shop) => {
       if (!s.menu || s.menu.length === 0) return "R";
@@ -108,7 +110,9 @@ export const ShopCard = memo(
           : locationUnknown
             ? `${shop.name}. Location needed to order. Browse menu only.`
             : notAcceptingOrders
-              ? `${shop.name}. Not taking orders. Browse menu only.`
+              ? warning.availability?.title==="Closed now"
+                ? `${shop.name}. Closed now. ${warning.availability.detail} Browse menu only.`
+                : `${shop.name}. Not taking orders. Browse menu only.`
               : !status.isOpen
                 ? `${shop.name}. Closed. Browse menu only.`
                 : `${shop.name}. ${distanceStr} away. View menu.`}
@@ -180,7 +184,7 @@ export const ShopCard = memo(
               }`}
             >
               {(browseOnly||notAcceptingOrders) && <MapPinOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
-              {trustState.badge}
+              {!browseOnly && warning.availability ? warning.availability.title : <>{trustState.badge}</>}
             </span>
 
             {/* Heart indicator for Followed */}
@@ -236,14 +240,14 @@ export const ShopCard = memo(
               <div className="flex w-full items-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 dark:border-slate-700 dark:bg-slate-800">
                 <MapPinOff className="w-4 h-4 shrink-0 text-slate-700 dark:text-slate-200" aria-hidden="true" />
                 <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                  {outsidePickupArea ? "Outside pickup area" : "Location needed to order"} · Browse menu only
+                  {outsidePickupArea ? "Outside pickup area" : "Location needed to order"} · {warning.location?.detail}
                 </span>
               </div>
             )}
-            {notAcceptingOrders && (
-              <span className="text-[10px] font-black bg-rose-100 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 uppercase tracking-wider px-2 py-0.5 rounded-md border border-rose-200 dark:border-rose-900/40">
-                ⚠️ Not taking orders
-              </span>
+            {warning.availability && (
+              <p className="w-full text-xs font-semibold text-slate-700 dark:text-slate-300 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2">
+                <span className="font-bold text-slate-900 dark:text-white">{warning.availability.title}</span> · {warning.availability.detail}
+              </p>
             )}
             {trustState.hoursHint && (
               <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">

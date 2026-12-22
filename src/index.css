@@ -2,6 +2,17 @@
 @import "tailwindcss";
 @import "leaflet/dist/leaflet.css";
 
+/* A single brief nudge accompanies invalid input; text remains explicit. */
+@keyframes localeats-field-nudge {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-3px); }
+  65% { transform: translateX(3px); }
+}
+.field-attention { border-color: #dc2626 !important; }
+@media (prefers-reduced-motion: no-preference) {
+  .field-attention { animation: localeats-field-nudge 240ms ease-out 1; }
+}
+
 @theme {
   --color-brand-orange: #f97316;
   --color-brand-coral: #FF5A36;
@@ -370,4 +381,95 @@ body {
   [class*="animate-[shimmer"] {
     animation: none !important;
   }
+}
+
+/* Verified order success: draw the ring first, then the check. */
+@keyframes pickup-ring-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes pickup-tick-draw { from { stroke-dashoffset: 1; opacity: 0; } to { stroke-dashoffset: 0; opacity: 1; } }
+@keyframes pickup-sheet-enter { from { transform: translateY(18px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.pickup-success-ring,.pickup-success-tick { stroke-dasharray: 1; stroke-dashoffset: 0; }
+@media (prefers-reduced-motion: no-preference) {
+ .pickup-checkout-sheet[open] { animation: pickup-sheet-enter 220ms ease-out both; }
+ .pickup-success-ring { animation: pickup-ring-draw 480ms ease-out both; }
+ .pickup-success-tick { animation: pickup-tick-draw 300ms 450ms ease-out both; }
+}
+
+/* Customer interaction design system. Scoped to reviewed surfaces only. */
+:root {
+ --le-action: #c2410c;
+ --le-action-hover: #9a3412;
+ --le-card-radius: 20px;
+ --le-dialog-radius: 28px;
+ --le-card-shadow: 0 2px 6px rgba(15,23,42,.055), 0 10px 26px rgba(15,23,42,.065);
+ --le-dialog-shadow: 0 10px 28px rgba(15,23,42,.16), 0 30px 70px rgba(15,23,42,.13);
+ --le-ease: cubic-bezier(.22,1,.36,1);
+}
+.dark {
+ --le-card-shadow: 0 2px 8px rgba(0,0,0,.22), 0 12px 30px rgba(0,0,0,.18);
+ --le-dialog-shadow: 0 12px 34px rgba(0,0,0,.30), 0 32px 70px rgba(0,0,0,.27);
+}
+.le-polish-card { border-radius: var(--le-card-radius); box-shadow: var(--le-card-shadow); }
+.le-polish-dialog { box-shadow: var(--le-dialog-shadow); }
+.le-polish-dialog:not(.pickup-checkout-sheet):not(.le-polish-legal) { border-radius: var(--le-dialog-radius); }
+.le-polish-inset { padding-inline: clamp(16px, 4vw, 24px); }
+.le-polish-heading { letter-spacing: -.025em; text-wrap: balance; line-height: 1.2; }
+.le-polish-primary {
+ background: var(--le-action); color: white; border-radius: 14px; min-height: 44px;
+ box-shadow: 0 2px 5px rgba(154,52,18,.12);
+ transition: background-color 160ms var(--le-ease), transform 160ms var(--le-ease);
+}
+@media (hover:hover) { .le-polish-primary:not(:disabled):hover { background: var(--le-action-hover); } }
+.le-polish-primary:disabled { opacity: .55; box-shadow:none; }
+.le-polish-primary:focus-visible,.le-polish-secondary:focus-visible,.le-polish-field:focus-visible {
+ outline: 2px solid #f97316; outline-offset: 3px;
+}
+.le-polish-secondary { min-height: 44px; transition: background-color 160ms var(--le-ease), transform 160ms var(--le-ease); }
+.le-polish-field { font-size: 16px; min-height:44px; border-radius: 12px; }
+.le-polish-field[aria-invalid="true"] { border-color:#dc2626; }
+.le-progress-segment {
+ height: 5px; flex: 1 1 0; border-radius: 999px; background: #e2e8f0; overflow: hidden;
+}
+.dark .le-progress-segment { background:#334155; }
+.le-progress-segment::before {
+ display:block; content:""; height:100%; background:#ea580c; transform-origin:left center; transform:scaleX(0);
+ transition: transform 280ms var(--le-ease);
+}
+.le-progress-segment.le-step-filled::before { transform:scaleX(1); }
+.le-polish-star { transition:transform 160ms var(--le-ease); }
+.le-polish-star[aria-pressed="true"] { transform:scale(1.07); }
+@keyframes le-dialog-enter { from { opacity:0; transform:translateY(10px) scale(.99); } to { opacity:1; transform:translateY(0) scale(1); } }
+@media (prefers-reduced-motion: no-preference) {
+ .le-polish-welcome[open], .le-polish-rating[open], .le-polish-settings { animation:le-dialog-enter 220ms var(--le-ease) both; }
+ .le-polish-primary:not(:disabled):active,.le-polish-secondary:not(:disabled):active { transform:scale(.98); }
+ .pickup-checkout-sheet[open] { animation-timing-function:var(--le-ease); animation-duration:240ms; }
+}
+@media (prefers-reduced-motion: reduce) {
+ .le-polish-dialog,.le-polish-card,.le-polish-progress,.le-progress-segment::before,.le-polish-primary,.le-polish-secondary,.le-polish-star {
+  animation:none !important; transition:none !important;
+ }
+ .le-polish-primary:active,.le-polish-secondary:active,.le-polish-star[aria-pressed="true"],.le-polish-cart button:active { transform:none; }
+}
+/* On short phones, scroll the optional content, never its exit action. */
+.le-polish-welcome[open] { display:flex; flex-direction:column; overflow:hidden; }
+@media (max-height: 650px) {
+ .le-polish-welcome[open] { padding-block:16px; }
+ .le-polish-welcome[open] .size-14 { width:44px; height:44px; }
+}
+
+/* Mobile consent/welcome panels use a stable opaque compositor layer.
+   No entrance opacity/scale or nested blur: a tap shows the panel on its first
+   paint. Existing button press feedback, icons, colours and desktop motion remain. */
+@media (max-width: 640px), (max-height: 560px) {
+ .le-onboarding-overlay,.le-onboarding-steady,.le-onboarding-content {
+  animation: none !important;
+  transition: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  overscroll-behavior: contain;
+ }
+ .le-onboarding-steady.le-polish-cookie,.le-onboarding-steady.le-polish-legal,.le-onboarding-steady.le-polish-privacy-detail {
+  background-color: #0f172a;
+ }
 }

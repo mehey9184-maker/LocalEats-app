@@ -8,6 +8,7 @@ import {createRoot} from "react-dom/client";
 import {Search, MapPin, Bell} from "lucide-react";
 import {SplashScreen} from "../src/screens/SplashScreen";
 import {SignUpScreen, SetupPasswordScreen, SuccessScreen} from "../src/screens/auth";
+import {StartupExperience} from "../src/components/StartupExperience";
 import {LocalEatsLogo} from "../src/components/LocalEatsLogo";
 import {ShopCard} from "../src/components/ShopCard";
 import {BottomNavigation} from "../src/components/BottomNavigation";
@@ -42,6 +43,7 @@ function AppFixture(){
  const [details,setDetails]=useState<Details>({fullName:"",email:"",phone:""});
  const [message,setMessage]=useState("");
  const [verificationSent,setVerificationSent]=useState(false);
+ const [createdAt]=useState(()=>new Date().toISOString());
  useEffect(()=>{
   window.__localeatsSyntheticRegistrations=()=>syntheticRegistrations;
   window.__localeatsSimulatedDetails=details;
@@ -51,7 +53,7 @@ function AppFixture(){
  return <>
   {stage==="welcome"&&<SplashScreen session={null} userProfile={null}
     onNext={()=>setStage("signup")} onLogin={()=>setStage("login")} onGuestBrowse={()=>setStage("home")}/>}
-  {stage==="signup"&&<SignUpScreen onNext={value=>{setDetails(value);setStage("password");}}
+  {stage==="signup"&&<SignUpScreen initialDetails={details} onNext={value=>{setDetails(value);setStage("password");}}
     onLogin={()=>setStage("login")} onBack={()=>setStage("welcome")} setNotification={notification}/>}
   {stage==="password"&&<SetupPasswordScreen
     signupData={details} onNext={emailSent=>{setVerificationSent(emailSent);setStage("verify");}} onBack={()=>setStage("signup")}
@@ -79,6 +81,7 @@ function AppFixture(){
     </div>
     <BottomNavigation currentScreen={"home" as Screen} onNavigate={()=>{}} activeOrdersCount={0}/>
    </main>}
+  {(stage==="verify"||stage==="home")&&syntheticRegistrations>0&&<StartupExperience showGuides={false} guidedEntry entryUid="synthetic-firebase-customer" entryNewAccount showConsent community={stage==="home"?{uid:"synthetic-firebase-customer",createdAt}:undefined}/>}
   {message&&<p role="alert" className="fixed bottom-0 bg-white p-2 text-red-700">{message}</p>}
  </>;
 }

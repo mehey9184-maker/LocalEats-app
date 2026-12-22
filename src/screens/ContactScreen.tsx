@@ -1,7 +1,8 @@
 import React, { useState } from "react";
-import { ArrowLeft, MessageSquare, Send, Mail, Phone, MapPin, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, MessageSquare, Send, Mail, ExternalLink, MapPin, CheckCircle2 } from "lucide-react";
 import { UserProfile } from "../types";
 import { FirestoreService } from "../lib/firebase";
+import { LOCAL_EATS_VIDEO_URL } from "../components/CustomerCommunityIntro";
 
 interface ContactScreenProps {
   onBack: () => void;
@@ -37,11 +38,10 @@ export function ContactScreen({
         created_at: new Date().toISOString(),
       });
       setSent(true);
-      showAlert("Message Sent", "Thank you! Our support team will get back to you shortly.", "success");
+      showAlert("Message Sent", "Your support message was submitted. Keep an eye on your email for a response.", "success");
     } catch (err: any) {
       console.warn("Error submitting contact message:", err);
-      showAlert("Message Received", "Thank you! We have logged your inquiry and will respond soon.", "info");
-      setSent(true);
+      showAlert("Message not sent", "Your message is still here. Check your connection and try again, or open LocalEats on Facebook.", "error");
     } finally {
       setSubmitting(false);
     }
@@ -64,7 +64,7 @@ export function ContactScreen({
               Contact & Support
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              We are here to help 7 days a week
+              Choose how to contact LocalEats
             </p>
           </div>
         </div>
@@ -73,33 +73,39 @@ export function ContactScreen({
       <div className="max-w-2xl mx-auto p-4 space-y-6">
         {/* Support channels card */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 text-center">
-            <div className="w-10 h-10 rounded-xl bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 flex items-center justify-center mx-auto mb-2">
-              <Phone className="w-5 h-5" />
+          <a href="https://www.facebook.com/profile.php?id=61597127125744" target="_blank" rel="noopener noreferrer"
+            className="p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 text-center hover:border-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 transition-colors">
+            <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center mx-auto mb-2">
+              <svg aria-hidden="true" className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M14 22v-8h2.8l.5-3.3H14V8.6c0-1 .3-1.6 1.7-1.6h1.8V4a23 23 0 0 0-2.6-.2c-2.7 0-4.5 1.6-4.5 4.6v2.3H7.5V14h2.9v8z"/></svg>
             </div>
-            <h4 className="text-xs font-bold text-slate-900 dark:text-white">Direct Line</h4>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">+27 12 345 6789</p>
-          </div>
+            <h4 className="text-sm font-bold text-slate-900 dark:text-white">LocalEats on Facebook</h4>
+            <p className="text-xs text-blue-700 dark:text-blue-300 mt-1 flex items-center justify-center gap-1">Open Facebook page <ExternalLink className="size-3" aria-hidden="true"/></p>
+          </a>
 
-          <div className="p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 text-center">
+          <a href="#support-message" className="p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 text-center hover:border-orange-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-600">
             <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto mb-2">
               <Mail className="w-5 h-5" />
             </div>
-            <h4 className="text-xs font-bold text-slate-900 dark:text-white">Email Help</h4>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">support@localeats.co.za</p>
-          </div>
+            <h4 className="text-xs font-bold text-slate-900 dark:text-white">In-app support</h4>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Send a message below</p>
+          </a>
 
           <div className="p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 text-center">
             <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto mb-2">
               <MapPin className="w-5 h-5" />
             </div>
-            <h4 className="text-xs font-bold text-slate-900 dark:text-white">Local Hub</h4>
+            <h4 className="text-xs font-bold text-slate-900 dark:text-white">Service area</h4>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Gauteng, South Africa</p>
           </div>
         </div>
 
+        <a href={LOCAL_EATS_VIDEO_URL} target="_blank" rel="noopener noreferrer"
+          className="flex items-center justify-between gap-3 min-h-12 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-orange-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-600">
+          <div><p className="text-sm font-bold">How LocalEats works</p><p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Watch the introduction video on Facebook</p></div>
+          <ExternalLink aria-hidden="true" className="size-4 shrink-0 text-orange-700 dark:text-orange-300"/>
+        </a>
         {/* Contact form */}
-        <div className="bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 rounded-3xl p-6 shadow-sm">
+        <div id="support-message" className="scroll-mt-24 bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 rounded-3xl p-6 shadow-sm">
           {sent ? (
             <div className="text-center py-8">
               <div className="w-14 h-14 rounded-full bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto mb-3">

@@ -18,7 +18,7 @@ const stages=[{status:'pending',label:'Pending',icon:Clock},{status:'preparing',
  {status:'ready_for_pickup',label:'Ready',icon:PackageCheck},{status:'collected',label:'Collected',icon:Check}];
 const descriptions:Record<string,string>={pending:'Waiting for the shop to accept your pickup.',
  preparing:'The shop has accepted your order and is preparing your food.',ready_for_pickup:'Your order is ready. Collect it at the shop.'};
-const cardShadow="shadow-[0_2px_6px_rgba(15,23,42,0.075),0_9px_24px_rgba(15,23,42,0.065)] dark:shadow-[0_6px_18px_rgba(0,0,0,0.25)]";
+const cardShadow="le-polish-card shadow-[0_2px_6px_rgba(15,23,42,0.075),0_9px_24px_rgba(15,23,42,0.065)] dark:shadow-[0_6px_18px_rgba(0,0,0,0.25)]";
 const actionFeedback='focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600';
 
 export function PickupTrackingScreen(props:Props){
@@ -44,10 +44,10 @@ export function PickupTrackingScreen(props:Props){
   catch(e){setActionError(e instanceof Error?e.message:'Cancellation was not confirmed. Retry or refresh the order.');}
   finally{locked.current=false;setBusy(null);onRetry();}
  };
- return <div className="min-h-screen bg-slate-50 dark:bg-slate-900 pb-32">
+ return <div className="min-h-[100dvh] bg-slate-50 dark:bg-slate-900 pb-32">
   <header className="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 py-3 flex items-center gap-3">
    <button type="button" onClick={onBack} aria-label="Back" className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl"><ArrowLeft className="w-5 h-5"/></button>
-   <h1 className="flex-1 text-lg font-black text-slate-900 dark:text-white">Track pickup</h1>
+   <h1 className="flex-1 font-display text-xl font-bold text-slate-900 dark:text-white">Track pickup</h1>
    <button type="button" onClick={onRetry} disabled={!signedIn||refreshing} aria-label="Refresh pickup status" className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl disabled:opacity-50"><RefreshCw className={`w-5 h-5 ${refreshing?'motion-safe:animate-spin':''}`}/></button>
   </header>
   <main className="max-w-2xl mx-auto p-4 space-y-4">
@@ -87,7 +87,7 @@ export function PickupTrackingScreen(props:Props){
     return <article key={order.id} ref={order.id===props.focusedOrderId?focusedOrder:undefined} tabIndex={-1} className={`scroll-mt-20 rounded-2xl border border-slate-200/80 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 sm:p-5 space-y-3 ${cardShadow}`}>
      <div className="flex flex-wrap items-start justify-between gap-2">
       <div className="min-w-0 flex-1"><h2 className="font-display text-[17px] leading-snug font-bold text-slate-900 dark:text-white break-words">{shop?.name||`Store #${order.shop_id}`}</h2><p className="text-[12px] font-medium text-slate-600 dark:text-slate-300 mt-1">Order #{order.id.slice(0,8)}</p></div>
-      <strong className="text-[16px] font-semibold whitespace-nowrap">{typeof order.total_price==='number'&&Number.isFinite(order.total_price)?`R ${order.total_price.toFixed(2)}`:'Total unavailable'}</strong>
+      <strong className="text-[17px] font-bold tabular-nums whitespace-nowrap">{typeof order.total_price==='number'&&Number.isFinite(order.total_price)?`R ${order.total_price.toFixed(2)}`:'Total unavailable'}</strong>
      </div>
      <div className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border px-3 py-2.5 ${order.status==='ready_for_pickup'?'border-emerald-200 bg-emerald-50/80 dark:border-emerald-900 dark:bg-emerald-950/30':'border-orange-200 bg-orange-50/80 dark:border-orange-900 dark:bg-orange-950/30'}`}>
       <h3 className={`inline-flex items-center gap-2 font-display text-[16px] font-bold ${order.status==='ready_for_pickup'?'text-emerald-900 dark:text-emerald-200':'text-orange-900 dark:text-orange-200'}`}>{order.status==='ready_for_pickup'?<PackageCheck className="size-4" aria-hidden="true"/>:<Clock className="size-4" aria-hidden="true"/>}{order.status==='ready_for_pickup'?'Ready for pickup':stages[index]?.label||'Status unavailable'}</h3>
@@ -100,7 +100,7 @@ export function PickupTrackingScreen(props:Props){
          {props.onReadyReminder && (acknowledged
           ? <button type="button" aria-expanded="true" onClick={()=>{setExpandedAcknowledged(null);setFocusFolded(order.id);}} className={`min-h-[44px] flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-600 px-3 text-[14px] font-semibold ${actionFeedback}`}><Check aria-hidden="true" className="w-4 h-4"/>Reminder hidden<ChevronUp aria-hidden="true" className="w-4 h-4"/></button>
           : <button type="button" onClick={()=>{const result=props.onReadyReminder?.(order.id,'acknowledge');if(result!==false){setExpandedAcknowledged(null);setFocusFolded(order.id);}}}
-            className={`min-h-[44px] flex-1 inline-flex items-center justify-center gap-2 bg-[#c2410c] hover:bg-orange-800 text-white px-4 rounded-xl text-[14px] font-semibold transition-transform duration-150 motion-safe:active:scale-[0.98] motion-reduce:transition-none ${actionFeedback}`}><Check aria-hidden="true" className="size-4"/>Got it</button>)}
+            className={`le-polish-primary min-h-[44px] flex-1 inline-flex items-center justify-center gap-2 bg-[#c2410c] hover:bg-orange-800 text-white px-4 rounded-xl text-[14px] font-semibold transition-transform duration-150 motion-safe:active:scale-[0.98] motion-reduce:transition-none ${actionFeedback}`}><Check aria-hidden="true" className="size-4"/>Got it</button>)}
          {directions && <a href={directions} target="_blank" rel="noopener noreferrer" className={`min-h-[44px] flex-1 inline-flex items-center justify-center gap-1.5 px-3 rounded-xl border border-slate-300 dark:border-slate-600 text-[14px] font-semibold ${actionFeedback}`}><MapPin aria-hidden="true" className="size-4"/>Get directions</a>}
         </div>
         {!acknowledged&&props.onReadyReminder&&<p className="text-xs font-medium text-slate-600 dark:text-slate-300">Got it hides the reminder, not the order.</p>}

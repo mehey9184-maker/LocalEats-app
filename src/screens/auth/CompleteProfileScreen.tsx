@@ -386,20 +386,11 @@ export function CompleteProfileScreen({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 px-6 py-4">
-          <input
-            className="rounded text-primary focus:ring-primary border-slate-300 dark:bg-slate-900"
-            id="terms"
-            type="checkbox"
-            defaultChecked
-          />
-          <label
-            className="text-sm text-slate-500 dark:text-slate-400"
-            htmlFor="terms"
-          >
-            I agree to the{" "}
-            <span className="text-primary font-medium">Terms of Service</span>
-          </label>
+        <div className="px-6 py-4">
+          <button type="button" onClick={()=>window.dispatchEvent(new Event("localeats_open_privacy_notice"))}
+            className="min-h-11 text-sm font-medium text-orange-700 dark:text-orange-300 underline">
+            Review privacy information
+          </button>
         </div>
       </div>
 

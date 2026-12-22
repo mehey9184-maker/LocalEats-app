@@ -30,11 +30,18 @@ class ErrorBoundary extends React.Component<Props, State> {
       const keys = Object.keys(localStorage);
       const safeKeys = ["userProfile", "supabase.auth.token"]; // Keep these
       for (const key of keys) {
-        if (!safeKeys.some(safe => key.includes(safe))) {
+        if (!safeKeys.some(safe => key.includes(safe)) &&
+            !["localeats_popia_consent","localeats_cookie_preferences"].includes(key) &&
+            !key.startsWith("localeats_popia_consent:") &&
+            !key.startsWith("localeats-community-intro-v1:")) {
           localStorage.removeItem(key);
         }
       }
-      sessionStorage.clear();
+      // A network failure may have committed the order already. Keep scoped
+      // unresolved pickup commands so recovery cannot create a duplicate.
+      for(const key of Object.keys(sessionStorage)){
+        if(!key.startsWith("pickup-create:")&&!key.startsWith("pickup-cancel:"))sessionStorage.removeItem(key);
+      }
       window.location.href = '/';
     } catch (e) {
       console.error('Soft recovery failed:', e);

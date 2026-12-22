@@ -6,19 +6,20 @@ import App from './App.tsx';
 import ErrorBoundary from './components/ErrorBoundary.tsx';
 import { LanguageProvider } from './contexts/LanguageContext';
 import './index.css';
+import {readEntryChoices} from './services/entryConsent';
+const allowOptionalDiagnostics=()=>{try{return readEntryChoices(localStorage).cookies?.analytics===true;}catch{return false;}};
 
 if (import.meta.env.VITE_SENTRY_DSN) {
   Sentry.init({
     dsn: import.meta.env.VITE_SENTRY_DSN,
-    integrations: [
-      Sentry.browserTracingIntegration(),
-      Sentry.replayIntegration(),
-    ],
-    // Tracing
-    tracesSampleRate: 1.0,
-    // Session Replay
-    replaysSessionSampleRate: 0.1,
-    replaysOnErrorSampleRate: 1.0,
+    integrations: [],
+    sendDefaultPii:false,
+    tracesSampleRate:0,
+    replaysSessionSampleRate:0,
+    replaysOnErrorSampleRate:0,
+    beforeSend: event => allowOptionalDiagnostics() ? event : null,
+    beforeSendTransaction: () => null,
+
   });
 }
 

@@ -23,7 +23,7 @@ let browser;
 try {
  await server.listen();
  const base=`http://127.0.0.1:${server.httpServer.address().port}`;
- browser=await chromium.launch({headless:true});
+ browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:["--no-sandbox","--disable-dev-shm-usage"]}:{})});
  for(const [width,height] of [[390,844],[320,568],[1440,900]]){
   const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,
     serviceWorkers:"block",permissions:[],reducedMotion:"reduce"});
@@ -52,8 +52,8 @@ try {
   }
   await page.screenshot({path:path.join(dir,`01-welcome-${width}.png`),fullPage:true});
   await page.getByRole("button",{name:"Create an account"}).click();
-  await page.getByRole("heading",{name:"Let's get you set up."}).waitFor();
-  await page.getByText("Step 1 of 2").waitFor();
+  await page.getByRole("heading",{name:"Let's get you started."}).waitFor();
+  await page.getByLabel("Step 1 of 4").waitFor();
   await page.getByRole("button",{name:"Continue to password"}).click();
   await page.getByText("Enter your full name").waitFor();
   await page.getByLabel("Full name").fill("Thando Mokoena");
@@ -65,8 +65,8 @@ try {
   await checkNoHorizontalClip(page,width,"Signup details");
   await page.screenshot({path:path.join(dir,`02-signup-${width}.png`),fullPage:true});
   await page.getByRole("button",{name:"Continue to password"}).click();
-  await page.getByRole("heading",{name:/Make it yours,\s*keep it secure/i}).waitFor();
-  await page.getByText("Step 2 of 2").waitFor();
+  await page.getByRole("heading",{name:/Make it yours/i}).waitFor();
+  await page.getByLabel("Step 2 of 4").waitFor();
   assert.equal(await page.getByRole("button",{name:"Create account"}).isDisabled(),true);
   await page.getByLabel("Password",{exact:true}).fill("my-long-pass123");
   await page.getByLabel("Confirm password").fill("my-long-pass123");
@@ -77,6 +77,14 @@ try {
   // Press the real UI submit button. Its Firebase signUp adapter is replaced
   // by a fixture-only mock before any network request can occur.
   await page.getByRole("button",{name:"Create account"}).click();
+  await page.getByRole("heading",{name:"Before you explore"}).waitFor();
+  await checkNoHorizontalClip(page,width,"Entry privacy");
+  await page.getByRole("button",{name:"Next privacy card"}).click();
+  await page.getByRole("heading",{name:"Order ahead, collect locally"}).waitFor();
+  await page.getByRole("button",{name:"Acknowledge & essential only"}).click();
+  await page.getByRole("heading",{name:"Before you explore"}).waitFor({state:"hidden"});
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("localeats_cookie_preferences")).analytics),false);
+  assert.equal(await page.evaluate(()=>localStorage.getItem("localeats_popia_consent:synthetic-firebase-customer")),"acknowledged:v1");
   await page.getByRole("heading",{name:width===390?"Check your inbox.":"Your account is ready."}).waitFor();
   assert.equal(await page.evaluate(()=>window.__localeatsSyntheticRegistrations?.()),1);
   if(width===320)await page.getByText(/could not confirm that a verification email was sent/i).waitFor();
@@ -84,7 +92,10 @@ try {
   await checkNoHorizontalClip(page,width,"Verification");
   await page.screenshot({path:path.join(dir,`04-verify-${width}.png`),fullPage:true});
   await page.getByRole("button",{name:/Browse menus for now/}).click();
+  await page.getByRole("heading",{name:"Welcome to LocalEats!"}).waitFor();
+  await page.getByRole("button",{name:/Skip for now/}).click();
   await page.getByRole("heading",{name:"Explore local kitchens."}).waitFor();
+  assert.equal(await page.getByRole("heading",{name:"Before you explore"}).count(),0);
   await page.getByText("Location needed to order",{exact:true}).waitFor();
   assert.equal(await page.getByRole("button",{name:"Home",exact:true}).count(),1);
   assert.equal(await page.getByRole("button",{name:"Discover",exact:true}).count(),1);
@@ -102,7 +113,10 @@ try {
   // Test the QR-style guest route independently.
   await page.reload({waitUntil:"domcontentloaded"});
   await page.getByRole("button",{name:/Explore local food/}).click();
+  await page.getByRole("heading",{name:"Welcome to LocalEats!"}).waitFor();
+  await page.getByRole("button",{name:/Skip for now/}).click();
   await page.getByRole("heading",{name:"Explore local kitchens."}).waitFor();
+  assert.equal(await page.getByRole("heading",{name:"Before you explore"}).count(),0);
   await context.close();
  }
  console.log("SIGNUP_TO_HOME_UX_ISOLATED_BROWSER_PASS");

@@ -23,6 +23,7 @@ import { BlurUpImage } from "../components/BlurUpImage";
 import { audioHelper } from "../lib/audioHelper";
 import { detectTownship } from "../lib/townshipHelper";
 import { Tag } from "lucide-react";
+import { PickupCheckoutSheet } from "../components/PickupCheckoutSheet";
 
 const LOCAL_LANDMARKS = [
   { id: "LM01", name: "Community Hall", lat: -26.2, lng: 28.0 },
@@ -123,8 +124,17 @@ export function CheckoutScreen({
     checkoutWork === "submit" ? "Placing pickup order…" :
     checkoutWork === "retry" ? "Retrying pickup submission…" : "";
   const [pickupQuote,setPickupQuote]=useState<Awaited<ReturnType<typeof quotePickupCart>>|null>(null);
-  const [quoteConsent,setQuoteConsent]=useState(false);
   const [pickupQuoteError,setPickupQuoteError]=useState("");
+  const [confirmedPickup,setConfirmedPickup]=useState<{id:string;shopName:string;title:string}|null>(null);
+  const completionRef=useRef<(()=>void)|null>(null);
+  const finishVerifiedPickup=()=>{
+    const complete=completionRef.current;completionRef.current=null;complete?.();
+  };
+  useEffect(()=>{
+    if(!confirmedPickup)return;
+    const timer=setTimeout(finishVerifiedPickup,2500);
+    return()=>clearTimeout(timer);
+  },[confirmedPickup?.id]);
   const quoteLock=useRef(false);
   const quoteRevision = useRef(0);
   const activeQuote = useRef<AbortController | null>(null);
@@ -200,22 +210,13 @@ export function CheckoutScreen({
       setFormErrors({ visualConfirm: 'Please check the box confirming your address.' });
       return;
     }
-    setCurrentStep(2);
-    triggerHaptic(10);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  const handleNextToStep3 = () => {
-    setFormErrors({});
-    if (!paymentMethod) {
-      setFormErrors({ payment: "Please select a settlement payment method" });
-      paymentMethodSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      return;
-    }
     setCurrentStep(3);
     triggerHaptic(10);
     window.scrollTo({ top: 0, behavior: "smooth" });
+    void reviewPickupQuote();
   };
+
+  const handleNextToStep3 = handleNextToStep2;
   const [tipPercentage, setTipPercentage] = useState<number | "custom">(0);
   const [customTipInput, setCustomTipInput] = useState<string>("");
   const [deliveryScheduleMode, setDeliveryScheduleMode] = useState<"asap" | "express" | "scheduled">("asap");
@@ -865,7 +866,6 @@ export function CheckoutScreen({
 
   useLayoutEffect(() => {
     setPickupQuote(null);
-    setQuoteConsent(false);
     setPickupQuoteError("");
     return () => {
       quoteRevision.current += 1;
@@ -886,6 +886,7 @@ export function CheckoutScreen({
     setLoading("quote");
     setPickupQuoteError("");
     try {
+      if (!isOnline) throw new Error("Reconnect to check the pickup price. Your cart is saved.");
       if (!primaryShop) throw new Error("Reload shops to verify this cart’s pickup shop before reviewing a quote.");
       if (!session?.user?.id) throw new Error("Please sign in with your existing account to review a quote.");
       if (deliveryType !== "collection") throw new Error("This pilot supports pickup only. Select collection.");
@@ -899,8 +900,7 @@ export function CheckoutScreen({
       ]);
       if (quoteRevision.current !== revision) return;
       setPickupQuote(result);
-      setQuoteConsent(false);
-    } catch (error) {
+      } catch (error) {
       if (quoteRevision.current === revision) {
         setPickupQuoteError(error instanceof Error ? error.message : "Quote unavailable. No order was created.");
       }
@@ -914,18 +914,22 @@ export function CheckoutScreen({
 
   const submitReviewedPickup = async (retry: boolean) => {
     if (!pickupOrderingEnabled() || quoteLock.current) return;
-    if (!retry && (!canSubmitPickup || !quoteConsent)) return;
+    if (!retry && (!canSubmitPickup || hasUnresolvedPickup)) return;
 
     quoteLock.current = true;
     setLoading(retry ? "retry" : "submit");
     setPickupQuoteError("");
     try {
       const verifiedOrder = await submitPickupQuote(retry ? null : pickupQuote);
+      const shopName=primaryShop?.name||"the shop";
+      completionRef.current=()=>{
+        setNotification({type:"success",message:"Order sent to "+shopName+". Reference #"+verifiedOrder.id.slice(0,8)+". Wait for the shop to confirm; pay at collection."});
+        onConfirm();
+        // The optional post-order notification prompt follows verified success.
+        onVerifiedPickupPlaced?.(verifiedOrder.id);
+      };
+      setConfirmedPickup({id:verifiedOrder.id,shopName,title:"Order sent"});
       setCart([]);
-      onConfirm();
-      // Only a persisted, authenticated pickup response may show the optional
-      // notification reminder. A failed quote, retry or simulation cannot.
-      onVerifiedPickupPlaced?.(verifiedOrder.id);
     } catch (error) {
       setPickupQuoteError(error instanceof Error ? error.message : "Submission remains unconfirmed.");
     } finally {
@@ -938,13 +942,13 @@ export function CheckoutScreen({
   const canSubmitPickup = orderingEnabled && pickupQuote?.quote.can_submit === true;
   // Show "Retry previous submission" only when an unresolved request exists for this account
   // (same UID-scoped key written by submitPickupQuote). Re-evaluated on every render.
-  const hasUnresolvedPickup = typeof sessionStorage !== "undefined" && !!session?.user?.id &&
-    !!sessionStorage.getItem(`pickup-create:${session.user.id}`);
+  const hasUnresolvedPickup = (()=>{try{return typeof sessionStorage !== "undefined" && !!session?.user?.id &&
+    !!sessionStorage.getItem(`pickup-create:${session.user.id}`);}catch{return false;}})();
   const checkoutAction = !pickupQuote ? "Review pickup quote" :
-    canSubmitPickup ? "Place pickup order" : "Ordering not available";
+    canSubmitPickup ? "Place pickup order · R "+(pickupQuote.quote.total_minor/100).toFixed(2) : "Ordering not available";
   const checkoutActionDisabled = loading || cart.length === 0 ||
     (deliveryType === "delivery" && distance !== null && distance > ZONE_B_LIMIT) ||
-    (!!pickupQuote && (!canSubmitPickup || !quoteConsent));
+    (!!pickupQuote && (!canSubmitPickup || hasUnresolvedPickup));
   const handlePickupAction = () => {
     if (pickupQuote) return submitReviewedPickup(false);
     return reviewPickupQuote();
@@ -1612,6 +1616,23 @@ export function CheckoutScreen({
     }
   };
 
+  if(["collection"].includes(deliveryType))return <PickupCheckoutSheet
+    stage={currentStep===3?"review":"details"} busy={loading} progress={checkoutProgress}
+    shopName={primaryShop?.name||"Pickup shop"} address={primaryShop?.address}
+    count={cart.reduce((sum,item)=>sum+item.quantity,0)} estimate={Number.isFinite(estimatedTotalAmount)?estimatedTotalAmount:0}
+    name={customerName} phone={customerPhone} payment={paymentMethod} cashDisabled={isCoaDisabled}
+    errors={formErrors} nameRef={nameInputRef} phoneRef={phoneInputRef}
+    onName={value=>{setCustomerName(value);setFormErrors(v=>({...v,name:""}));}}
+    onPhone={value=>{setCustomerPhone(formatSAPhone(value));setFormErrors(v=>({...v,phone:""}));}}
+    onPayment={setPaymentMethod} onClose={onBack} onReview={handleNextToStep2}
+    onEdit={()=>setCurrentStep(1)} onPlace={()=>void submitReviewedPickup(false)}
+    onRetryQuote={()=>void reviewPickupQuote()}
+    onStopQuote={()=>activeQuote.current?.abort(new Error("Price check stopped. Your cart is saved."))}
+    onRetryPrevious={()=>void submitReviewedPickup(true)} quote={pickupQuote?.quote??null}
+    error={pickupQuoteError} enabled={orderingEnabled} canSubmit={canSubmitPickup}
+    unresolved={hasUnresolvedPickup} shopMissing={!primaryShop} online={isOnline}
+    confirmedPickup={confirmedPickup} onDone={finishVerifiedPickup}/>;
+
   return (
     <main className="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen font-sans">
       <div className="relative flex h-auto w-full max-w-2xl mx-auto flex-col bg-transparent overflow-x-hidden pb-[calc(2rem+env(safe-area-inset-bottom,0px))] min-h-screen px-3 sm:px-6">
@@ -1623,6 +1644,7 @@ export function CheckoutScreen({
         <div className="flex items-center bg-white dark:bg-slate-900 px-4 py-4 sticky top-0 z-40 border-b border-slate-100 dark:border-slate-800 backdrop-blur-md">
           <button
             onClick={onBack}
+            disabled={loading}
             className="text-slate-900 dark:text-white flex size-10 shrink-0 items-center justify-start cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-all"
           >
             <ArrowLeft className="w-6 h-6 mx-auto" />
@@ -1636,6 +1658,7 @@ export function CheckoutScreen({
             </p>
           </div>
           <button
+            disabled={loading}
             onClick={() => {
               showConfirm(
                 "Clear Cart",
@@ -1654,161 +1677,11 @@ export function CheckoutScreen({
           </button>
         </div>
 
-        {/* GOAL GRADIENT MOMENTUM PROGRESS BAR (Never 0% - Starts with Step 1 Pre-Credited at 25%+) */}
-        <div className="bg-slate-50/95 dark:bg-slate-950/95 border-b border-slate-100 dark:border-slate-800 px-4 py-3.5 sticky top-[65px] z-30 backdrop-blur-md space-y-2.5">
-          {/* Momentum Bar Header */}
-          <div className="flex items-center justify-between text-xs max-w-lg mx-auto">
-            <div className="flex items-center gap-1.5 font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">
-              <Sparkles className="w-3.5 h-3.5 text-orange-500 animate-pulse" />
-              <span>Checkout Momentum</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/20 shadow-xs">
-                {goalGradientPercent}% Complete
-              </span>
-              <span className="text-[10px] font-black text-slate-400">
-                {currentStep === 1 ? "Step 2 of 4" : currentStep === 2 ? "Step 3 of 4" : "Step 4 of 4"}
-              </span>
-            </div>
-          </div>
-
-          {/* Visual Continuous Gradient Track */}
-          <div className="w-full bg-slate-200/80 dark:bg-slate-800 h-2 rounded-full overflow-hidden max-w-lg mx-auto shadow-inner">
-            <div
-              className="h-full bg-gradient-to-r from-orange-500 via-amber-500 to-emerald-500 rounded-full transition-all duration-500 ease-out shadow-sm"
-              style={{ width: `${goalGradientPercent}%` }}
-            />
-          </div>
-
-          {/* 4-Step Milestone Stepper with Endowed Initial Momentum */}
-          <div className="grid grid-cols-4 gap-1 max-w-lg mx-auto pt-0.5">
-            {/* Milestone 1: Cart Items (Always Completed / Endowed) */}
-            <div className="flex flex-col items-center text-center select-none">
-              <div className="size-6 rounded-full bg-emerald-500 text-white flex items-center justify-center text-[10px] font-black shadow-xs mb-1">
-                <Check className="w-3.5 h-3.5 stroke-[3]" />
-              </div>
-              <span className="text-[9px] font-black text-emerald-600 dark:text-emerald-400 uppercase tracking-tight truncate max-w-full">
-                1. Items ✓
-              </span>
-            </div>
-
-            {/* Milestone 2: Delivery */}
-            <button
-              type="button"
-              onClick={() => {
-                setCurrentStep(1);
-                triggerHaptic(5);
-              }}
-              className="flex flex-col items-center text-center cursor-pointer transition-transform active:scale-95"
-            >
-              <div
-                className={`size-6 rounded-full flex items-center justify-center text-[10px] font-black transition-all mb-1 ${
-                  currentStep === 1
-                    ? "bg-orange-600 text-white ring-2 ring-orange-400/50 shadow-sm scale-110"
-                    : currentStep > 1
-                      ? "bg-emerald-500 text-white"
-                      : "bg-slate-200 dark:bg-slate-800 text-slate-500"
-                }`}
-              >
-                {currentStep > 1 ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : "2"}
-              </div>
-              <span
-                className={`text-[9px] uppercase tracking-tight truncate max-w-full ${
-                  currentStep === 1
-                    ? "font-black text-orange-600 dark:text-orange-400"
-                    : currentStep > 1
-                      ? "font-extrabold text-emerald-600 dark:text-emerald-400"
-                      : "font-bold text-slate-400"
-                }`}
-              >
-                2. Pickup details
-              </span>
-            </button>
-
-            {/* Milestone 3: Payment */}
-            <button
-              type="button"
-              onClick={() => {
-                if (currentStep > 1) {
-                  setCurrentStep(2);
-                  triggerHaptic(5);
-                } else {
-                  handleNextToStep2();
-                }
-              }}
-              className="flex flex-col items-center text-center cursor-pointer transition-transform active:scale-95"
-            >
-              <div
-                className={`size-6 rounded-full flex items-center justify-center text-[10px] font-black transition-all mb-1 ${
-                  currentStep === 2
-                    ? "bg-orange-600 text-white ring-2 ring-orange-400/50 shadow-sm scale-110"
-                    : currentStep > 2
-                      ? "bg-emerald-500 text-white"
-                      : "bg-slate-200 dark:bg-slate-800 text-slate-500"
-                }`}
-              >
-                {currentStep > 2 ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : "3"}
-              </div>
-              <span
-                className={`text-[9px] uppercase tracking-tight truncate max-w-full ${
-                  currentStep === 2
-                    ? "font-black text-orange-600 dark:text-orange-400"
-                    : currentStep > 2
-                      ? "font-extrabold text-emerald-600 dark:text-emerald-400"
-                      : "font-bold text-slate-400"
-                }`}
-              >
-                3. Payment
-              </span>
-            </button>
-
-            {/* Milestone 4: Review & Place */}
-            <button
-              type="button"
-              onClick={() => {
-                if (currentStep === 3) return;
-                if (paymentMethod) {
-                  setCurrentStep(3);
-                  triggerHaptic(5);
-                } else {
-                  handleNextToStep3();
-                }
-              }}
-              className="flex flex-col items-center text-center cursor-pointer transition-transform active:scale-95"
-            >
-              <div
-                className={`size-6 rounded-full flex items-center justify-center text-[10px] font-black transition-all mb-1 ${
-                  currentStep === 3
-                    ? "bg-orange-600 text-white ring-2 ring-orange-400/50 shadow-sm scale-110"
-                    : "bg-slate-200 dark:bg-slate-800 text-slate-500"
-                }`}
-              >
-                4
-              </div>
-              <span
-                className={`text-[9px] uppercase tracking-tight truncate max-w-full ${
-                  currentStep === 3
-                    ? "font-black text-orange-600 dark:text-orange-400"
-                    : "font-bold text-slate-400"
-                }`}
-              >
-                4. Review pickup quote
-              </span>
-            </button>
-          </div>
-
-          {/* Micro-Copy Motivation Banner */}
-          <div className="bg-orange-500/10 dark:bg-orange-500/5 rounded-xl px-3 py-1.5 flex items-center justify-between text-[10px] max-w-lg mx-auto border border-orange-500/15">
-            <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300 font-medium">
-              <Zap className="w-3.5 h-3.5 text-orange-500 shrink-0" />
-              <span>
-                {currentStep === 1
-                  ? "Confirm your pickup contact details."
-                  : currentStep === 2
-                    ? "Choose how you’ll pay at the shop."
-                    : "Check the shop’s pickup details and review your server quote."}
-              </span>
-            </div>
+        <div className="bg-slate-50 dark:bg-slate-950 border-b border-slate-100 dark:border-slate-800 px-4 py-3">
+          <div className="flex gap-2 items-center max-w-lg mx-auto text-xs font-bold" aria-label="Checkout progress">
+            <span className={currentStep===1?"text-orange-700 dark:text-orange-300":"text-slate-600 dark:text-slate-300"}>1. Pickup details &amp; payment</span>
+            <ChevronRight aria-hidden="true" className="size-4 text-slate-400"/>
+            <span className={currentStep===3?"text-orange-700 dark:text-orange-300":"text-slate-500"}>2. Review &amp; place order</span>
           </div>
         </div>
 
@@ -1829,7 +1702,7 @@ export function CheckoutScreen({
         )}
 
         {/* CART SUMMARY PREVIEW PANE: Interactive, with Psychological Price Anchoring */}
-          <section className="bg-orange-50/45 dark:bg-orange-950/10 border border-orange-100 dark:border-orange-900/30 rounded-3xl overflow-hidden transition-all duration-300">
+          <section inert={loading} className="bg-orange-50/45 dark:bg-orange-950/10 border border-orange-100 dark:border-orange-900/30 rounded-3xl overflow-hidden transition-all duration-300">
             <button
               id="cart-summary-toggle-btn"
               type="button"
@@ -2484,44 +2357,6 @@ export function CheckoutScreen({
                 </div>
               </div>
 
-              {/* Simple illustrative pickup Map to help find the shop */}
-              {primaryShop?.latitude && primaryShop.longitude && (
-                <div className="h-40 rounded-2xl overflow-hidden border border-slate-150 mt-3 relative z-0">
-                  <MapContainer
-                    center={[primaryShop.latitude, primaryShop.longitude]}
-                    zoom={15}
-                    scrollWheelZoom={false}
-                    style={{ height: "100%", width: "100%" }}
-                  >
-                    <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-                    <Marker
-                      position={[primaryShop.latitude, primaryShop.longitude]}
-                    >
-                      <Popup>
-                        <p className="font-bold text-xs">{primaryShop?.name || "Shop details unavailable"}</p>
-                      </Popup>
-                    </Marker>
-                  </MapContainer>
-                  <div className="absolute bottom-2 left-2 bg-slate-950/75 backdrop-blur-sm text-white text-[10px] whitespace-nowrap font-black uppercase tracking-widest px-2 py-1 rounded">
-                    📍 {primaryShop?.name || "Shop details unavailable"} Position
-                  </div>
-                </div>
-              )}
-
-              {/* Kitchen Notes / Order Notes for Pickup */}
-              <div className="flex flex-col gap-2 mt-4 pt-4 border-t border-slate-100 dark:border-slate-800/60">
-                <label className="text-xs font-black uppercase tracking-widest text-slate-500 flex items-center gap-1.5">
-                  <Utensils className="w-3.5 h-3.5 text-orange-500" />
-                  Kitchen Notes / Order Notes
-                </label>
-                <textarea
-                  placeholder="e.g., no onions, extra spicy, or allergy details"
-                  value={orderNotes}
-                  onChange={(e) => setOrderNotes(e.target.value)}
-                  rows={2}
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 text-xs focus:ring-1 focus:ring-orange-500/50 outline-none transition-all placeholder:text-slate-400 dark:text-white resize-none"
-                />
-              </div>
             </section>
           )}
 
@@ -2572,31 +2407,22 @@ export function CheckoutScreen({
               </div>
             </div>
 
-            <label className="flex items-center gap-2 cursor-pointer select-none pl-1 pt-1">
-              <input
-                type="checkbox"
-                checked={saveToProfile}
-                onChange={(e) => setSaveToProfile(e.target.checked)}
-                className="rounded text-orange-600 focus:ring-orange-500 accent-orange-500 h-3.5 w-3.5 cursor-pointer"
-              />
-              <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-tight">
-                Save change details to user profile for future checkouts
-              </span>
-            </label>
 
-            {/* STEP 1 NEXT CTA BUTTON */}
-            {currentStep === 1 && (
-              <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={handleNextToStep2}
-                  className="w-full bg-orange-600 hover:bg-orange-700 text-white font-black text-xs py-4 rounded-2xl shadow-lg shadow-orange-600/25 uppercase tracking-wider flex items-center justify-center gap-2 transition-all active:scale-98 cursor-pointer"
-                >
-                  <span>Continue to Payment Method</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            )}
+            <fieldset className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2" disabled={loading}>
+              <legend className="text-sm font-bold text-slate-900 dark:text-white">Pay at the shop</legend>
+              <p className="text-xs text-slate-600 dark:text-slate-300">Choose how you plan to pay when you collect. No online payment or card details needed.</p>
+              <label className="flex items-center gap-3 min-h-11 rounded-xl border border-slate-200 dark:border-slate-700 p-3 text-sm font-semibold">
+                <input type="radio" name="pickup-payment" checked={paymentMethod==="cash"} disabled={isCoaDisabled} onChange={()=>setPaymentMethod("cash")} className="size-5 accent-orange-600"/> Cash at the shop
+              </label>
+              <label className="flex items-center gap-3 min-h-11 rounded-xl border border-slate-200 dark:border-slate-700 p-3 text-sm font-semibold">
+                <input type="radio" name="pickup-payment" checked={paymentMethod==="card_machine"} onChange={()=>setPaymentMethod("card_machine")} className="size-5 accent-orange-600"/> Card at the shop
+              </label>
+            </fieldset>
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
+              <button type="button" disabled={loading} onClick={handleNextToStep2} className="w-full min-h-12 bg-orange-700 hover:bg-orange-800 text-white font-bold text-sm py-3 rounded-2xl shadow-lg shadow-orange-600/20 flex items-center justify-center gap-2 disabled:opacity-50">
+                Review pickup quote <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
           </section>
         </div>
         )}
@@ -3429,6 +3255,7 @@ export function CheckoutScreen({
                 <button
                   type="button"
                   onClick={() => setCurrentStep(1)}
+                  disabled={loading}
                   className="text-[10px] font-black uppercase text-orange-600 hover:underline cursor-pointer shrink-0 ml-2"
                 >
                   Edit
@@ -3444,6 +3271,7 @@ export function CheckoutScreen({
                 <button
                   type="button"
                   onClick={() => setCurrentStep(1)}
+                  disabled={loading}
                   className="text-[10px] font-black uppercase text-orange-600 hover:underline cursor-pointer shrink-0 ml-2"
                 >
                   Edit
@@ -3458,7 +3286,8 @@ export function CheckoutScreen({
                 </div>
                 <button
                   type="button"
-                  onClick={() => setCurrentStep(2)}
+                  onClick={() => setCurrentStep(1)}
+                  disabled={loading}
                   className="text-[10px] font-black uppercase text-orange-600 hover:underline cursor-pointer shrink-0 ml-2"
                 >
                   Edit
@@ -3628,7 +3457,7 @@ export function CheckoutScreen({
               </button>
             )}
             <p>{canSubmitPickup
-              ? "Review the server quote and consent before placing your pickup order. Pay only at the shop."
+              ? "Review the server total below. By tapping Place pickup order, you agree to that exact amount. Pay only at the shop."
               : pickupQuote
                 ? "Pickup ordering is unavailable for this quote. You can still review the price."
                 : "Review the server quote to confirm the price and check pickup availability."}</p>
@@ -3643,7 +3472,7 @@ export function CheckoutScreen({
               <ul className="divide-y divide-orange-200/70 text-sm">{pickupQuote.quote.lines.map(line=><li key={line.menu_item_id} className="flex justify-between gap-3 py-1.5"><span className="min-w-0">{line.quantity} × {line.name}</span><span className="font-mono shrink-0">R {(line.line_minor/100).toFixed(2)}</span></li>)}</ul>
               <p className="mt-3 flex items-baseline justify-between font-black"><span>Server total</span><span className="text-xl font-mono"><AnimatedPrice value={pickupQuote.quote.total_minor/100} /></span></p>
               <p className="mt-1 text-xs text-slate-600">Service fee: R {(pickupQuote.quote.service_fee_minor/100).toFixed(2)} · No delivery fee · Pay at shop</p>
-              {canSubmitPickup && <label className="mt-3 flex min-h-11 items-center gap-3 text-sm font-semibold"><input type="checkbox" className="size-5 accent-orange-600" checked={quoteConsent} disabled={loading} onChange={e=>setQuoteConsent(e.target.checked)}/>I agree to the quoted total.</label>}
+
             </motion.div>}
           </section>
           {/* PINNED BOTTOM CHECKOUT BUTTON STACK */}
@@ -3673,11 +3502,11 @@ export function CheckoutScreen({
             <button
               type="button"
               disabled={loading}
-              onClick={() => setCurrentStep(2)}
+              onClick={() => setCurrentStep(1)}
               className="w-full mt-2.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 font-bold text-xs uppercase tracking-wider hover:bg-slate-50 dark:hover:bg-slate-800 transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Back to Payment Method</span>
+              <span>Back to pickup details</span>
             </button>
 
             <p className="text-[9px] text-center text-slate-400 mt-2 font-bold uppercase tracking-widest leading-relaxed">

@@ -83,7 +83,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       contentLayout="split"
       triggerHaptic={triggerHaptic}
     >
-      <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
+      <div className="le-polish-cart flex flex-col flex-1 min-h-0 overflow-hidden">
         {cart.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12 px-6 text-center">
             <div className="w-20 h-20 rounded-3xl bg-orange-50 dark:bg-slate-800 flex items-center justify-center text-orange-500 mb-4 border border-orange-100 dark:border-slate-700">
@@ -126,7 +126,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     if (triggerHaptic) triggerHaptic(10);
                     onClearCart();
                   }}
-                  className="flex items-center gap-1 text-[10px] font-bold text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 px-2.5 py-1 rounded-lg transition-colors cursor-pointer shrink-0"
+                  className="flex items-center gap-1 min-h-[44px] text-[12px] font-semibold text-rose-700 dark:text-rose-300 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 px-2.5 py-1 rounded-lg transition-colors cursor-pointer shrink-0"
                   title="Clear Cart"
                 >
                   <Trash2 className="w-3 h-3" />
@@ -150,20 +150,20 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       animate={{ opacity: 1, y: 0 }}
                       exit={reduceMotion ? {opacity:1,y:0} : { opacity: 0, y: -5 }}
                       transition={reduceMotion ? {duration:0} : { duration: 0.18 }}
-                      className="bg-white dark:bg-slate-800/80 rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-700/80 shadow-xs flex items-start gap-3 relative"
+                      className="le-polish-card bg-white dark:bg-slate-800/80 rounded-2xl p-3 border border-slate-200/80 dark:border-slate-700/80 shadow-xs flex items-start gap-3 relative"
                     >
                       {/* Item Thumbnail */}
-                      <div className="w-16 h-16 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-700 shrink-0 relative">
+                      <div className="size-12 sm:size-16 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-700 shrink-0 relative">
                         <BlurUpImage src={item.image || DEFAULT_MENU_IMAGE} alt={item.name} fallbackKind="food" imageWidth={160} className="w-full h-full" />
                       </div>
 
                       {/* Item Details */}
                       <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between gap-2">
-                          <h5 className="text-xs sm:text-sm font-black text-slate-900 dark:text-white truncate">
+                          <h5 className="text-[14px] font-semibold text-slate-900 dark:text-white break-words">
                             {item.name}
                           </h5>
-                          <span className="text-xs sm:text-sm font-black text-orange-600 dark:text-orange-400 shrink-0">
+                          <span className="text-[14px] font-bold tabular-nums text-orange-800 dark:text-orange-300 shrink-0">
                             R {itemTotalPrice.toFixed(2)}
                           </span>
                         </div>
@@ -191,8 +191,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         )}
 
                         {/* Quantity and Controls Row */}
-                        <div className="mt-2.5 flex items-center justify-between gap-2">
-                          <span className="text-[10px] text-slate-400 font-semibold">
+                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[12px] text-slate-600 dark:text-slate-300 font-medium">
                             R {itemUnitPrice.toFixed(2)} each
                           </span>
 
@@ -209,7 +209,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                                   item.selectedCustomizations
                                 );
                               }}
-                              className="size-11 motion-safe:active:scale-95 disabled:opacity-50 flex items-center justify-center rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-2xs hover:bg-orange-50 hover:text-orange-600 transition-colors cursor-pointer"
+                              className="min-h-[44px] min-w-[44px] motion-safe:active:scale-95 disabled:opacity-50 flex items-center justify-center rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-2xs hover:bg-orange-50 hover:text-orange-600 transition-colors cursor-pointer"
                               aria-label={item.quantity === 1 ? `Remove ${item.name}` : `Decrease quantity of ${item.name}`}
                             >
                               {item.quantity === 1 ? (
@@ -219,7 +219,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                               )}
                             </button>
 
-                            <span className="w-7 text-center text-xs tabular-nums font-black text-slate-900 dark:text-white">
+                            <span className="w-6 text-center text-sm tabular-nums font-semibold text-slate-900 dark:text-white">
                               {item.quantity}
                             </span>
 
@@ -235,7 +235,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                                   item.selectedCustomizations
                                 );
                               }}
-                              className="size-11 motion-safe:active:scale-95 disabled:opacity-50 flex items-center justify-center rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-2xs hover:bg-orange-50 hover:text-orange-600 transition-colors cursor-pointer"
+                              className="min-h-[44px] min-w-[44px] motion-safe:active:scale-95 disabled:opacity-50 flex items-center justify-center rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-2xs hover:bg-orange-50 hover:text-orange-600 transition-colors cursor-pointer"
                               disabled={item.quantity >= MAX_PICKUP_ITEM_QUANTITY}
                               aria-label={`Increase quantity of ${item.name}`}
                             >
@@ -251,21 +251,21 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
               {/* Bill Breakdown Summary Card */}
               <div className="bg-slate-50 dark:bg-slate-800/50 rounded-2xl p-4 border border-slate-200/60 dark:border-slate-700/60 space-y-2 mt-4">
-                <div className="flex justify-between text-xs text-slate-600 dark:text-slate-300 font-medium">
+                <div className="flex justify-between text-[13px] text-slate-600 dark:text-slate-300 font-medium">
                   <span>Subtotal ({totalItemsCount} {totalItemsCount === 1 ? "item" : "items"})</span>
                   <span className="font-bold text-slate-900 dark:text-white">R {subtotal.toFixed(2)}</span>
                 </div>
-                <div className="flex justify-between text-xs text-slate-600 dark:text-slate-300 font-medium">
+                <div className="flex justify-between text-[13px] text-slate-600 dark:text-slate-300 font-medium">
                   <span>{fulfillment === "collection" ? "Pickup fee" : "Estimated Delivery"}</span>
                   <span className="font-bold text-slate-900 dark:text-white">R {estDeliveryFee.toFixed(2)}</span>
                 </div>
-                <div className="flex justify-between text-xs text-slate-600 dark:text-slate-300 font-medium">
+                <div className="flex justify-between text-[13px] text-slate-600 dark:text-slate-300 font-medium">
                   <span>Service Fee</span>
                   <span className="font-bold text-slate-900 dark:text-white">R {serviceFee.toFixed(2)}</span>
                 </div>
                 <div className="border-t border-slate-200 dark:border-slate-700 pt-2 flex justify-between text-sm font-black text-slate-900 dark:text-white">
                   <span>{fulfillment === "collection" ? "Estimated pay at shop" : "Est. Total"}</span>
-                  <span className="text-orange-600 dark:text-orange-400 font-mono">
+                  <span className="text-orange-800 dark:text-orange-300 tabular-nums">
                     R {estimatedTotal.toFixed(2)}
                   </span>
                 </div>
@@ -277,7 +277,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               <button
                 type="button"
                 onClick={handleCheckoutClick}
-                className="w-full py-4 px-5 bg-gradient-to-r from-orange-600 to-amber-500 hover:from-orange-700 hover:to-amber-600 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl shadow-orange-600/30 flex items-center justify-between active:scale-[0.98] transition-all cursor-pointer"
+                className="le-polish-primary w-full min-h-[48px] py-3 px-3 text-white rounded-2xl font-semibold text-[14px] flex flex-wrap items-center justify-between gap-2"
               >
                 <div className="flex items-center gap-2">
                   <span className="bg-white/20 px-2 py-0.5 rounded-md text-[11px]">
@@ -285,7 +285,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   </span>
                   <span>Proceed to Checkout</span>
                 </div>
-                <div className="flex items-center gap-1.5 font-mono text-sm">
+                <div className="flex items-center gap-1.5 tabular-nums text-sm">
                   <span>R {estimatedTotal.toFixed(2)}</span>
                   <ArrowRight className="w-4 h-4" />
                 </div>

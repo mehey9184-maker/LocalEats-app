@@ -1,5 +1,6 @@
 import {usePickupMealReview} from "./hooks/usePickupMealReview";
 import {LocationActionCard,OrderAlertActionCard,CatalogRecoveryActionCard,AppUpdateActionCard,isLocationRecoveryMessage} from "./components/CustomerActionCards";
+import {shopWarningGuidance} from "./services/shopCardTrustState";
 import {isRootAppWorker,observeRootUpdate} from "./services/appUpdate";
 import type { PickupOrder } from "./pickup/client";
 import {MAX_PICKUP_ITEM_QUANTITY, retryPickupDiscovery, isOutsidePickupArea, isWithinPickupArea} from "./services/pickupMapping";
@@ -434,6 +435,7 @@ export default function App() {
   }, []);
   const [selectedStoreId, setSelectedStoreId] = useState<string | null>(null);
   const [session, setSession] = useState<Session | null>(null);
+  const signupDraft=useRef<{fullName:string;email:string;phone:string}|undefined>(undefined);
   const [signupVerificationEmailSent, setSignupVerificationEmailSent] = useState(false);
   const checkoutReturn = useRef(createCheckoutReturn());
   const checkoutVisited = useRef(false);
@@ -2786,6 +2788,7 @@ export default function App() {
     );
   }
 
+  const checkoutBackground=currentScreen==="checkout"?(previousScreen==="store-info"&&selectedStore?"store-info":"home"):currentScreen;
   return (
     <div className="relative w-full max-w-[100vw] overflow-x-hidden">
 
@@ -2950,7 +2953,7 @@ export default function App() {
 
           <AnimatePresence mode="wait">
             <motion.div
-              key={currentScreen}
+              key={checkoutBackground}
               initial={reduceScreenMotion ? false : {opacity:0,y:10,scale:0.995}}
               animate={{opacity:1,y:0,scale:1}}
               exit={reduceScreenMotion ? {opacity:1} : {opacity:0,y:-8,scale:0.995}}
@@ -2968,12 +2971,14 @@ export default function App() {
               )}
               {currentScreen === "signup" && (
                 <SignUpScreen
+                  initialDetails={signupDraft.current}
                   onNext={(data) => {
+                    signupDraft.current=data;
                     setUserProfile((prev) => ({ ...prev, ...data }));
                     setCurrentScreen("setup-password");
                   }}
-                  onLogin={() => setCurrentScreen("login")}
-                  onBack={() => setCurrentScreen("splash")}
+                  onLogin={() => { signupDraft.current=undefined;setCurrentScreen("login"); }}
+                  onBack={() => { signupDraft.current=undefined;setCurrentScreen("splash"); }}
                   setNotification={setNotification}
                 />
               )}
@@ -3002,6 +3007,7 @@ export default function App() {
                 <SetupPasswordScreen
                   signupData={userProfile}
                   onNext={(verificationEmailSent) => {
+                    signupDraft.current=undefined;
                     setSignupVerificationEmailSent(verificationEmailSent);
                     setCurrentScreen("success");
                   }}
@@ -3045,7 +3051,7 @@ export default function App() {
                   setNotification={setNotification}
                 />
               )}
-              {currentScreen === "home" && (
+              {checkoutBackground === "home" && (
                 <HomeScreen
                   userProfile={userProfile}
                   session={session}
@@ -3200,7 +3206,7 @@ export default function App() {
                   addToCart={addToCart}
                 />
               )}
-              {currentScreen === "store-info" && (selectedStore ? (
+              {checkoutBackground === "store-info" && (selectedStore ? (
                 <StoreInfoScreen
                   onBack={() => {
                     if ("vibrate" in navigator) navigator.vibrate(5);
@@ -3405,14 +3411,14 @@ export default function App() {
               )}
               {currentScreen === "checkout" && (
                 <WidgetErrorBoundary fallbackName="Checkout">
-                  <Suspense fallback={<div className="p-8 text-center text-slate-500 flex items-center justify-center min-h-screen">Loading...</div>}>
+                  <Suspense fallback={<div className="fixed bottom-4 inset-x-4 z-[80] mx-auto max-w-md rounded-2xl bg-white dark:bg-slate-900 p-4 shadow-xl text-center text-slate-600 dark:text-slate-200" role="status">Opening checkout…</div>}>
                     <CheckoutScreen
                       userProfile={userProfile}
                       session={session}
                       shops={visibleShops}
                       isOnline={isOnline}
-                      onBack={() => setCurrentScreen(previousScreen || "home")}
-                      onConfirm={() => {setOrderAgainEnabled(true);setCurrentScreen("order-history");}}
+                      onBack={() => setCurrentScreen(checkoutBackground)}
+                      onConfirm={() => {setOrderAgainEnabled(true);setCurrentScreen("home");}}
                   onVerifiedPickupPlaced={(orderId: string) => {
                     // Only the authenticated, successful API submission calls this.
                     const uid = session?.user?.id;
@@ -3533,7 +3539,7 @@ export default function App() {
           />
 
           <Suspense fallback={null}>
-            <StartupExperience showGuides={currentScreen === "home"} onRequestHome={() => setCurrentScreen("home")} />
+            <StartupExperience showGuides={currentScreen === "home"} guidedEntry={true} entryUid={session?.user?.id && auth.currentUser?.uid===session.user.id ? session.user.id : undefined} entryNewAccount={Boolean(session?.user?.id && auth.currentUser?.uid===session.user.id && Date.now()-Date.parse(auth.currentUser.metadata.creationTime??"")>=0 && Date.now()-Date.parse(auth.currentUser.metadata.creationTime??"")<86400000)} showConsent={["success","home"].includes(currentScreen) && !orders.some(o=>![ "completed","cancelled","delivered","collected"].includes(o.status))} community={currentScreen === "home" && cart.length===0 && !orders.some(o=>!["completed","cancelled","delivered"].includes(o.status)) && session?.user?.id && auth.currentUser?.uid===session.user.id ? {uid:session.user.id,createdAt:auth.currentUser.metadata.creationTime} : undefined} onRequestHome={() => setCurrentScreen("home")} />
           </Suspense>
 
           {/* Persistent Standardized Bottom Navigation Bar */}
@@ -8000,12 +8006,16 @@ function StoreInfoScreen({
   // Determine if the store is open or closed based on shop status
   const getStoreStatus = () => {
     const status = getShopStatus(shop);
-    const hoursText = shop.opening_time && shop.closing_time ? `${shop.opening_time} - ${shop.closing_time}` : "08:00 - 20:00";
+    const warning=shopWarningGuidance({outsidePickupArea:false,locationUnknown:false,
+      notAcceptingOrders:status.message==="Away / Not Accepting Orders",isOpen:status.isOpen,
+      openingTime:shop.opening_time,closingTime:shop.closing_time,storedActive:shop.stored_is_active}).availability;
+    const hoursText = shop.opening_time && shop.closing_time ? `${shop.opening_time} - ${shop.closing_time}` : "Hours not listed";
     return {
       isOpen: status.isOpen,
-      text: status.isOpen ? "Open" : "Closed",
+      text: status.isOpen ? "Open" : warning?.title??"Pickup unavailable",
       hours: hoursText,
-      closingText: status.isOpen ? `Closes at ${shop.closing_time || "20:00"}` : `Opens at ${shop.opening_time || "08:00"}`,
+      closingText: status.isOpen ? (shop.closing_time ? `Listed closing time: ${shop.closing_time}` : "Opening hours not listed.") : warning?.detail??"Try another shop or check later.",
+      warning,
     };
   };
 
@@ -8302,9 +8312,15 @@ function StoreInfoScreen({
           </p>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
             {locationUnknown
-              ? "Your real location was not confirmed. Browse the menu, then allow browser location access to check pickup eligibility. No ordering without a verified location."
-              : `This shop is ${shop.distance?.toFixed(1)} km away. LocalEats supports ordering only within 4 km. You can browse its menu here.`}
+              ? "Allow location in your device or browser settings, return to Home and tap Check location. You can still browse this menu. No ordering without a verified location."
+              : `This shop is ${shop.distance?.toFixed(1)} km away. Choose a shop within 4 km, or browse this menu for later.`}
           </p>
+        </div>
+      )}
+      {storeStatus.warning && (
+        <div role="status" className="mx-4 mt-4 rounded-2xl border border-slate-200 bg-slate-50 dark:bg-slate-900 dark:border-slate-700 px-4 py-3">
+          <p className="font-bold text-slate-900 dark:text-white">{storeStatus.warning.title}</p>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{storeStatus.warning.detail}</p>
         </div>
       )}
 
@@ -8387,7 +8403,7 @@ function StoreInfoScreen({
               </span>
               <div className="flex items-center gap-1 bg-white/20 backdrop-blur-md px-2 py-0.5 rounded-md text-white text-[10px] font-bold">
                 <Clock className="w-3 h-3" />
-                Pickup at shop
+                {storeStatus.isOpen && !outsidePickupArea && !locationUnknown ? "Pickup at shop" : "Browse menu only"}
               </div>
             </div>
             <h1 className="text-2xl sm:text-3xl md:text-5xl font-black text-white tracking-tighter drop-shadow-xl">
@@ -9085,8 +9101,7 @@ function StoreInfoScreen({
                               className={`w-2 h-2 rounded-full ${storeStatus.isOpen ? "bg-emerald-500 animate-pulse" : "bg-rose-500"}`}
                             />
                             <span>
-                              Store is currently{" "}
-                              {storeStatus.isOpen ? "Open" : "Closed"} •{" "}
+                              {storeStatus.text} •{" "}
                               {storeStatus.closingText}
                             </span>
                           </div>

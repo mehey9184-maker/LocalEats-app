@@ -1,0 +1,4 @@
+import{build,createServer}from'vite';import react from'@vitejs/plugin-react';import tailwind from'@tailwindcss/vite';import path from'node:path';
+const stub={name:"support-preview-no-writes",enforce:"pre",resolveId(id,importer){if(id.endsWith('/lib/firebase')&&importer?.endsWith('/ContactScreen.tsx'))return '\0support-isolated';},load(id){if(id==='\0support-isolated')return 'export const FirestoreService={submitContactMessage:async()=>{throw Error("Isolated preview: no message sent");}}';}};
+export const plugins=[stub,react(),tailwind()];
+if(process.argv.includes('--build'))await build({root:process.cwd(),configFile:false,plugins,base:'./',publicDir:false,build:{outDir:'/tmp/localeats-support-preview/support',emptyOutDir:true,rollupOptions:{input:path.join(process.cwd(),'tests/contact-support-fixture.html')}}});

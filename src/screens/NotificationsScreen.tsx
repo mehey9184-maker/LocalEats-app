@@ -41,7 +41,7 @@ export function NotificationsScreen({
       case "success":
         return <CheckCircle2 className="w-5 h-5 text-emerald-500" />;
       default:
-        return <Info className="w-5 h-5 text-blue-500" />;
+        return <Info className="w-5 h-5 text-slate-500 dark:text-slate-300" />;
     }
   };
 
@@ -65,7 +65,7 @@ export function NotificationsScreen({
   const reminderHistory=[...historyByOrder.values()];
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 pb-20">
+    <div className="min-h-[100dvh] bg-slate-50 dark:bg-slate-900 pb-20">
       {/* Header */}
       <div className="sticky top-0 z-30 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 py-3.5 flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -114,7 +114,7 @@ export function NotificationsScreen({
           recent.map((n) => {
             const pickup=!!n.orderId && n.type==="order";
             return (
-              <article key={n.id} className={`rounded-2xl border p-3.5 sm:p-4 bg-white dark:bg-slate-800 shadow-[0_2px_6px_rgba(15,23,42,0.07),0_9px_24px_rgba(15,23,42,0.055)] dark:shadow-[0_6px_18px_rgba(0,0,0,0.25)] ${n.read?"border-slate-200 dark:border-slate-700":"border-orange-200 dark:border-orange-900/50"}`}>
+              <article key={n.id} className={`le-polish-card rounded-2xl border p-4 sm:p-4 bg-white dark:bg-slate-800 shadow-[0_2px_6px_rgba(15,23,42,0.07),0_9px_24px_rgba(15,23,42,0.055)] dark:shadow-[0_6px_18px_rgba(0,0,0,0.25)] ${n.read?"border-slate-200 dark:border-slate-700":"border-orange-200 dark:border-orange-900/50"}`}>
                 <div className="flex items-start gap-3">
                   <span aria-hidden="true" className="grid size-10 place-items-center rounded-xl bg-slate-100 dark:bg-slate-700/50 shrink-0">{getIcon(n.type)}</span>
                   <div className="min-w-0 flex-1">
@@ -128,7 +128,7 @@ export function NotificationsScreen({
                 </div>
                 <div className="flex flex-wrap items-center justify-end gap-2 mt-2">
                   {n.orderId && onTrackPickup ? (
-                    <button type="button" className="min-h-[44px] flex-1 sm:flex-none rounded-xl bg-[#c2410c] hover:bg-orange-800 text-white px-4 text-[14px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
+                    <button type="button" className="le-polish-primary min-h-[44px] flex-1 sm:flex-none rounded-xl bg-[#c2410c] hover:bg-orange-800 text-white px-4 text-[14px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
                       onClick={()=>{onRead(n.id);onTrackPickup(n.orderId!);}}>Track pickup</button>
                   ):!n.read&&<button type="button" onClick={()=>onRead(n.id)} className="min-h-[44px] rounded-xl px-3 text-[14px] text-slate-700 dark:text-slate-100 font-semibold">Mark as read</button>}
                   <details className="group">
@@ -148,7 +148,7 @@ export function NotificationsScreen({
             <h2 className="font-display text-[16px] font-bold text-slate-900 dark:text-white">Reminder history</h2>
             <p className="text-[14px] font-medium leading-relaxed text-slate-600 dark:text-slate-300">Hidden on this device. Orders and payment are unchanged.</p>
             {reminderHistory.map(n=>(
-              <article key={n.orderId} className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200/80 bg-white dark:bg-slate-800 dark:border-slate-700 p-3.5 shadow-[0_2px_6px_rgba(15,23,42,0.06),0_8px_20px_rgba(15,23,42,0.05)]">
+              <article key={n.orderId} className="le-polish-card flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200/80 bg-white dark:bg-slate-800 dark:border-slate-700 p-3.5 shadow-[0_2px_6px_rgba(15,23,42,0.06),0_8px_20px_rgba(15,23,42,0.05)]">
                 <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200"><CheckCircle2 className="size-5"/></span>
                 <div className="min-w-0 flex-1">
                   <h3 className="font-display text-[16px] font-bold text-slate-900 dark:text-white">Pickup reminder</h3>

@@ -116,11 +116,12 @@ export function SetupPasswordScreen({
    <div className="min-h-[100dvh] bg-white font-sans text-[#111d34] dark:bg-slate-950 dark:text-slate-100">
     <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-7">
      <SignupFlowHeader step={2} onBack={onBack} />
-     <motion.div initial={reduceMotion?false:{opacity:0,y:8}} animate={{opacity:1,y:0}} transition={{duration:0.4}} className="mt-9">
-      <h1 className="font-display text-[30px] font-black leading-[1.08] tracking-tight">Make it yours,<br/>keep it secure.</h1>
+     <motion.div initial={reduceMotion?false:{opacity:0,y:8}} animate={{opacity:1,y:0}} transition={{duration:0.4}} className="mt-5 rounded-3xl border border-slate-200 dark:border-slate-800 px-4 py-4 text-center">
+      <div className="mx-auto mb-2 grid size-12 place-items-center rounded-full border border-orange-200 bg-orange-50 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300"><Lock className="size-6" aria-hidden="true"/></div>
+      <h1 className="font-display text-[27px] font-bold leading-[1.08] tracking-tight">Make it yours.</h1>
       <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">Choose a password for your LocalEats account.</p>
      </motion.div>
-     <form className="mt-7 space-y-5" onSubmit={e=>{e.preventDefault();void handleSignUp();}}>
+     <form className="mt-5 space-y-4" onSubmit={e=>{e.preventDefault();void handleSignUp();}}>
       <div>
        <label htmlFor="signup-password" className="text-xs font-extrabold text-slate-800 dark:text-white">Password</label>
        <div className="relative mt-2">

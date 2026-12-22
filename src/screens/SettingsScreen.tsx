@@ -352,6 +352,11 @@ export function SettingsScreen({
           </div>
         </div>
 
+        <section className="rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4">
+          <h3 className="font-bold text-sm">Privacy & data choices</h3>
+          <button type="button" onClick={()=>window.dispatchEvent(new Event("localeats_open_privacy_notice"))} className="block min-h-11 text-sm font-semibold text-orange-700 dark:text-orange-300">Review privacy information</button>
+          <button type="button" onClick={()=>window.dispatchEvent(new Event("localeats_open_cookie_preferences"))} className="block min-h-11 text-sm font-semibold text-orange-700 dark:text-orange-300">Cookie preferences</button>
+        </section>
         {/* Logout */}
         <button
           onClick={() => handleAction(onLogout)}

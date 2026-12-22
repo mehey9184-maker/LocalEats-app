@@ -6,6 +6,7 @@ import { supabase, APP_URL } from "../../lib/supabase";
 import { formatSAPhone, validateSAPhone } from "../../utils";
 
 export interface SignUpScreenProps {
+ initialDetails?: {fullName:string;email:string;phone:string};
  onNext: (data: { fullName: string; email: string; phone: string }) => void;
  onLogin: () => void;
  onBack?: () => void;
@@ -15,13 +16,13 @@ export interface SignUpScreenProps {
 type SignupErrors = { fullName?: string; email?: string; phone?: string };
 const validEmail=(value:string)=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 const fieldClass=(bad:boolean)=>`mt-2 flex h-14 w-full items-center gap-3 rounded-2xl border px-4 transition-colors focus-within:ring-2 focus-within:ring-orange-500/30 ${
- bad ? "border-red-500 bg-red-50/30" : "border-slate-200 bg-slate-50 focus-within:border-orange-600 dark:border-slate-700 dark:bg-slate-900"
+ bad ? "border-red-500 bg-red-50/30 field-attention" : "border-slate-200 bg-slate-50 focus-within:border-orange-600 dark:border-slate-700 dark:bg-slate-900"
 }`;
 
-export function SignUpScreen({ onNext, onLogin, onBack, setNotification }: SignUpScreenProps) {
- const [fullName,setFullName]=useState("");
- const [email,setEmail]=useState("");
- const [phone,setPhone]=useState(formatSAPhone(""));
+export function SignUpScreen({ onNext, onLogin, onBack, setNotification,initialDetails }: SignUpScreenProps) {
+ const [fullName,setFullName]=useState(initialDetails?.fullName??"");
+ const [email,setEmail]=useState(initialDetails?.email??"");
+ const [phone,setPhone]=useState(formatSAPhone(initialDetails?.phone??""));
  const [errors,setErrors]=useState<SignupErrors>({});
  const [googleBusy,setGoogleBusy]=useState(false);
  const reduceMotion=useReducedMotion();
@@ -57,13 +58,15 @@ export function SignUpScreen({ onNext, onLogin, onBack, setNotification }: SignU
    <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-7">
     <SignupFlowHeader step={1} onBack={onBack ?? onLogin} />
     <motion.div initial={reduceMotion?false:{opacity:0,y:8}} animate={{opacity:1,y:0}} transition={{duration:0.4}}
-     className="mt-8">
-     <h1 className="font-display text-[30px] font-black leading-tight tracking-tight">Let's get you set up.</h1>
+     className="mt-5 rounded-3xl border border-slate-200 dark:border-slate-800 px-4 py-4 text-center">
+     <div className="mx-auto mb-2 grid size-12 place-items-center rounded-full border border-orange-200 bg-orange-50 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300"><UserRound className="size-6" aria-hidden="true"/></div>
+     <h1 className="font-display text-[27px] font-bold leading-tight tracking-tight">Let's get you started.</h1>
      <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-      A few details so your pickup orders have the right contact information.
+      Just a few details to help with your pickups.
      </p>
     </motion.div>
-    <form className="mt-5 space-y-4" noValidate onSubmit={e=>{e.preventDefault();handleContinue();}}>
+    <p className="mt-3 text-center text-sm text-slate-600 dark:text-slate-300">Already have an account? <button type="button" onClick={onLogin} className="min-h-11 font-bold text-orange-700 dark:text-orange-300">Sign in</button></p>
+    <form className="mt-1 space-y-4" noValidate onSubmit={e=>{e.preventDefault();handleContinue();}}>
      <div>
       <label htmlFor="signup-full-name" className="text-xs font-extrabold text-slate-800 dark:text-slate-100">Full name</label>
       <div className={fieldClass(Boolean(errors.fullName))}>
@@ -118,9 +121,6 @@ export function SignUpScreen({ onNext, onLogin, onBack, setNotification }: SignU
      </div>
     </form>
     <div className="mt-auto pt-4 text-center">
-     <p className="text-xs text-slate-500 dark:text-slate-400">Already have an account?{" "}
-      <button type="button" onClick={onLogin} className="min-h-11 font-extrabold text-orange-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 dark:text-orange-400">Sign in</button>
-     </p>
      <button type="button" onClick={handleGoogle} disabled={googleBusy}
       className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
       aria-label="Continue with Google">

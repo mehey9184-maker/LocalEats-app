@@ -42,7 +42,7 @@ test("all five signup-to-Home stages respect reduced-motion and keep actual Fire
  for(const [name,s] of [["Welcome",welcome],["Hero",photo],["Progress",header],["SignUp",signup],["Password",password],["Success",success],["Navigation",nav],["Screen",app]]){
   assert.match(s,/useReducedMotion/,name+" must honour reduced motion");
  }
- assert.match(header,/Step \{step\} of 2/);
+ assert.match(header,/Step \{step\} of 4/);
  assert.match(password,/handleSignUp\(\)/);
  assert.match(signup,/handleContinue\(\)/);
  assert.match(app,/useReducedMotion/);

@@ -4,6 +4,9 @@ import {OnboardingTour} from './OnboardingTour';
 import {InteractiveTour} from './InteractiveTour';
 import {PopiaLegalDrawer} from './PopiaLegalDrawer';
 import {CookieConsentBanner} from './CookieConsentBanner';
+import {CustomerEntryConsent} from './CustomerEntryConsent';
+import {readEntryChoices,ENTRY_CHANGED} from '../services/entryConsent';
+import {CustomerCommunityIntro} from './CustomerCommunityIntro';
 import {createGuideFlow,type GuideStage} from '../services/startupGuides';
 
 function StartupGuides({requestedStage,onConsumed}:{requestedStage:GuideStage;onConsumed:()=>void}){
@@ -42,8 +45,14 @@ function StartupGuides({requestedStage,onConsumed}:{requestedStage:GuideStage;on
  </div>;
 }
 
-export function StartupExperience({showGuides,onRequestHome}:{showGuides:boolean;onRequestHome?:()=>void}){
+export function StartupExperience({showGuides,showConsent=true,onRequestHome,community,guidedEntry,entryUid,entryNewAccount=false}:{showGuides:boolean;showConsent?:boolean;onRequestHome?:()=>void;community?:{uid:string;createdAt?:string|null};guidedEntry?:boolean;entryUid?:string;entryNewAccount?:boolean}){
+ const [,setEntryRevision]=useState(0);
+ const entry=(()=>{try{return readEntryChoices(localStorage,entryUid,entryNewAccount);}catch{return {privacy:false,cookies:null};}})();
+ const entryNeeded=Boolean(guidedEntry&&entryUid&&showConsent&&(!entry.privacy||!entry.cookies));
+ useEffect(()=>{const refresh=()=>setEntryRevision(v=>v+1);window.addEventListener(ENTRY_CHANGED,refresh);return()=>window.removeEventListener(ENTRY_CHANGED,refresh);},[]);
  const [privacyReady,setPrivacyReady]=useState(false),[cookieReady,setCookieReady]=useState(false);
+ const [communityDone,setCommunityDone]=useState<string|null>(null);
+ const finishCommunity=useCallback(()=>setCommunityDone(community?.uid??null),[community?.uid]);
  const [requestedStage,setRequestedStage]=useState<GuideStage>(null);
  const dismissCookie=useCallback(()=>setCookieReady(true),[]);
  const consumeRequest=useCallback(()=>setRequestedStage(null),[]);
@@ -54,8 +63,10 @@ export function StartupExperience({showGuides,onRequestHome}:{showGuides:boolean
   return ()=>{window.removeEventListener('localeats_restart_tour',overview);window.removeEventListener('localeats_start_interactive_tour',interactive);};
  },[onRequestHome]);
  return <MotionConfig reducedMotion="user">
-  <PopiaLegalDrawer onConsentChange={setPrivacyReady}/>
-  <CookieConsentBanner enabled={privacyReady} onDismiss={dismissCookie}/>
-  {showGuides && privacyReady && cookieReady && <StartupGuides requestedStage={requestedStage} onConsumed={consumeRequest}/>}
+  <PopiaLegalDrawer enabled={!guidedEntry && showConsent} onConsentChange={setPrivacyReady}/>
+  <CookieConsentBanner enabled={!guidedEntry && showConsent && privacyReady} onDismiss={dismissCookie}/>
+  {entryNeeded&&entryUid&&<CustomerEntryConsent key={entryUid} uid={entryUid} newAccount={entryNewAccount} existingCookies={entry.cookies} onFinished={()=>{setPrivacyReady(true);setCookieReady(true);setEntryRevision(v=>v+1);}}/>}
+  {(guidedEntry?!entryNeeded&&entry.privacy&&Boolean(entry.cookies):privacyReady && cookieReady) && community && communityDone!==community.uid && <CustomerCommunityIntro uid={community.uid} createdAt={community.createdAt} onFinished={finishCommunity}/>}
+  {showGuides && (guidedEntry?!entryNeeded&&(!entryUid||entry.privacy&&Boolean(entry.cookies)):privacyReady && cookieReady) && (!community || communityDone===community.uid) && <StartupGuides requestedStage={requestedStage} onConsumed={consumeRequest}/>}
  </MotionConfig>;
 }
