@@ -12,15 +12,13 @@ const settings=read("src/screens/SettingsScreen.tsx");
 const checkout=read("src/screens/CheckoutScreen.tsx");
 const prompt=read("src/components/CustomerPostOrderPushPrompt.tsx");
 
-test("customer FCM worker uses complete matching PUBLIC Firebase config and data-only events",()=>{
+test("customer FCM worker uses complete matching PUBLIC Firebase config and data-only events independent of client visibility",async()=>{
  const seen={};
  const ctx={
    self:{location:{origin:"https://localeatssa.co.za"},registration:{showNotification:(title,options)=>{
      seen.notification={title,options};}},
      addEventListener:(name,handler)=>{seen[name]=handler;}},
-   firebase:{initializeApp:(settings)=>{seen.config=settings;},messaging:()=>({
-     onBackgroundMessage:callback=>{seen.background=callback;}
-   })},
+   firebase:{initializeApp:(settings)=>{seen.config=settings;},messaging:()=>({})},
    importScripts:()=>{},URL,clients:{matchAll:async()=>[],openWindow:async()=>{}}
  };
  vm.runInNewContext(sw,ctx);
@@ -28,15 +26,18 @@ test("customer FCM worker uses complete matching PUBLIC Firebase config and data
    assert.ok(seen.config[key],key+" is required");
    assert.equal(seen.config[key],cfg[key],key+" must equal configured customer app");
  }
- seen.background({data:{type:"pickup_ready",event_id:"event-1",order_id:"secret-order"}});
+ const push=async (payload,sender=cfg.messagingSenderId)=>{const pending=[];seen.push({data:{json:()=>({from:sender,...payload})},waitUntil:p=>pending.push(p)});await Promise.all(pending);};
+ await push({data:{type:"pickup_ready",event_id:"event-1",order_id:"secret-order"}});
  assert.equal(seen.notification.title,"Your kota is ready for collection");
  assert.equal(seen.notification.options.tag,"localeats-pickup-event-1");
  assert.ok(!JSON.stringify(seen.notification).includes("secret-order"));
  seen.notification=null;
- seen.background({notification:{title:"SDK owned"},data:{type:"pickup_ready"}});
+ await push({notification:{title:"SDK owned"},data:{type:"pickup_ready",event_id:"event-2"}});
  assert.equal(seen.notification,null,"do not double-display SDK notifications");
- seen.background({data:{type:"marketing"}});
+ await push({data:{type:"marketing",event_id:"event-3"}});
  assert.equal(seen.notification,null,"do not display unexpected payloads");
+ await push({data:{type:"pickup_ready",event_id:"event-4"}},"other-sender");assert.equal(seen.notification,null);
+ await push({data:{type:"pickup_ready",event_id:""}});assert.equal(seen.notification,null);
  assert.match(sw,/notificationclick/);
  assert.match(sw,/new URL\('\/', self\.location\.origin\)/,"push payload must not supply a navigation destination");
 });

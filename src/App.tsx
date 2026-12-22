@@ -1523,7 +1523,7 @@ export default function App() {
           ? await Notification.requestPermission() : Notification.permission;
         if (permission !== "granted") {
           toast.error(permission === "denied"
-            ? "Notifications blocked. Allow LocalEats in Chrome site settings and Windows notifications."
+            ? "Notifications blocked. Allow LocalEats in browser site settings and your device notification settings."
             : "Notifications not enabled. You can turn them on later.");
           return false;
         }
