@@ -1,0 +1,2 @@
+import {build} from 'vite';import react from '@vitejs/plugin-react';import tailwind from '@tailwindcss/vite';import path from 'node:path';
+const root=process.cwd();await build({root,configFile:false,plugins:[react(),tailwind()],base:'./',publicDir:false,build:{outDir:'/tmp/localeats-ux-preview/customer',emptyOutDir:true,rollupOptions:{input:path.join(root,'tests/reminder-device-fixture.html')}}});

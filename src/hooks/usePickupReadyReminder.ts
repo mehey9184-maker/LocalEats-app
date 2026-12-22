@@ -16,7 +16,23 @@ export function usePickupReadyReminder(
   const memory = useRef(new Map<string, PickupReminderState>());
   const displayed = useRef(new Map<string, string | number>());
   const keyFor = (orderId: string) => `localeats-pickup-reminder:${uid}:${orderId}`;
+  // Only a local acknowledgement expiry is persisted, never order details. Scoped by
+  // account + order so reopening the installed app or another tab does not revive it.
+  const devicePrefix = "localeats-pickup-ack-v1:";
+  const acknowledgementLifetime = 7 * 24 * 60 * 60_000;
+  const deviceKey = (key:string) => devicePrefix+key;
+  const readDeviceAcknowledgement = (key:string):boolean => {
+    try {
+      const raw=localStorage.getItem(deviceKey(key));
+      if(raw===null)return false;
+      const until=Number(raw);
+      if(Number.isFinite(until)&&until>Date.now()&&until<=Date.now()+acknowledgementLifetime)return true;
+      localStorage.removeItem(deviceKey(key));
+    }catch{/* Storage can be unavailable in private mode. */}
+    return false;
+  };
   const read = (key: string): PickupReminderState => {
+    if(readDeviceAcknowledgement(key))return {acknowledged:true};
     const cached = memory.current.get(key);
     if (cached) return cached;
     try {
@@ -28,6 +44,10 @@ export function usePickupReadyReminder(
   };
   const save = (key: string, state: PickupReminderState) => {
     memory.current.set(key, state);
+    try {
+      if(state.acknowledged===true)localStorage.setItem(deviceKey(key),String(Date.now()+acknowledgementLifetime));
+      else if(state.snoozedUntil!==undefined)localStorage.removeItem(deviceKey(key));
+    }catch{/* Browser storage may be blocked; tab-scoped fallback remains. */}
     try { sessionStorage.setItem(key, JSON.stringify(state)); } catch { /* Still dedupe in this tab. */ }
   };
   const readyOrders = () => {
@@ -74,6 +94,29 @@ export function usePickupReadyReminder(
     memory.current.clear();
   }, [uid]);
 
+  useEffect(()=>{
+    if(!uid)return;
+    const ownPrefix=devicePrefix+`localeats-pickup-reminder:${uid}:`;
+    const sync=(event:StorageEvent)=>{
+      if(!event.key?.startsWith(ownPrefix))return;
+      const key=event.key.slice(devicePrefix.length);
+      memory.current.delete(key);
+      try{sessionStorage.removeItem(key);}catch{/* Optional. */}
+      if(event.newValue!==null)dismiss(key);
+      refreshAcknowledgement(value=>value+1);
+    };
+    window.addEventListener("storage",sync);
+    try{
+      const expired:string[]=[];
+      for(let i=0;i<localStorage.length;i++){
+        const key=localStorage.key(i);
+        if(key?.startsWith(ownPrefix)&&Number(localStorage.getItem(key))<=Date.now())expired.push(key);
+      }
+      expired.forEach(key=>localStorage.removeItem(key));
+    }catch{/* Storage can be unavailable. */}
+    return()=>window.removeEventListener("storage",sync);
+  },[uid]);
+
   const updatePickupReminder = (orderId: string, action: "acknowledge" | "snooze") => {
     if (!canAcknowledgeReadyPickup(uid,history,orderId)) {toast.info("Refresh your pickup before dismissing this reminder.");return false;}
     const key = keyFor(orderId);
@@ -81,7 +124,8 @@ export function usePickupReadyReminder(
     save(key, state);
     dismiss(key);
     refreshAcknowledgement(value => value + 1);
-    toast.success(action === "snooze" ? "Reminder set for this open tab in 10 minutes" : "Got it. Reminder hidden. You can still find this pickup in Orders.");
+    const remaining=history?.orders?.filter(order=>order.user_id===uid&&order.delivery_type==="collection"&&order.status==="ready_for_pickup"&&!read(keyFor(order.id)).acknowledged).length??0;
+    toast.success(action === "snooze" ? "Reminder set for this open tab in 10 minutes" : `Got it. Reminder #${orderId.slice(0,8)} hidden. ${remaining ? `${remaining} other ready pickup${remaining===1?"":"s"} still need${remaining===1?"s":""} your attention.` : "You can still find your pickups in Orders."}`);
     return true;
   };
   return {updatePickupReminder, isReadyAcknowledged: (orderId: string) => !!uid && read(keyFor(orderId)).acknowledged === true};

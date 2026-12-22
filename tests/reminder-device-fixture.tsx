@@ -1,0 +1,12 @@
+import React,{useState,useMemo} from 'react';import{createRoot}from'react-dom/client';
+import{usePickupReadyReminder}from'../src/hooks/usePickupReadyReminder';
+import{PickupTrackingScreen}from'../src/screens/PickupTrackingScreen';
+import{ActiveOrderMiniTracker}from'../src/components/ActiveOrderMiniTracker';
+import{Toaster}from'sonner';import type{PickupOrder}from'../src/pickup/client';
+import type{Order}from'../src/types';
+import'../src/index.css';
+function Fixture(){const [uid,setUid]=useState('demo-customer');const [screen,setScreen]=useState<'home'|'order-tracking'>('home');
+ const history=useMemo(()=>({userId:uid,refreshing:false,error:false,orders:['aaaaaaaa-1000','bbbbbbbb-2000'].map(id=>({id,shop_id:'demo-shop',user_id:uid,status:'ready_for_pickup',delivery_type:'collection',delivery_status:'',payment_status:'unpaid',total_price:25,items:[{name:'Kota',quantity:1}]})) as PickupOrder[]}),[uid]);
+ const actions=usePickupReadyReminder(uid,history,[],()=>setScreen('order-tracking'));
+ return <><Toaster/><p>Isolated reminder test, no accounts or live orders.</p><button style={{position:"fixed",top:4,right:4,zIndex:100}} onClick={()=>setUid(u=>u==='demo-customer'?'other-demo':'demo-customer')}>Switch fake customer</button>{screen==='home'?<><button style={{position:"fixed",top:45,left:4,zIndex:100}} onClick={()=>setScreen('order-tracking')}>Orders</button><ActiveOrderMiniTracker orders={history.orders as unknown as Order[]} shops={[]} currentScreen="home" onOpenTracking={()=>setScreen('order-tracking')} isReadyAcknowledged={actions.isReadyAcknowledged}/></>:<PickupTrackingScreen signedIn orders={history.orders} error={false} refreshing={false} shops={[]} changesEnabled={false} hasPendingCancellation={()=>false} onCancel={async()=>{}} onReadyReminder={actions.updatePickupReminder} isReadyAcknowledged={actions.isReadyAcknowledged} onBack={()=>setScreen('home')} onRetry={()=>{}} onHistory={()=>{}} onSignIn={()=>{}} onBrowse={()=>{}}/>}</>;
+}createRoot(document.getElementById('root')!).render(<Fixture/>);
