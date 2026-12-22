@@ -1,3 +1,4 @@
+import type {MealReviewPrompt,MealReviewResult,MealReviewAction} from "../services/pickupMealReview";
 import {createReadBackoff} from "../services/readBackoff.ts";
 export type PickupOrder = {id:string;shop_id:string;user_id:string;status:string;delivery_type:string;delivery_status:string;
  payment_status:string;payment_method:string;revision:number;customer_name:string;phone:string;total_price:number;
@@ -17,7 +18,7 @@ export type PickupQuote={can_submit?:boolean;lines:{menu_item_id:string;name:str
 type ApiResponse=PickupOrderDetail & {success?:boolean;code?:string;error?:string;replayed?:boolean;orders?:PickupOrder[];
  shops?:{id:string;name:string;location:string;distance_km?:number;lat?:number;lng?:number;latitude?:number;longitude?:number;is_active?:boolean}[];
  menu_items?:{id:string;name:string;price:number;is_available:boolean}[];quote?:PickupQuote;
- notifications?:{id:string;order_id:string}[];menus?:unknown[]};
+ notifications?:{id:string;order_id:string}[];menus?:unknown[];prompt?:MealReviewPrompt|null;status?:MealReviewResult["status"];available_at?:string|null};
 export function pickupApiOrigin(baseUrl:string,requireExplicitHttps=false):string {
  const value=baseUrl.trim();
  if (!value && !requireExplicitHttps) return ""; // Local Vite proxy / explicit development fixtures only.
@@ -38,7 +39,7 @@ export function createPickupApi(baseUrl:string,token:()=>Promise<string>,transpo
  const request=async(path:string,method="GET",body?:unknown,publicRead=false,signal?:AbortSignal,current?:()=>boolean):Promise<ApiResponse>=>{
    const checkSession=()=>{signal?.throwIfAborted();if(current && !current())throw new PickupApiError(0,"SESSION_CHANGED","Your session changed. Retry the original action in its account.");};
    checkSession();
-   const readScope=path.startsWith("/api/v1/catalog/")?"catalog":path.startsWith("/api/v1/notifications")?"notifications":"orders";
+   const readScope=path.startsWith("/api/v1/catalog/")?"catalog":path.startsWith("/api/v1/notifications")?"notifications":path.startsWith("/api/v1/pickup-reviews")?"reviews":"orders";
    if(method==="GET" && readBackoff.remaining(readScope)>0)throw new PickupApiError(429,"RATE_LIMITED","Too many requests. Please try again later.");
    const origin=pickupApiOrigin(baseUrl,options.requireExplicitHttps);
    const bearer=publicRead ? "" : await token();
@@ -147,6 +148,8 @@ export function createPickupApi(baseUrl:string,token:()=>Promise<string>,transpo
   order:(id:string,signal?:AbortSignal)=>request("/api/v1/orders/"+encodeURIComponent(id),"GET",undefined,false,signal),
   command:(id:string,action:string,payload:unknown,merchant=true,signal?:AbortSignal,current?:()=>boolean)=>request((merchant ? "/api/v1/merchant/orders" : "/api/v1/orders")+"/"+encodeURIComponent(id)+"/"+action,"POST",payload,false,signal,current),
   notifications:(signal?:AbortSignal,current?:()=>boolean)=>request("/api/v1/notifications","GET",undefined,false,signal,current),
+  mealReviewPrompt:(signal?:AbortSignal,current?:()=>boolean)=>request("/api/v1/pickup-reviews/prompt","GET",undefined,false,signal,current),
+  mealReviewAction:(id:string,action:MealReviewAction,signal?:AbortSignal,current?:()=>boolean)=>request("/api/v1/pickup-reviews/"+encodeURIComponent(id),"POST",action,false,signal,current),
   subscribe:(id:string,fcm_token:string)=>request("/api/v1/push-subscriptions/"+id,"PUT",{fcm_token,permission_granted:true}),
   revoke:(id:string)=>request("/api/v1/push-subscriptions/"+id,"DELETE"),
  };

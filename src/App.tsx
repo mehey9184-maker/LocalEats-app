@@ -1,3 +1,5 @@
+import {usePickupMealReview} from "./hooks/usePickupMealReview";
+import {LocationActionCard,OrderAlertActionCard,CatalogRecoveryActionCard,AppUpdateActionCard,isLocationRecoveryMessage} from "./components/CustomerActionCards";
 import {isRootAppWorker,observeRootUpdate} from "./services/appUpdate";
 import type { PickupOrder } from "./pickup/client";
 import {MAX_PICKUP_ITEM_QUANTITY, retryPickupDiscovery, isOutsidePickupArea, isWithinPickupArea} from "./services/pickupMapping";
@@ -208,7 +210,6 @@ import {
   AppNotification,
   StatusHistoryItem,
   Order,
-  PendingReview,
   MenuItem,
   CartItem,
   Review,
@@ -612,12 +613,6 @@ export default function App() {
 
   const [showQRScanner, setShowQRScanner] = useState(false);
 
-  const [pendingReview, setPendingReview] = useState<PendingReview | null>(
-    () => {
-      return safeLocalStorageGet("pending_review", null);
-    },
-  );
-
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
 
@@ -1019,18 +1014,6 @@ export default function App() {
       console.warn("DOM Dark class toggle failed:", e);
     }
   }, [isDarkMode, forcedTheme]);
-
-  useEffect(() => {
-    if (pendingReview) {
-      safeLocalStorageSet("pending_review", JSON.stringify(pendingReview));
-    } else {
-      try {
-        localStorage.removeItem("pending_review");
-      } catch (e) {
-        console.warn("localStorage remove item error:", e);
-      }
-    }
-  }, [pendingReview]);
 
   const triggerHaptic = useCallback((
     pattern: number | number[] = 10,
@@ -1932,12 +1915,12 @@ export default function App() {
         return;
       }
       setSession(null);
+      mealReview.clear();
       setPostOrderPushPrompt(null);
       setCart([]);
       setFavorites([]);
       setOrders([]);
       setNotifications([]);
-      setPendingReview(null);
       setUserProfile({
         fullName: "", email: "", phone: "", city: "", address: "",
         country: "South Africa", role: "user"
@@ -2399,6 +2382,7 @@ export default function App() {
     setCurrentScreen("order-tracking");
   }, [historyUserId]);
   const {updatePickupReminder, isReadyAcknowledged} = usePickupReadyReminder(historyUserId, currentPickupHistory, notifications, openPickupTracking);
+  const mealReview=usePickupMealReview(historyUserId,currentPickupHistory,currentScreen==="home",isOnline);
 
   const reloadPickupShops = () => {
     if(!navigator.onLine){
@@ -2516,23 +2500,6 @@ export default function App() {
       setCurrentScreen,
     ],
   );
-
-  useEffect(() => {
-    // Handle review reminder timer only (Storage is managed by top hook)
-    if (pendingReview && pendingReview.nextReminder) {
-      const now = Date.now();
-      const delay = Math.max(0, pendingReview.nextReminder - now);
-
-      if (delay === 0) {
-        setCurrentScreen("review");
-      } else {
-        const timer = setTimeout(() => {
-          setCurrentScreen("review");
-        }, delay);
-        return () => clearTimeout(timer);
-      }
-    }
-  }, [pendingReview]);
 
   // One real-location acquisition path is handled by requestLocation on
   // Home/Discover/Explore; a separate 5-second probe previously raced it and
@@ -3105,7 +3072,7 @@ export default function App() {
                   onNotifications={() => {
                     setCurrentScreen("notifications");
                   }}
-                  unreadCount={notifications.filter((n) => !n.read).length}
+                  unreadCount={notifications.filter((n) => !n.read && !(n.type==="order" && n.orderId && isReadyAcknowledged(n.orderId))).length}
                   onStoreInfo={(id) => {
                     setSelectedStoreId(id);
                     setCurrentScreen("store-info");
@@ -3116,7 +3083,7 @@ export default function App() {
                   removeFromCart={removeFromCart}
                   clearCart={clearCart}
                   setNotification={setNotification}
-                  setPendingReview={setPendingReview}
+                  mealReviewCard={mealReview.prompt?<WidgetErrorBoundary fallbackName="Meal review"><Suspense fallback={null}><OrderRating key={mealReview.prompt.order_id} restaurantName={mealReview.prompt.restaurant_name} orderReference={mealReview.prompt.order_id} onAction={mealReview.onAction}/></Suspense></WidgetErrorBoundary>:null}
                   setCurrentScreen={setCurrentScreen}
                   currentScreen={currentScreen}
                   favorites={favorites}
@@ -3141,6 +3108,7 @@ export default function App() {
                   <Suspense fallback={<div role="status" className="p-8 text-center text-slate-500">Loading…</div>}>
                 <NotificationsScreen
                   notifications={notifications}
+                  acknowledgedPickupIds={currentPickupHistory?.orders?.filter(order=>order.user_id===historyUserId && order.delivery_type==="collection" && isReadyAcknowledged(order.id)).map(order=>order.id) ?? []}
                   onTrackPickup={openPickupTracking}
                   nearbyShopAlerts={nearbyShopAlerts}
                   onNearbyShopAlertsChange={toggleNearbyShopAlerts}
@@ -3179,116 +3147,6 @@ export default function App() {
                       onBrowse={() => setCurrentScreen("home")}
                       onBack={() => setCurrentScreen(previousScreen || "home")}
                     />
-                  </Suspense>
-                </WidgetErrorBoundary>
-              )}
-              {currentScreen === "review" && pendingReview && (
-                <WidgetErrorBoundary fallbackName="OrderRating">
-                  <Suspense fallback={<div role="status" className="p-8 text-center text-slate-500">Loading…</div>}>
-                <OrderRating
-                  pendingReview={pendingReview}
-                  onSnooze={() => {
-                    if (pendingReview.snoozeCount < 2) {
-                      setPendingReview({
-                        ...pendingReview,
-                        snoozeCount: pendingReview.snoozeCount + 1,
-                        nextReminder: Date.now() + 30 * 60 * 1000, // 30 minutes
-                      });
-                      setCurrentScreen("home");
-                      setNotification({
-                        message: "No problem! We'll remind you in 30 minutes.",
-                        type: "info",
-                      });
-                    } else {
-                      setPendingReview(null);
-                      setCurrentScreen("home");
-                    }
-                  }}
-                  onSubmit={async (
-                    rating,
-                    comment,
-                    riderRating,
-                    riderComment,
-                  ) => {
-                    try {
-                      // 1. Save Shop Review
-                      const dbShopId = typeof pendingReview.shopId === "number"
-                        ? pendingReview.shopId
-                        : (parseInt(String(pendingReview.shopId).replace(/\D/g, "")) || 1);
-
-                      const dbOrderId = typeof pendingReview.orderId === "number"
-                        ? pendingReview.orderId
-                        : /^[0-9a-fA-F-]{36}$/.test(pendingReview.orderId)
-                          ? pendingReview.orderId
-                          : (parseInt(String(pendingReview.orderId).replace(/\D/g, "")) || 1);
-
-                      const { error: shopErr } = await supabase
-                        .from("reviews")
-                        .insert({
-                          shop_id: dbShopId,
-                          user_id: userProfile?.id || session?.user?.id,
-                          username: userProfile.fullName || "Anonymous",
-                          rating,
-                          comment,
-                          createdAt: new Date().toISOString(),
-                        });
-
-                      if (shopErr) throw shopErr;
-
-                      // 2. Save Rider Review if exists
-                      const { data: order } = await supabase
-                        .from("orders")
-                        .select("rider_id")
-                        .eq("id", dbOrderId)
-                        .single();
-
-                      if (order?.rider_id && riderRating) {
-                        await supabase
-                          .from("orders")
-                          .update({
-                            rider_rating: riderRating,
-                            rider_rating_comment: riderComment,
-                          })
-                          .eq("id", dbOrderId);
-
-                        // Update rider profile average rating
-                        const { data: rider } = await supabase
-                          .from("rider_profiles")
-                          .select("rating, rating_count")
-                          .eq("id", order.rider_id)
-                          .single();
-
-                        if (rider) {
-                          const currentRating = rider.rating || 5;
-                          const currentCount = rider.rating_count || 0;
-                          const newCount = currentCount + 1;
-                          const newRating =
-                            (currentRating * currentCount + riderRating) /
-                            newCount;
-
-                          await supabase
-                            .from("rider_profiles")
-                            .update({
-                              rating: Number(newRating.toFixed(1)),
-                              rating_count: newCount,
-                            })
-                            .eq("id", order.rider_id);
-                        }
-                      }
-
-                      showAlert(
-                        "Feedback Submitted",
-                        "Thank you for helping us improve! 🔥",
-                      );
-                    } catch (err) {
-                      console.error("Error saving review:", err);
-                      showAlert("Error", "Failed to save your review.");
-                    }
-
-                    setPendingReview(null);
-                    setCurrentScreen("order-history");
-                  }}
-                />
                   </Suspense>
                 </WidgetErrorBoundary>
               )}
@@ -3807,7 +3665,7 @@ function HomeScreen({
   removeFromCart,
   clearCart,
   setNotification,
-  setPendingReview,
+  mealReviewCard,
   setCurrentScreen,
   currentScreen,
   favorites,
@@ -3852,7 +3710,7 @@ function HomeScreen({
   removeFromCart: (itemId: string, shopId: string) => void;
   clearCart: () => void;
   setNotification: Dispatch<SetStateAction<any>>;
-  setPendingReview: Dispatch<SetStateAction<PendingReview | null>>;
+  mealReviewCard?: React.ReactNode;
   setCurrentScreen: Dispatch<SetStateAction<Screen>>;
   currentScreen: Screen;
   favorites: string[];
@@ -4894,10 +4752,7 @@ function HomeScreen({
       </header>
 
       <main className="flex-grow flex flex-col p-4 max-w-screen-xl mx-auto w-full" style={{ paddingTop: headerHeight ? `calc(${headerHeight}px + 1rem)` : "120px" }}>
-        {isUpdateAvailable && <div role="status" className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-orange-200 dark:border-orange-900 bg-orange-50 dark:bg-orange-950/40 p-3">
-          <p className="flex-1 min-w-0 text-sm font-semibold text-orange-900 dark:text-orange-100">A LocalEats update is ready. Update when you're ready.</p>
-          <button type="button" onClick={()=>window.location.reload()} className="min-h-11 inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 text-white font-bold text-sm"><RefreshCw className="w-4 h-4" aria-hidden="true"/> Update app</button>
-        </div>}
+        {isUpdateAvailable && <AppUpdateActionCard onUpdate={()=>window.location.reload()}/>}
         {/* Compact Persistent Delivery Status Widget (Removed to prevent duplication with global persistent tracker) */}
 
         <motion.div
@@ -4921,76 +4776,15 @@ function HomeScreen({
           </div>
         </motion.div>
 
-        {!userLocation && (
-          <div role="status" className="mb-5 flex flex-wrap items-start gap-3 rounded-2xl border border-orange-200 bg-[#fff5eb] p-3.5 text-amber-950 dark:border-orange-900 dark:bg-orange-950/30 dark:text-orange-200">
-            <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#c2410c] dark:text-orange-400" aria-hidden="true"/>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-extrabold">Location needed to order</p>
-              <p className="mt-1 text-xs leading-relaxed text-amber-900/80 dark:text-orange-200">
-                Browse freely. Check your real device location to see pickup eligibility.
-              </p>
-            </div>
-            <button type="button" onClick={onRequestLocation}
-              className="min-h-11 shrink-0 rounded-xl border border-orange-300 px-3 text-xs font-extrabold text-[#9a3412] hover:bg-orange-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 dark:border-orange-700 dark:text-orange-200">
-              Check location
-            </button>
-          </div>
-        )}
+        {!userLocation && <LocationActionCard onCheck={onRequestLocation} issue={isLocationRecoveryMessage(fetchError)?fetchError:null}/>}
 
-        {/* Real-time Order Notification Permission Request Flow */}
+        {/* Optional permission remains an explicit user action; no automatic prompt. */}
         {notificationPermissionStatus !== "granted" && notificationPermissionStatus !== "unsupported" && !notificationBannerDismissed && (
-          <motion.div
-            initial={{ opacity: 0, y: -8, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, height: 0, marginBottom: 0 }}
-            className="mb-6 bg-gradient-to-r from-orange-50 via-amber-50 to-orange-50 dark:from-orange-950/40 dark:via-amber-950/30 dark:to-orange-950/40 p-4 rounded-2xl border border-orange-200/90 dark:border-orange-800/60 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative overflow-hidden"
-          >
-            <div className="flex items-start gap-3.5 z-10">
-              <div className="size-10 rounded-xl bg-orange-500 text-white flex items-center justify-center shrink-0 shadow-md shadow-orange-500/20 animate-pulse">
-                <Bell className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h4 className="text-sm font-extrabold text-slate-900 dark:text-white">
-                    Stay Updated on Your Orders
-                  </h4>
-                  {activeOrders.length > 0 ? (
-                    <span className="text-[9px] font-black uppercase tracking-wider bg-orange-500 text-white px-2 py-0.5 rounded-full animate-bounce">
-                      {activeOrders.length} Active Order{activeOrders.length > 1 ? "s" : ""}
-                    </span>
-                  ) : (
-                    <span className="text-[9px] font-bold uppercase tracking-wider bg-orange-100 dark:bg-orange-900/50 text-orange-700 dark:text-orange-300 px-2 py-0.5 rounded-md">
-                      Optional Notifications
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed font-medium">
-                  {activeOrders.length > 0
-                    ? "You have pickups in progress. Enable optional notifications for updates when the shop prepares your food and marks it Ready for collection."
-                    : "Alerts are optional. Turn them on now; your Orders page remains the source of truth."}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 self-end sm:self-center shrink-0 z-10">
-              <button
-                type="button"
-                onClick={handleDismissNotificationBanner}
-                className="px-3 py-2 text-xs font-bold text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer transition-colors"
-              >
-                Maybe Later
-              </button>
-              <button
-                type="button"
-                onClick={handleRequestNotifications}
-                className="px-4 py-2.5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-black uppercase tracking-wider rounded-xl shadow-md shadow-orange-600/20 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
-              >
-                <Bell className="w-3.5 h-3.5" />
-                <span>Enable Alerts</span>
-              </button>
-            </div>
-          </motion.div>
+          <OrderAlertActionCard activeCount={activeOrders.length} permission={notificationPermissionStatus}
+            onEnable={()=>void handleRequestNotifications()} onDismiss={handleDismissNotificationBanner}/>
         )}
+
+        {mealReviewCard}
 
         {/* Order Again Carousel */}
         {orderAgainEnabled && mostFrequentItems.length > 0 && (
@@ -5111,13 +4905,8 @@ function HomeScreen({
             </div>
           </div>
 
-          {fetchError && shops.length > 0 && (
-            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 px-3 py-2 text-sm dark:border-amber-800">
-              <p role="status">{fetchError}</p>
-              <button type="button" onClick={onRetry} className="min-h-11 px-2 font-semibold text-orange-700 dark:text-orange-300">
-                Retry
-              </button>
-            </div>
+          {fetchError && shops.length > 0 && (userLocation || !isLocationRecoveryMessage(fetchError)) && (
+            <CatalogRecoveryActionCard message={fetchError} onRetry={onRetry}/>
           )}
           {renderedShopList}
         </section>

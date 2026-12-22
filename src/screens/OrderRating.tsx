@@ -1,174 +1,49 @@
-import React, { useState } from "react";
-import { Star, Clock, X, ThumbsUp, MessageSquare, Send, Sparkles } from "lucide-react";
-
-interface OrderRatingProps {
-  pendingReview: {
-    orderId: string | number;
-    shopId: string | number;
-    shopName?: string;
-    itemsSummary?: string;
-    riderName?: string;
-    snoozeCount?: number;
-  };
-  onSnooze: () => void;
-  onSubmit: (
-    shopRating: number,
-    shopComment: string,
-    riderRating: number,
-    riderComment: string
-  ) => Promise<void>;
-  onDismiss?: () => void;
-}
-
-export function OrderRating({
-  pendingReview,
-  onSnooze,
-  onSubmit,
-  onDismiss,
-}: OrderRatingProps) {
-  const [shopRating, setShopRating] = useState<number>(5);
-  const [shopComment, setShopComment] = useState<string>("");
-  const [riderRating, setRiderRating] = useState<number>(5);
-  const [riderComment, setRiderComment] = useState<string>("");
-  const [submitting, setSubmitting] = useState<boolean>(false);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (submitting) return;
-    setSubmitting(true);
-    try {
-      await onSubmit(shopRating, shopComment, riderRating, riderComment);
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 w-full max-w-lg rounded-3xl p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
-        {/* Close / Dismiss */}
-        {onDismiss && (
-          <button
-            onClick={onDismiss}
-            className="absolute top-4 right-4 p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        )}
-
-        {/* Header */}
-        <div className="text-center mb-6">
-          <div className="w-14 h-14 rounded-2xl bg-orange-100 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 flex items-center justify-center mx-auto mb-3">
-            <Sparkles className="w-7 h-7" />
-          </div>
-          <h2 className="text-xl font-black text-slate-900 dark:text-white">
-            How was your meal?
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            {pendingReview.shopName
-              ? `Review your order from ${pendingReview.shopName}`
-              : "Help local legendary spots keep top quality"}
-          </p>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Shop Rating */}
-          <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-100 dark:border-slate-800">
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-2">
-              Food & Store Rating
-            </label>
-            <div className="flex items-center justify-center gap-2 mb-3">
-              {[1, 2, 3, 4, 5].map((star) => (
-                <button
-                  type="button"
-                  key={star}
-                  onClick={() => setShopRating(star)}
-                  className="p-1 text-slate-300 dark:text-slate-600 hover:text-amber-400 transition"
-                >
-                  <Star
-                    className={`w-8 h-8 ${
-                      star <= shopRating
-                        ? "fill-amber-400 text-amber-400"
-                        : "text-slate-300 dark:text-slate-600"
-                    }`}
-                  />
-                </button>
-              ))}
-            </div>
-            <div className="relative">
-              <input
-                type="text"
-                placeholder="Delicious flavor, hot food, great portions..."
-                value={shopComment}
-                onChange={(e) => setShopComment(e.target.value)}
-                className="w-full text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
-              />
-            </div>
-          </div>
-
-          {/* Rider Rating */}
-          <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-100 dark:border-slate-800">
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-2">
-              Courier Delivery Rating {pendingReview.riderName ? `(${pendingReview.riderName})` : ""}
-            </label>
-            <div className="flex items-center justify-center gap-2 mb-3">
-              {[1, 2, 3, 4, 5].map((star) => (
-                <button
-                  type="button"
-                  key={star}
-                  onClick={() => setRiderRating(star)}
-                  className="p-1 text-slate-300 dark:text-slate-600 hover:text-amber-400 transition"
-                >
-                  <Star
-                    className={`w-7 h-7 ${
-                      star <= riderRating
-                        ? "fill-amber-400 text-amber-400"
-                        : "text-slate-300 dark:text-slate-600"
-                    }`}
-                  />
-                </button>
-              ))}
-            </div>
-            <div className="relative">
-              <input
-                type="text"
-                placeholder="Fast delivery, friendly service..."
-                value={riderComment}
-                onChange={(e) => setRiderComment(e.target.value)}
-                className="w-full text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
-              />
-            </div>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="flex items-center gap-3 pt-2">
-            <button
-              type="button"
-              onClick={onSnooze}
-              disabled={submitting}
-              className="flex-1 py-3 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold transition flex items-center justify-center gap-1.5"
-            >
-              <Clock className="w-4 h-4" />
-              Remind Later
-            </button>
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="flex-1 py-3 px-4 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold transition shadow-lg shadow-orange-600/20 flex items-center justify-center gap-1.5 disabled:opacity-50"
-            >
-              {submitting ? (
-                "Submitting..."
-              ) : (
-                <>
-                  <Send className="w-4 h-4" />
-                  Submit Review
-                </>
-              )}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  );
+import React,{useEffect,useId,useRef,useState} from "react";
+import {Star,Check} from "lucide-react";
+import type {MealReviewAction} from "../services/pickupMealReview";
+interface Props {restaurantName:string;orderReference:string;onAction:(action:MealReviewAction)=>Promise<void>;}
+/** One focused pickup-only review; never preselect a rating or claim an unconfirmed save. */
+export function OrderRating({restaurantName,orderReference,onAction}:Props){
+ const [rating,setRating]=useState<number|null>(null),[comment,setComment]=useState("");
+ const [busy,setBusy]=useState(false),[error,setError]=useState("");
+ const lock=useRef(false),titleId=useId(),descriptionId=useId();
+ const dialog=useRef<HTMLDialogElement>(null),heading=useRef<HTMLHeadingElement>(null);
+ useEffect(()=>{
+   const element=dialog.current;
+   if(!element)return;
+   if(!element.open)element.showModal();
+   heading.current?.focus({preventScroll:true});
+   return()=>{if(element.open)element.close();};
+ },[]);
+ const perform=async(action:MealReviewAction)=>{
+  if(lock.current)return;lock.current=true;setBusy(true);setError("");
+  try{await onAction(action);}catch(e){setError(e instanceof Error?e.message:"Your review choice was not confirmed. Try again.");}
+  finally{lock.current=false;setBusy(false);}
+ };
+ const focus="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600";
+ const secondary=`min-h-[44px] flex-1 rounded-xl px-2 text-[14px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 ${focus}`;
+ return <dialog ref={dialog} aria-labelledby={titleId} aria-describedby={descriptionId}
+   onCancel={e=>{e.preventDefault();if(!lock.current)void perform({action:"later"});}}
+   className="fixed inset-0 m-auto w-[calc(100%_-_32px)] max-w-[380px] max-h-[calc(100dvh_-_32px)] overflow-y-auto overscroll-contain rounded-[24px] border border-slate-200/80 bg-white text-slate-900 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700 p-4 sm:p-5 shadow-[0_10px_36px_rgba(15,23,42,0.24),0_2px_8px_rgba(15,23,42,0.10)] backdrop:bg-slate-900/35">
+  <div className="text-center">
+   <span className="mx-auto mb-2 size-10 grid place-items-center rounded-2xl bg-orange-100 text-orange-800 dark:bg-orange-950/60 dark:text-orange-200"><Star aria-hidden="true" className="size-5"/></span>
+   <h2 ref={heading} tabIndex={-1} id={titleId} className="font-display text-[21px] font-bold leading-tight outline-none">How was your meal?</h2>
+   <p id={descriptionId} className="mt-1 font-medium text-[14px] text-slate-700 dark:text-slate-200 break-words">Rate <span className="font-semibold">{restaurantName}</span>.</p>
+  </div>
+  <form onSubmit={e=>{e.preventDefault();if(rating!==null)void perform({action:"submit",rating,comment:comment.trim()});}} className="mt-3 space-y-3">
+   <fieldset disabled={busy}>
+    <legend className="sr-only">Your rating</legend>
+    <div className="flex justify-center gap-0.5" role="group" aria-label="Rate meal from 1 to 5 stars">{[1,2,3,4,5].map(star=><button key={star} type="button" aria-label={`Rate ${star} star${star===1?"":"s"}`} aria-pressed={rating===star} onClick={()=>setRating(star)}
+     className={`size-[44px] shrink-0 grid place-items-center rounded-xl ${focus}`}><Star aria-hidden="true" className={`size-8 transition-colors motion-reduce:transition-none ${rating!==null&&star<=rating?"fill-amber-400 text-amber-600":"text-slate-400 dark:text-slate-400"}`}/></button>)}</div>
+    <p aria-live="polite" className="text-center text-[13px] font-medium text-slate-600 dark:text-slate-300">{rating===null?"Tap a star":`${rating} of 5 stars`}</p>
+    <label className="block mt-3 text-[13px] font-medium">Optional comment<textarea value={comment} maxLength={300} onChange={e=>setComment(e.target.value)} placeholder="Share a little feedback…" className={`mt-1 w-full min-h-[72px] resize-y rounded-xl border border-slate-300 dark:border-slate-600 bg-transparent p-3 text-[16px] sm:text-[14px] ${focus}`}/></label>
+   </fieldset>
+   {error&&<p role="alert" className="text-[13px] font-medium text-rose-700 dark:text-rose-300">{error}</p>}
+   <button type="submit" disabled={rating===null||busy} className={`w-full min-h-[48px] px-4 rounded-xl bg-[#c2410c] hover:bg-orange-800 text-[14px] font-semibold text-white motion-safe:active:scale-[0.98] transition-transform motion-reduce:transition-none disabled:opacity-50 ${focus}`}><Check className="inline size-4 mr-1" aria-hidden="true"/>{busy?"Saving…":"Submit review"}</button>
+  </form>
+  <div className="mt-1 flex items-center gap-1">
+   <button type="button" disabled={busy} onClick={()=>void perform({action:"later"})} className={secondary}>Remind me later</button>
+   <button type="button" disabled={busy} onClick={()=>void perform({action:"skip"})} className={secondary}>Skip</button>
+  </div>
+ </dialog>;
 }

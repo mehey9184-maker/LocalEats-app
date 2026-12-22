@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowLeft, Bell, Trash2, CheckCircle2, ShoppingBag, Info, AlertTriangle } from "lucide-react";
+import { ArrowLeft, Bell, Trash2, CheckCircle2, ShoppingBag, Info, AlertTriangle, MoreHorizontal } from "lucide-react";
 
 interface NotificationItem {
   id: string;
@@ -17,6 +17,7 @@ interface NotificationsScreenProps {
   onRead: (id: string) => void;
   onDelete: (id: string) => void;
   onTrackPickup?: (orderId: string) => void;
+  acknowledgedPickupIds?: string[];
   nearbyShopAlerts?: boolean;
   onNearbyShopAlertsChange?: (enabled: boolean) => void;
 }
@@ -27,6 +28,7 @@ export function NotificationsScreen({
   onRead,
   onDelete,
   onTrackPickup,
+  acknowledgedPickupIds = [],
   nearbyShopAlerts,
   onNearbyShopAlertsChange,
 }: NotificationsScreenProps) {
@@ -44,11 +46,23 @@ export function NotificationsScreen({
   };
 
   const formatTime = (timestamp?: string | number) => {
-    if (!timestamp) return "Just now";
+    if (!timestamp) return "Time unavailable";
     const date = new Date(timestamp);
     if (isNaN(date.getTime())) return String(timestamp);
-    return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return date.toLocaleString("en-ZA", { day:"numeric",month:"short",hour:"2-digit",minute:"2-digit" });
   };
+
+  const acknowledged = new Set(acknowledgedPickupIds);
+  const recent = notifications.filter(n=>!(n.type==="order"&&n.orderId&&acknowledged.has(n.orderId)));
+  // Archived reminders represent local acknowledgement, not a new server event.
+  // Keep one row per order, preferring the latest real notification if available.
+  const historyByOrder = new Map<string,NotificationItem>();
+  for(const n of notifications) if(n.type==="order"&&n.orderId&&acknowledged.has(n.orderId)){
+    const previous=historyByOrder.get(n.orderId);
+    if(!previous||Number(n.timestamp??0)>Number(previous.timestamp??0))historyByOrder.set(n.orderId,n);
+  }
+  for(const id of acknowledged)if(!historyByOrder.has(id))historyByOrder.set(id,{id:"local-reminder:"+id,orderId:id,title:"Pickup reminder",message:"",read:true,type:"order"});
+  const reminderHistory=[...historyByOrder.values()];
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 pb-20">
@@ -57,7 +71,7 @@ export function NotificationsScreen({
         <div className="flex items-center gap-3">
           <button
             onClick={onBack}
-            className="p-2 -ml-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+            className="min-h-[44px] min-w-[44px] p-2 -ml-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
             aria-label="Go back"
           >
             <ArrowLeft className="w-5 h-5" />
@@ -67,9 +81,7 @@ export function NotificationsScreen({
               <Bell className="w-5 h-5 text-orange-500" />
               Notifications
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Stay updated on order status & alerts
-            </p>
+
           </div>
         </div>
       </div>
@@ -77,7 +89,7 @@ export function NotificationsScreen({
       {/* Notifications List */}
       <div className="max-w-2xl mx-auto p-4 space-y-3">
         {onNearbyShopAlertsChange && (
-          <label className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4">
+          <label className="flex min-h-[44px] items-center justify-between gap-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4">
             <span>
               <span className="block text-sm font-semibold">New shops within 4 km</span>
               <span className="block text-xs text-slate-600 dark:text-slate-300">Show new nearby listings while LocalEats is open.</span>
@@ -86,7 +98,7 @@ export function NotificationsScreen({
               onChange={event => onNearbyShopAlertsChange(event.target.checked)} />
           </label>
         )}
-        {notifications.length === 0 ? (
+        {recent.length === 0 && reminderHistory.length === 0 ? (
           <div className="text-center py-16 px-4">
             <div className="w-16 h-16 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-4 text-slate-400">
               <Bell className="w-8 h-8 opacity-40" />
@@ -99,57 +111,54 @@ export function NotificationsScreen({
             </p>
           </div>
         ) : (
-          notifications.map((n) => (
-            <div
-              key={n.id}
-              onClick={() => onRead(n.id)}
-              className={`p-4 rounded-2xl border transition duration-200 flex items-start gap-3.5 relative overflow-hidden ${
-                n.read
-                  ? "bg-white/60 dark:bg-slate-800/40 border-slate-200/70 dark:border-slate-800 opacity-80"
-                  : "bg-white dark:bg-slate-800 border-orange-200 dark:border-orange-900/40 shadow-sm"
-              }`}
-            >
-              {!n.read && (
-                <div className="absolute top-3 right-3 w-2 h-2 rounded-full bg-orange-500 ring-4 ring-orange-100 dark:ring-orange-950/40" />
-              )}
-              <div className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-700/50 shrink-0">
-                {getIcon(n.type)}
-              </div>
-              <div className="flex-1 min-w-0 pr-6">
-                <div className="flex items-center justify-between mb-1">
-                  <h4 className="text-sm font-bold text-slate-900 dark:text-white truncate">
-                    {n.title}
-                  </h4>
-                  <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium shrink-0 ml-2">
-                    {formatTime(n.timestamp)}
-                  </span>
+          recent.map((n) => {
+            const pickup=!!n.orderId && n.type==="order";
+            return (
+              <article key={n.id} className={`rounded-2xl border p-3.5 sm:p-4 bg-white dark:bg-slate-800 shadow-[0_2px_6px_rgba(15,23,42,0.07),0_9px_24px_rgba(15,23,42,0.055)] dark:shadow-[0_6px_18px_rgba(0,0,0,0.25)] ${n.read?"border-slate-200 dark:border-slate-700":"border-orange-200 dark:border-orange-900/50"}`}>
+                <div className="flex items-start gap-3">
+                  <span aria-hidden="true" className="grid size-10 place-items-center rounded-xl bg-slate-100 dark:bg-slate-700/50 shrink-0">{getIcon(n.type)}</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-display text-[16px] font-bold text-slate-900 dark:text-white break-words">{n.title}</h3>
+                      {!n.read&&<span aria-label="Unread" className="size-2 shrink-0 rounded-full bg-orange-600"/>}
+                    </div>
+                    {pickup?<p className="text-[13px] font-medium text-slate-600 dark:text-slate-300">Order #{n.orderId?.slice(0,8)}{n.timestamp!==undefined?" · "+formatTime(n.timestamp):""}</p>:
+                      <><p className="text-[14px] leading-relaxed text-slate-700 dark:text-slate-200 break-words">{n.message}</p>{n.timestamp!==undefined&&<p className="text-xs text-slate-600 dark:text-slate-300 mt-1">{formatTime(n.timestamp)}</p>}</>}
+                  </div>
                 </div>
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed break-words">
-                  {n.message}
-                </p>
-                {n.orderId && onTrackPickup && (
-                  <button type="button" className="mt-1 min-h-11 text-sm font-semibold text-orange-700 dark:text-orange-300 underline"
-                    onClick={event => {
-                      event.stopPropagation();
-                      onRead(n.id);
-                      onTrackPickup(n.orderId!);
-                    }}>
-                    Track pickup
-                  </button>
-                )}
-              </div>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDelete(n.id);
-                }}
-                className="p-1.5 text-slate-400 hover:text-red-500 dark:hover:text-red-400 transition rounded-lg hover:bg-red-50 dark:hover:bg-red-950/30"
-                title="Delete notification"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            </div>
-          ))
+                <div className="flex flex-wrap items-center justify-end gap-2 mt-2">
+                  {n.orderId && onTrackPickup ? (
+                    <button type="button" className="min-h-[44px] flex-1 sm:flex-none rounded-xl bg-[#c2410c] hover:bg-orange-800 text-white px-4 text-[14px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
+                      onClick={()=>{onRead(n.id);onTrackPickup(n.orderId!);}}>Track pickup</button>
+                  ):!n.read&&<button type="button" onClick={()=>onRead(n.id)} className="min-h-[44px] rounded-xl px-3 text-[14px] text-slate-700 dark:text-slate-100 font-semibold">Mark as read</button>}
+                  <details className="group">
+                    <summary aria-label="More notification actions" className="list-none cursor-pointer min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"><MoreHorizontal aria-hidden="true" className="size-5"/></summary>
+                    <div className="mt-2 space-y-1">
+                      {pickup&&<p className="text-xs text-slate-600 dark:text-slate-300">{n.message}</p>}
+                      <button type="button" onClick={()=>onDelete(n.id)} className="min-h-[44px] inline-flex items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-rose-700 dark:text-rose-300"><Trash2 aria-hidden="true" className="size-4"/>Delete notification</button>
+                    </div>
+                  </details>
+                </div>
+              </article>
+            );
+          })
+        )}
+        {reminderHistory.length>0&&(
+          <section aria-label="Reminder history" className="pt-3 space-y-2">
+            <h2 className="font-display text-[16px] font-bold text-slate-900 dark:text-white">Reminder history</h2>
+            <p className="text-[14px] font-medium leading-relaxed text-slate-600 dark:text-slate-300">Hidden on this device. Orders and payment are unchanged.</p>
+            {reminderHistory.map(n=>(
+              <article key={n.orderId} className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200/80 bg-white dark:bg-slate-800 dark:border-slate-700 p-3.5 shadow-[0_2px_6px_rgba(15,23,42,0.06),0_8px_20px_rgba(15,23,42,0.05)]">
+                <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200"><CheckCircle2 className="size-5"/></span>
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-display text-[16px] font-bold text-slate-900 dark:text-white">Pickup reminder</h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">Order #{n.orderId?.slice(0,8)}</p>
+                  <p className="text-xs font-medium text-emerald-800 dark:text-emerald-200"><span aria-hidden="true">Hidden</span><span className="sr-only">Reminder hidden on this device</span>{n.timestamp!==undefined&&<span className="text-slate-600 dark:text-slate-300"> · {formatTime(n.timestamp)}</span>}</p>
+                </div>
+                {n.orderId&&onTrackPickup&&<button type="button" onClick={()=>onTrackPickup(n.orderId!)} className="min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-600 px-3 font-semibold text-[14px] text-slate-700 dark:text-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600">View pickup</button>}
+              </article>
+            ))}
+          </section>
         )}
       </div>
     </div>

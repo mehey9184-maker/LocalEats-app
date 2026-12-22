@@ -17,6 +17,8 @@ export default defineConfig(() => {
         injectRegister: 'inline',
         injectManifest: {
           maximumFileSizeToCacheInBytes: 6000000,
+          // Precache only the two core Latin font assets; other unicode subsets load on demand.
+          globPatterns: ["**/*.{js,css,html}", "assets/{inter,outfit}-latin-wght-normal-*.woff2"],
         },
         manifest: {
           id: "/",

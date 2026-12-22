@@ -34,7 +34,7 @@ test("Firebase sign-out, not a mock navigation, is behind auth.signOut",()=>{
 
 test("private account state is cleaned only after successful sign-out",()=>{
   const body=app.slice(app.indexOf("const logoutCustomer = async () => {"),app.indexOf("const handleUpdateProfile = async ("));
-  for(const state of ["setSession(null)","setOrders([])","setNotifications([])","setCart([])","setFavorites([])","setPendingReview(null)","setUserProfile({"]){
+  for(const state of ["setSession(null)","setOrders([])","setNotifications([])","setCart([])","setFavorites([])","mealReview.clear()","setUserProfile({"]){
     assert.ok(body.includes(state),state);
   }
   for(const key of ["userProfile","favorites","cached_orders","pending_review","offline_profile_queue","app_notifications"]){
@@ -42,4 +42,11 @@ test("private account state is cleaned only after successful sign-out",()=>{
   }
   assert.doesNotMatch(body,/await.*processOfflineSyncQueue/);
   assert.doesNotMatch(body,/createOrder\(/);
+});
+
+test("meal review state is reset across account changes and not restored from obsolete local storage",()=>{
+ const hook=readFileSync(new URL("../src/hooks/usePickupMealReview.ts",import.meta.url),"utf8");
+ assert.match(hook,/useEffect\(\(\)=>\{setState\(null\);last.current=null;\},\[uid\]\)/);
+ assert.match(hook,/state\?\.uid===uid&&state.candidate===candidate/);
+ assert.doesNotMatch(app,/getItem\(["']pending_review["']\)/);
 });
