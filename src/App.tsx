@@ -32,6 +32,7 @@ import {
   Dispatch,
   SetStateAction,
   useEffect,
+  useLayoutEffect,
   useCallback,
   useMemo,
   useRef,
@@ -3774,6 +3775,7 @@ function HomeScreen({
   const [isScrolled, setIsScrolled] = useState(false);
   const [headerHeight, setHeaderHeight] = useState(0);
   const headerRef = useRef<HTMLElement>(null);
+  const homeSkeletonVisible=loadingShops&&shops.length===0&&!fetchError;
 
   // Auto-focus header search input when search mode is activated
   useEffect(() => {
@@ -3796,16 +3798,18 @@ function HomeScreen({
     }
   }, [isHeaderSearching]);
 
-  useEffect(() => {
-    if (!headerRef.current) return;
-    const observer = new ResizeObserver(() => {
-      if (headerRef.current) {
-        setHeaderHeight(headerRef.current.getBoundingClientRect().height);
-      }
-    });
-    observer.observe(headerRef.current);
-    return () => observer.disconnect();
-  }, []);
+  useLayoutEffect(() => {
+    // The initial catalog skeleton has no header. Observe after it is replaced
+    // by Home, and measure synchronously before painting the first real cards.
+    const header=headerRef.current;
+    if(!header)return;
+    const measure=()=>setHeaderHeight(header.offsetHeight);
+    measure();
+    if(typeof ResizeObserver==="undefined")return;
+    const observer=new ResizeObserver(measure);
+    observer.observe(header);
+    return()=>observer.disconnect();
+  }, [homeSkeletonVisible]);
 
   const [showFilters, setShowFilters] = useState(true);
   const lastScrollYRef = useRef(0);
@@ -4208,7 +4212,7 @@ function HomeScreen({
   }, [sortedShops, favorites, onStoreInfo, triggerHaptic, dataSaverEnabled]);
 
   // Use the same Home-shaped shell during initial discovery.
-  if (loadingShops && shops.length === 0 && !fetchError) {
+  if (homeSkeletonVisible) {
     return <AppSkeletonLoader userProfile={userProfile} />;
   }
 
@@ -4758,7 +4762,7 @@ function HomeScreen({
         )}
       </header>
 
-      <main className="flex-grow flex flex-col p-4 max-w-screen-xl mx-auto w-full" style={{ paddingTop: headerHeight ? `calc(${headerHeight}px + 1rem)` : "120px" }}>
+      <main className="flex-grow flex flex-col p-4 max-w-screen-xl mx-auto w-full" style={{ paddingTop: headerHeight ? `calc(${headerHeight}px + 1rem)` : "144px" }}>
         {isUpdateAvailable && <AppUpdateActionCard onUpdate={()=>window.location.reload()}/>}
         {/* Compact Persistent Delivery Status Widget (Removed to prevent duplication with global persistent tracker) */}
 
