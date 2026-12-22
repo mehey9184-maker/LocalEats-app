@@ -47,6 +47,6 @@ test("private account state is cleaned only after successful sign-out",()=>{
 test("meal review state is reset across account changes and not restored from obsolete local storage",()=>{
  const hook=readFileSync(new URL("../src/hooks/usePickupMealReview.ts",import.meta.url),"utf8");
  assert.match(hook,/useEffect\(\(\)=>\{setState\(null\);last.current=null;\},\[uid\]\)/);
- assert.match(hook,/state\?\.uid===uid&&state.candidate===candidate/);
+ assert.match(hook,/state!==null&&state.uid===uid&&state.candidate===candidate/);
  assert.doesNotMatch(app,/getItem\(["']pending_review["']\)/);
 });

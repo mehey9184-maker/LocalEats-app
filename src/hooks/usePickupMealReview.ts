@@ -22,7 +22,7 @@ export function usePickupMealReview(uid:string|undefined,history:History|null,ho
  const clear=()=>{setState(null);last.current=null;};
  useEffect(()=>{setState(null);last.current=null;},[uid]);
  const key=uid&&candidate?uid+":"+candidate:"";
- const prompt=state?.uid===uid&&state.candidate===candidate?state.prompt:null;
+ const prompt=state!==null&&state.uid===uid&&state.candidate===candidate?state.prompt:null;
  useEffect(()=>{
    if(!enabled)return;
    const changed=()=>{setVisible(document.visibilityState==="visible");setClock(Date.now());};
@@ -32,7 +32,7 @@ export function usePickupMealReview(uid:string|undefined,history:History|null,ho
  useEffect(()=>{
    if(!enabled||!home||!visible||!online||!uid||!key||history?.refreshing)return;
    // Same account + same collected set: don't add a review request to the order poll.
-   if(state?.uid===uid&&state.candidate===candidate)return;
+   if(state!==null&&state.uid===uid&&state.candidate===candidate)return;
    if(last.current?.key===key&&Date.now()-last.current.at<5*60_000)return;
    const ticket=capturePickupSession(),current=()=>ticket.uid===uid&&ticket.current();
    if(!current())return;
