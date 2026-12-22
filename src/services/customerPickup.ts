@@ -3,6 +3,7 @@ import {auth} from "../lib/firebase";
 import {createPickupApi} from "../pickup/client";
 import {mapPickupShop, pickupCartIntent, requireRealLocation, blockPickupSubmission, pickupDistanceKm} from "./pickupMapping";
 import {createNearbyCatalogReader, type NearbyCatalog} from "./nearbyCatalogCache";
+import {createApprovedShopReadCache} from "./approvedShopReadCache";
 import {createPublicMenuCache} from "./publicMenuCache";
 import {createPublicBrowseCatalogReader} from "./publicBrowseCatalog";
 import type {CartItem} from "../types";
@@ -29,13 +30,14 @@ export const customerPickupApi=createPickupApi(import.meta.env.VITE_LOCALEATS_AP
   return user.getIdToken();
 },fetch,{requireExplicitHttps:import.meta.env.PROD,batchCatalogMenus:true});
 
+const approvedShopReads=createApprovedShopReadCache(()=>customerPickupApi.approvedShops());
 const publicMenuCache=createPublicMenuCache(async id=>{
  const controller=new AbortController();
  const deadline=setTimeout(()=>controller.abort(),5000);
  try{return await customerPickupApi.menu(id,controller.signal);}
  finally{clearTimeout(deadline);}
 });
-export function invalidatePublicMenuReads(){ publicMenuCache.invalidate(); }
+export function invalidatePublicMenuReads(){ publicMenuCache.invalidate(); approvedShopReads.invalidate(); }
 const readPriorityMenu=(id:string)=>publicMenuCache.read(id,async shopId=>{
  const controller=new AbortController();
  const deadline=setTimeout(()=>controller.abort(),5000);
@@ -49,7 +51,7 @@ const readVerifiedNearbyCatalog=createNearbyCatalogReader({
   // distance: only validated public shop coordinates and the device's location.
   shops: async location => {
     requireRealLocation(location);
-    const listing=await customerPickupApi.approvedShops();
+    const listing=await approvedShopReads.read();
     if(!Array.isArray(listing.shops))throw new Error("The approved shop catalog is unavailable.");
     const shops=listing.shops.flatMap(raw=>{
       if(!raw || typeof raw.id!=="string" || !raw.id || typeof raw.is_active!=="boolean") return [];
@@ -72,7 +74,7 @@ export async function readPickupCatalog(location:{lat:number;lng:number}|null,op
  * The API returns only approved nonarchived shops; every menu is read-only.
  */
 const publicBrowseReader=createPublicBrowseCatalogReader({
- shops:()=>customerPickupApi.approvedShops(),
+ shops:()=>approvedShopReads.read(),
  menu:id=>publicMenuCache.read(id),
  priorityMenu:readPriorityMenu,
 },mapPickupShop);
