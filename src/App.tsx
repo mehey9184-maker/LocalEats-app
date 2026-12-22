@@ -1,6 +1,6 @@
 import type { PickupOrder } from "./pickup/client";
 import {MAX_PICKUP_ITEM_QUANTITY, retryPickupDiscovery, isOutsidePickupArea, isWithinPickupArea} from "./services/pickupMapping";
-import {readPickupCatalog, readPublicBrowseCatalog, customerPickupApi, pickupOrderingEnabled, cancelCustomerPickup, hasPendingPickupCancellation} from "./services/customerPickup";
+import {readPickupCatalog, readPublicBrowseCatalog, invalidatePublicMenuReads, customerPickupApi, pickupOrderingEnabled, cancelCustomerPickup, hasPendingPickupCancellation} from "./services/customerPickup";
 import {usePickupReadyReminder} from "./hooks/usePickupReadyReminder";
 import {compareNearbyCatalog, type CatalogBaseline} from "./services/nearbyShopAlerts";
 import {nearbyCatalogKey} from "./services/nearbyCatalogCache";
@@ -664,7 +664,7 @@ export default function App() {
   const [isSyncing, setIsSyncing] = useState(false);
 
   // Network Heartbeat Monitor
-  const { metrics: heartbeatMetrics, isPinging: isPingingHeartbeat, runHeartbeatPing } = useNetworkHeartbeat(15000, true);
+  const { metrics: heartbeatMetrics, isPinging: isPingingHeartbeat, runHeartbeatPing } = useNetworkHeartbeat(15000, currentScreen === "settings");
 
   // Continuous background offline cart synchronization and network state monitoring
   // Retained carts are local only. Legacy order/cancellation replay is disabled.
@@ -1148,6 +1148,10 @@ export default function App() {
       nearbyAlertToast.current=null;
     }
   };
+  const catalogScreenActive=["home","explore","discover","store-info"].includes(currentScreen);
+  const catalogReadNeeded=catalogScreenActive||nearbyShopAlerts;
+  const catalogReadNeededRef=useRef(catalogReadNeeded);
+  catalogReadNeededRef.current=catalogReadNeeded;
   const fetchShopsData = useCallback(async (_retries=0,_force=false) => {
     const generation=++catalogGeneration.current;
     const key=userLocation ? nearbyCatalogKey(userLocation) : "browse-only:no-gps";
@@ -1168,6 +1172,7 @@ export default function App() {
     setIsSyncing(true);
     setFetchError(null);
     try {
+      if(_force && !userLocation)invalidatePublicMenuReads();
       const result=!userLocation
         ? await readPublicBrowseCatalog()
         : _force
@@ -1429,7 +1434,7 @@ export default function App() {
         console.log("[Auto Sync on Reconnect]", req);
         return true;
       });
-      fetchShopsData();
+      if(catalogReadNeededRef.current && document.visibilityState==="visible")void fetchShopsData();
       syncOfflineOrders();
     };
     const handleOffline = () => {
@@ -2412,10 +2417,13 @@ export default function App() {
   useEffect(() => {
     // Public listing is GET-only. Location is needed for distances and orders,
     // not to read the genuine approved menus.
-    void fetchShopsData();
-    const timer = setInterval(() => void fetchShopsData(), 60000);
-    return () => { catalogGeneration.current++; clearInterval(timer); };
-  }, [fetchShopsData, !!userLocation]);
+    if(!catalogReadNeeded)return;
+    const refresh=()=>{if(document.visibilityState==="visible"&&navigator.onLine)void fetchShopsData();};
+    refresh();
+    const timer=setInterval(refresh,60000);
+    document.addEventListener("visibilitychange",refresh);
+    return ()=>{catalogGeneration.current++;clearInterval(timer);document.removeEventListener("visibilitychange",refresh);};
+  },[fetchShopsData,catalogReadNeeded]);
 
   useEffect(() => {
     if (currentScreen === "home" || currentScreen === "explore" || currentScreen === "discover") {

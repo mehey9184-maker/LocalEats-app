@@ -23,7 +23,8 @@ test("no GPS discovery requests public approved shops and their true menus witho
  const service=source("src/services/customerPickup.ts");
  assert.match(service,/export async function readPublicBrowseCatalog\(\)/);
  assert.match(service,/customerPickupApi\.approvedShops\(\)/);
- assert.match(service,/customerPickupApi\.menu\(raw\.id\)/);
+ assert.match(service,/publicMenuCache\.read\(raw\.id\)/);
+ assert.match(service,/customerPickupApi\.menu\(id,controller\.signal\)/);
  assert.match(service,/distance_km:undefined/);
  assert.match(service,/mapPickupShop\(\{\.\.\.raw,distance_km:undefined\}/);
  assert.match(service,/const intent=pickupCartIntent\(cart,requireRealLocation\(location\)/);

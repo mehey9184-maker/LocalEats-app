@@ -3,6 +3,7 @@ import {auth} from "../lib/firebase";
 import {createPickupApi} from "../pickup/client";
 import {mapPickupShop, pickupCartIntent, requireRealLocation, blockPickupSubmission, pickupDistanceKm} from "./pickupMapping";
 import {createNearbyCatalogReader, type NearbyCatalog} from "./nearbyCatalogCache";
+import {createPublicMenuCache} from "./publicMenuCache";
 import type {CartItem} from "../types";
 import {createPickupCancellation,pickupCancellationKey} from './pickupCancellation';
 import type {PickupOrder} from '../pickup/client';
@@ -12,6 +13,14 @@ export const customerPickupApi=createPickupApi(import.meta.env.VITE_LOCALEATS_AP
   if(!user || user.isAnonymous) throw new Error("Please sign in with your existing account.");
   return user.getIdToken();
 },fetch,{requireExplicitHttps:import.meta.env.PROD});
+
+const publicMenuCache=createPublicMenuCache(async id=>{
+ const controller=new AbortController();
+ const deadline=setTimeout(()=>controller.abort(),5000);
+ try{return await customerPickupApi.menu(id,controller.signal);}
+ finally{clearTimeout(deadline);}
+});
+export function invalidatePublicMenuReads(){ publicMenuCache.invalidate(); }
 
 const readVerifiedNearbyCatalog=createNearbyCatalogReader({
   // Discovery displays all approved, non-archived public shops. Server quote
@@ -28,18 +37,11 @@ const readVerifiedNearbyCatalog=createNearbyCatalogReader({
     }).sort((a,b)=>a.distance_km-b.distance_km);
     return {shops};
   },
-  menu: async id => {
-    const controller = new AbortController();
-    const deadline = setTimeout(() => controller.abort(), 5000);
-    try {
-      return await customerPickupApi.menu(id, controller.signal);
-    } finally {
-      clearTimeout(deadline);
-    }
-  },
+  menu: id => publicMenuCache.read(id),
 }, mapPickupShop);
 export async function readPickupCatalog(location:{lat:number;lng:number}|null,options:{force?:boolean}={}):Promise<NearbyCatalog> {
-  return readVerifiedNearbyCatalog(location,options);
+  if(options.force)invalidatePublicMenuReads();
+ return readVerifiedNearbyCatalog(location,options);
 }
 
 /**
@@ -47,14 +49,21 @@ export async function readPickupCatalog(location:{lat:number;lng:number}|null,op
  * Never infers pickup eligibility or substitutes fake distances/coordinates.
  * The API returns only approved nonarchived shops; every menu is read-only.
  */
+let publicBrowsePending:Promise<NearbyCatalog>|null=null;
 export async function readPublicBrowseCatalog():Promise<NearbyCatalog>{
+ if(publicBrowsePending)return publicBrowsePending;
+ const task=loadPublicBrowseCatalog();
+ publicBrowsePending=task;
+ try{return await task}finally{if(publicBrowsePending===task)publicBrowsePending=null}
+}
+async function loadPublicBrowseCatalog():Promise<NearbyCatalog>{
  const listing=await customerPickupApi.approvedShops();
  if(!Array.isArray(listing.shops))throw new Error("The public shop catalog is unavailable.");
  const menus=await Promise.all(listing.shops.map(async raw=>{
    if(!raw || typeof raw.id!=="string" || !raw.id || typeof raw.is_active!=="boolean")
      return null;
    try{
-     const itemList=await customerPickupApi.menu(raw.id);
+     const itemList=await publicMenuCache.read(raw.id);
      if(!Array.isArray(itemList.menu_items))return null;
      return mapPickupShop({...raw,distance_km:undefined},itemList.menu_items);
    }catch{return null;}

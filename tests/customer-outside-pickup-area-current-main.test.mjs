@@ -45,7 +45,8 @@ test("approved public catalog includes distant shops but cannot activate pickup 
  assert.match(service,/const listing=await customerPickupApi\.approvedShops\(\)/);
  assert.match(service,/typeof raw\.is_active!=="boolean"/);
  assert.match(service,/pickupDistanceKm\(location,raw\)/);
- assert.match(service,/menu: async id =>/);
+ assert.match(service,/menu: id => publicMenuCache\.read\(id\)/);
+ assert.match(service,/customerPickupApi\.menu\(id,controller\.signal\)/);
  assert.match(mapping,/PICKUP_ORDER_RADIUS_KM\s*=\s*4/);
  assert.match(service,/VITE_PICKUP_ORDERING_ENABLED === "true"/);
  assert.match(service,/if\(!pickupOrderingEnabled\(\)\)blockPickupSubmission\(\)/);
