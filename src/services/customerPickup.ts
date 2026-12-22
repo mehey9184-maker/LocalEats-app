@@ -38,12 +38,12 @@ const publicMenuCache=createPublicMenuCache(async id=>{
  finally{clearTimeout(deadline);}
 });
 export function invalidatePublicMenuReads(){ publicMenuCache.invalidate(); approvedShopReads.invalidate(); }
-const readPriorityMenu=(id:string)=>publicMenuCache.read(id,async shopId=>{
+const readPriorityMenu=(id:string,revision?:unknown)=>publicMenuCache.read(id,async shopId=>{
  const controller=new AbortController();
  const deadline=setTimeout(()=>controller.abort(),5000);
  try{return await customerPickupApi.priorityMenu(shopId,controller.signal);}
  finally{clearTimeout(deadline);}
-});
+},revision);
 
 const readVerifiedNearbyCatalog=createNearbyCatalogReader({
   // Discovery displays all approved, non-archived public shops. Server quote
@@ -61,7 +61,7 @@ const readVerifiedNearbyCatalog=createNearbyCatalogReader({
     return {shops};
   },
   priorityMenu: readPriorityMenu,
-  menu: id => publicMenuCache.read(id),
+  menu: (id,revision) => publicMenuCache.read(id,undefined,revision),
 }, mapPickupShop);
 export async function readPickupCatalog(location:{lat:number;lng:number}|null,options:{force?:boolean;onProgress?:(partial:NearbyCatalog)=>void}={}):Promise<NearbyCatalog> {
   if(options.force)invalidatePublicMenuReads();
@@ -75,8 +75,8 @@ export async function readPickupCatalog(location:{lat:number;lng:number}|null,op
  */
 const publicBrowseReader=createPublicBrowseCatalogReader({
  shops:()=>approvedShopReads.read(),
- menu:id=>publicMenuCache.read(id),
- priorityMenu:readPriorityMenu,
+ menu:(id,_signal,revision)=>publicMenuCache.read(id,undefined,revision),
+ priorityMenu:(id,_signal,revision)=>readPriorityMenu(id,revision),
 },mapPickupShop);
 export async function readPublicBrowseCatalog():Promise<NearbyCatalog>{return publicBrowseReader();}
 export async function readPublicBrowseCatalogProgressive(
