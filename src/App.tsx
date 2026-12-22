@@ -3170,6 +3170,7 @@ export default function App() {
                       changesEnabled={pickupOrderingEnabled()}
                       hasPendingCancellation={hasPendingPickupCancellation}
                       onReadyReminder={updatePickupReminder}
+                      isReadyAcknowledged={isReadyAcknowledged}
                       focusedOrderId={pickupTrackingTarget?.uid === historyUserId ? pickupTrackingTarget?.orderId : undefined}
                       onCancel={cancelCustomerPickup}
                       onRetry={() => refreshPickupHistory.current()}

@@ -9,6 +9,7 @@ interface BottomSheetProps {
   subtitle?: string;
   children: React.ReactNode;
   maxHeight?: string;
+  contentLayout?: "default" | "split";
   showHandle?: boolean;
   triggerHaptic?: (intensity?: number) => void;
 }
@@ -20,6 +21,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   subtitle,
   children,
   maxHeight = "max-h-[90vh]",
+  contentLayout = "default",
   showHandle = true,
   triggerHaptic,
 }) => {
@@ -137,7 +139,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
             )}
 
             {/* Content Body */}
-            <div className="p-5 sm:p-6 overflow-y-auto flex-1 overscroll-contain">
+            <div className={contentLayout === "split" ? "flex flex-col flex-1 min-h-0 overflow-hidden" : "p-5 sm:p-6 overflow-y-auto flex-1 min-h-0 overscroll-contain"}>
               {children}
             </div>
           </motion.div>

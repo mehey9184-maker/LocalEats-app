@@ -169,7 +169,7 @@ export const ActiveOrderMiniTracker: React.FC<ActiveOrderMiniTrackerProps> = ({
                   </span>
                 </div>
                 <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
-                  {statusInfo.label}
+                  {statusInfo.label} · #{String(activeOrder.id).slice(0,8)}
                 </p>
               </div>
             </div>

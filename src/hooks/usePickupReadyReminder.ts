@@ -2,7 +2,7 @@ import {useEffect, useRef, useState} from "react";
 import {toast} from "sonner";
 import type {PickupOrder} from "../pickup/client";
 import type {AppNotification} from "../types";
-import {pickupReminderDue, schedulePickupReminder, type PickupReminderState} from "../services/pickupReminder";
+import {pickupReminderDue, schedulePickupReminder, canAcknowledgeReadyPickup, type PickupReminderState} from "../services/pickupReminder";
 
 type History = {userId: string; orders: PickupOrder[] | null; refreshing: boolean; error: boolean};
 
@@ -75,13 +75,14 @@ export function usePickupReadyReminder(
   }, [uid]);
 
   const updatePickupReminder = (orderId: string, action: "acknowledge" | "snooze") => {
-    if (!readyOrders().some(order => order.id === orderId)) return;
+    if (!canAcknowledgeReadyPickup(uid,history,orderId)) {toast.info("Refresh your pickup before dismissing this reminder.");return false;}
     const key = keyFor(orderId);
     const state = action === "snooze" ? schedulePickupReminder(Date.now()) : {acknowledged: true};
     save(key, state);
     dismiss(key);
     refreshAcknowledgement(value => value + 1);
-    toast.success(action === "snooze" ? "Reminder set for this open tab in 10 minutes" : "Reminder dismissed. Your pickup is still available in Orders.");
+    toast.success(action === "snooze" ? "Reminder set for this open tab in 10 minutes" : "Got it. Reminder hidden. You can still find this pickup in Orders.");
+    return true;
   };
   return {updatePickupReminder, isReadyAcknowledged: (orderId: string) => !!uid && read(keyFor(orderId)).acknowledged === true};
 }

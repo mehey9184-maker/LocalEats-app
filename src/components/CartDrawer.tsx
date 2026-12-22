@@ -79,7 +79,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       onClose={onClose}
       title="Your Food Cart"
       subtitle={activeShop ? `Ordering from ${activeShop.name}` : undefined}
-      maxHeight="max-h-[88vh]"
+      maxHeight="max-h-[88dvh]"
+      contentLayout="split"
       triggerHaptic={triggerHaptic}
     >
       <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
@@ -135,7 +136,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             )}
 
             {/* Scrollable Cart Items List */}
-            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-3">
               <AnimatePresence initial={false}>
                 {cart.map((item, idx) => {
                   const customSum = (item.selectedCustomizations || []).reduce((c, val) => c + val.price, 0);
@@ -147,7 +148,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       key={`${item.id}-${idx}`}
                       initial={reduceMotion ? false : { opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
-                      exit={reduceMotion ? {opacity:1,y:0} : { opacity: 0, y: -5, height: 0 }}
+                      exit={reduceMotion ? {opacity:1,y:0} : { opacity: 0, y: -5 }}
                       transition={reduceMotion ? {duration:0} : { duration: 0.18 }}
                       className="bg-white dark:bg-slate-800/80 rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-700/80 shadow-xs flex items-start gap-3 relative"
                     >
@@ -272,7 +273,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             </div>
 
             {/* Bottom Checkout CTA Bar */}
-            <div className="p-4 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 shrink-0">
+            <div className="p-4 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 shrink-0 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]">
               <button
                 type="button"
                 onClick={handleCheckoutClick}

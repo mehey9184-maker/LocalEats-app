@@ -221,32 +221,6 @@ export function CheckoutScreen({
   const [deliveryScheduleMode, setDeliveryScheduleMode] = useState<"asap" | "express" | "scheduled">("asap");
   const [scheduledTimeChoice, setScheduledTimeChoice] = useState<string>("12:30 PM");
 
-  const [isCheckoutBannerCollapsed, setIsCheckoutBannerCollapsed] = useState(false);
-  const [isCheckoutScrollCollapsed, setIsCheckoutScrollCollapsed] = useState(false);
-
-  useEffect(() => {
-    let lastScrollY = window.scrollY;
-    let ticking = false;
-
-    const handleScroll = () => {
-      if (!ticking) {
-        window.requestAnimationFrame(() => {
-          const currentScrollY = window.scrollY;
-          if (currentScrollY > lastScrollY + 20 && currentScrollY > 100) {
-            setIsCheckoutScrollCollapsed(true);
-          } else if (currentScrollY < lastScrollY - 10 || currentScrollY < 30) {
-            setIsCheckoutScrollCollapsed(false);
-          }
-          lastScrollY = currentScrollY;
-          ticking = false;
-        });
-        ticking = true;
-      }
-    };
-
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
   const [cardNumber, setCardNumber] = useState("");
   const [cardExpiry, setCardExpiry] = useState("");
   const [cardCvv, setCardCvv] = useState("");
@@ -776,7 +750,7 @@ export function CheckoutScreen({
       0,
     );
     const itemTotal = (item.price + customizationsTotal) * item.quantity;
-    const finalItemTotal = item.quantity > 5 ? itemTotal * 0.85 : itemTotal;
+    const finalItemTotal = deliveryType === "delivery" && item.quantity > 5 ? itemTotal * 0.85 : itemTotal;
     return sum + finalItemTotal;
   }, 0);
 
@@ -1640,7 +1614,7 @@ export function CheckoutScreen({
 
   return (
     <main className="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen font-sans">
-      <div className="relative flex h-auto w-full max-w-2xl mx-auto flex-col bg-transparent overflow-x-hidden pb-16 min-h-screen px-3 sm:px-6">
+      <div className="relative flex h-auto w-full max-w-2xl mx-auto flex-col bg-transparent overflow-x-hidden pb-[calc(2rem+env(safe-area-inset-bottom,0px))] min-h-screen px-3 sm:px-6">
         {!pickupOrderingEnabled() && <p role="status" className="text-sm text-orange-700 dark:text-orange-300 py-3">Ordering is temporarily disabled. You can review your cart; no order or payment will be submitted.</p>}
         {!primaryShop && <p role="alert" className="text-sm text-orange-700 dark:text-orange-300">Your cart is preserved. Pickup shop details are unavailable. Return to browsing and reload shops before reviewing a quote.</p>}
         {/* Unified Card Container */}
@@ -1848,7 +1822,7 @@ export function CheckoutScreen({
                 You are currently offline
               </h4>
               <p className="text-[10px] text-amber-700/95 dark:text-amber-300/90 font-medium leading-relaxed">
-                No active internet connection was detected. Don't worry—your order will be queued locally and automatically synced once connection is restored!
+                Your cart is saved on this device. Reconnect before placing your pickup order or checking its current status.
               </p>
             </div>
           </div>
@@ -1927,7 +1901,7 @@ export function CheckoutScreen({
                     </div>
                   </div>
                 )}
-                <div className="divide-y divide-slate-100 dark:divide-slate-800/40 max-h-[350px] overflow-y-auto pr-1 space-y-3">
+                <div className="divide-y divide-slate-100 dark:divide-slate-800/40 space-y-3">
                   {cart.length === 0 && (
                     <div className="py-12 flex flex-col items-center justify-center text-center">
                       <div className="w-20 h-20 bg-orange-100 dark:bg-orange-900/30 rounded-full flex items-center justify-center mb-4 text-orange-500">
@@ -1950,7 +1924,7 @@ export function CheckoutScreen({
                     );
                     const itemUnitPrice = item.price + customizationsTotal;
                     const itemTotal = itemUnitPrice * item.quantity;
-                    const finalItemTotal = item.quantity > 5 ? itemTotal * 0.85 : itemTotal;
+                    const finalItemTotal = deliveryType === "delivery" && item.quantity > 5 ? itemTotal * 0.85 : itemTotal;
 
                     return (
                       <div
@@ -1982,7 +1956,7 @@ export function CheckoutScreen({
                                 </p>
                               ) : null}
                               <div className="flex flex-col gap-0.5 mt-1">
-                                {item.quantity > 5 ? (
+                                {deliveryType === "delivery" && item.quantity > 5 ? (
                                   <>
                                     <p className="text-primary font-black text-xs leading-none">
                                       R {finalItemTotal.toFixed(2)}
@@ -2477,7 +2451,7 @@ export function CheckoutScreen({
                   </p>
                   <div className="pt-2 flex items-center gap-1.5">
                     <span className="text-[9px] uppercase tracking-widest bg-emerald-100 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 rounded font-black">
-                      ⚡ Ready ~20m
+                      Wait for shop confirmation
                     </span>
                     <span className="text-[9px] uppercase tracking-widest bg-slate-100 dark:bg-slate-800 text-slate-600 px-2 py-0.5 rounded font-black font-mono">
                       Shop Pickup
@@ -2696,7 +2670,7 @@ export function CheckoutScreen({
                         </p>
                       ) : null}
 
-                      {item.quantity > 5 ? (
+                      {deliveryType === "delivery" && item.quantity > 5 ? (
                         <div className="flex flex-col gap-1">
                           <p className="text-primary font-black text-xs leading-none">
                             R{" "}
@@ -3673,7 +3647,7 @@ export function CheckoutScreen({
             </motion.div>}
           </section>
           {/* PINNED BOTTOM CHECKOUT BUTTON STACK */}
-          <div className="sticky bottom-0 z-30 -mx-4 -mb-6 mt-6 px-4 py-4 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-100 dark:border-slate-800 shadow-[0_-8px_20px_rgba(0,0,0,0.06)] dark:shadow-[0_-8px_20px_rgba(0,0,0,0.4)] max-w-2xl w-[calc(100%+2rem)] rounded-b-3xl">
+          <div className="relative mt-6 px-4 py-4 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-100 dark:border-slate-800 shadow-[0_-8px_20px_rgba(0,0,0,0.06)] dark:shadow-[0_-8px_20px_rgba(0,0,0,0.4)] max-w-2xl w-full rounded-b-3xl">
             <button
               id="confirm-pay-btn"
               type="button"
@@ -3715,99 +3689,6 @@ export function CheckoutScreen({
         </div>
       )}
 
-      {/* STICKY FLOATING MOBILE BOTTOM CHECKOUT CTA BAR WITH SMART COLLAPSE */}
-      {isCheckoutBannerCollapsed || isCheckoutScrollCollapsed ? (
-        /* Minimal Floating Pill Indicator when scrolling down or collapsed */
-        <div 
-          onClick={() => {
-            setIsCheckoutBannerCollapsed(false);
-            setIsCheckoutScrollCollapsed(false);
-          }}
-          className="fixed bottom-3 right-3 z-[80] md:hidden bg-slate-900/95 backdrop-blur-md text-white border border-slate-700/80 px-3 py-1.5 rounded-full shadow-2xl flex items-center gap-2 cursor-pointer active:scale-95 transition-all"
-        >
-          <span className="text-xs font-black font-mono text-orange-400">
-            R {totalAmount.toFixed(2)}
-          </span>
-          <span className="text-slate-600 text-[10px]">•</span>
-          <div className="bg-orange-600 hover:bg-orange-500 text-white font-extrabold text-[10px] uppercase px-2 py-0.5 rounded-full flex items-center gap-1">
-            <span>Step {currentStep}/3</span>
-            <ChevronUp className="w-3 h-3" />
-          </div>
-        </div>
-      ) : (
-        /* Expanded Compact Row Banner */
-        <div className="fixed bottom-0 left-0 right-0 z-[80] md:hidden bg-slate-950/95 backdrop-blur-md border-t border-slate-800/80 px-3.5 py-2 shadow-2xl animate-in slide-in-from-bottom duration-200">
-          <div className="max-w-xl mx-auto flex items-center justify-between gap-3">
-            <div className="flex flex-col min-w-0">
-              <span className="text-[10px] whitespace-nowrap font-black uppercase tracking-widest text-slate-400">
-                Total (Step {currentStep}/3)
-              </span>
-              <span className="text-base font-black font-mono text-orange-400 leading-none mt-0.5">
-                R {totalAmount.toFixed(2)}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-1.5 shrink-0">
-              {currentStep === 1 && (
-                <button
-                  type="button"
-                  onClick={handleNextToStep2}
-                  className="bg-orange-600 hover:bg-orange-500 active:scale-95 text-white font-black text-[11px] py-2 px-3.5 rounded-xl shadow-md shadow-orange-600/20 uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
-                >
-                  <span>Proceed</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              )}
-
-              {currentStep === 2 && (
-                <button
-                  type="button"
-                  onClick={handleNextToStep3}
-                  className="bg-orange-600 hover:bg-orange-500 active:scale-95 text-white font-black text-[11px] py-2 px-3.5 rounded-xl shadow-md shadow-orange-600/20 uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
-                >
-                  <span>Final Review</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              )}
-
-              {currentStep === 3 && (
-                <button
-                  type="button"
-                  onClick={handleConfirm}
-                  disabled={checkoutActionDisabled}
-                  className={`relative overflow-hidden py-2 px-3.5 rounded-xl font-black text-[11px] uppercase tracking-wider flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer disabled:cursor-not-allowed ${
-                    checkoutActionDisabled
-                      ? "bg-slate-800 text-slate-500 cursor-not-allowed"
-                      : "bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-600/20"
-                  }`}
-                >
-                  {loading ? (
-                    <>
-                      <Loader2 aria-hidden="true" className="w-3.5 h-3.5 motion-safe:animate-spin" />
-                      <span>{checkoutProgress}</span>
-                    </>
-                  ) : (
-                    <>
-                      <ShoppingBag className="w-3.5 h-3.5" />
-                      <span>{checkoutAction}</span>
-                    </>
-                  )}
-                </button>
-              )}
-
-              {/* Chevron toggle to manually collapse banner */}
-              <button
-                type="button"
-                onClick={() => setIsCheckoutBannerCollapsed(true)}
-                className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
-                title="Collapse checkout bar"
-              >
-                <ChevronDown className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   </div>
 

@@ -23,3 +23,9 @@ export function pickupReminderDue(state: PickupReminderState, readyAt: number | 
 export function schedulePickupReminder(now: number): PickupReminderState {
   return {automaticShown: true, snoozedUntil: now + snoozeDelay};
 }
+
+// Dismissing a local reminder does not assert current payment, order completion
+// or server mutation. A refresh in flight must not silently swallow the tap.
+export function canAcknowledgeReadyPickup(uid:string|null|undefined,history:{userId:string;orders:Array<{id:string;user_id:string;status:string;delivery_type:string}>|null}|null,orderId:string):boolean{
+ return !!uid&&history?.userId===uid&&!!history.orders?.some(order=>order.id===orderId&&order.user_id===uid&&order.status==="ready_for_pickup"&&order.delivery_type==="collection");
+}

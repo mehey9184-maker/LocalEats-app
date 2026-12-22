@@ -8,7 +8,8 @@ interface Props {
  signedIn:boolean; orders:PickupOrder[]|null; error:boolean; refreshing:boolean; shops:Shop[];
  changesEnabled:boolean; hasPendingCancellation:(order:PickupOrder)=>boolean;
  onCancel:(order:PickupOrder,reason:string)=>Promise<unknown>;
- onReadyReminder?:(orderId:string,action:'snooze'|'acknowledge')=>void;
+ onReadyReminder?:(orderId:string,action:'snooze'|'acknowledge')=>boolean|void;
+ isReadyAcknowledged?:(orderId:string)=>boolean;
  focusedOrderId?:string;
  onBack:()=>void; onRetry:()=>void; onHistory:()=>void; onSignIn:()=>void; onBrowse:()=>void;
 }
@@ -71,8 +72,11 @@ export function PickupTrackingScreen(props:Props){
        {directions && <a href={directions} target="_blank" rel="noopener noreferrer"
         className={`inline-flex min-h-11 items-center px-3 rounded-xl border text-sm font-semibold ${actionFeedback}`}>Get directions</a>}
        {props.onReadyReminder && <>
-        <button type="button" disabled={error||refreshing} onClick={()=>props.onReadyReminder?.(order.id,'acknowledge')}
-         className={`min-h-11 px-3 rounded-xl border text-sm font-semibold disabled:opacity-50 ${actionFeedback}`}>Dismiss reminder</button>
+        {props.isReadyAcknowledged?.(order.id)
+          ? <span aria-live="polite" role="status" className="inline-flex min-h-11 items-center gap-1.5 px-3 rounded-xl bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 text-sm font-semibold"><Check className="w-4 h-4" aria-hidden="true"/>Reminder hidden</span>
+          : <button type="button" onClick={()=>props.onReadyReminder?.(order.id,'acknowledge')}
+             className={`min-h-11 px-3 rounded-xl border text-sm font-semibold ${actionFeedback}`}>Got it</button>}
+        <p className="basis-full text-xs text-slate-500">Got it hides the reminder; the shop still confirms payment and collection.</p>
         <button type="button" disabled={error||refreshing} onClick={()=>props.onReadyReminder?.(order.id,'snooze')}
          className={`min-h-11 px-3 rounded-xl border text-sm font-semibold disabled:opacity-50 ${actionFeedback}`}>Remind me in 10 min</button>
        </>}
