@@ -1,5 +1,6 @@
 import React, { ErrorInfo, ReactNode } from 'react';
 import { AlertCircle, RefreshCw } from 'lucide-react';
+import {isChunkLoadError} from '../services/appUpdate';
 
 interface Props {
   children: ReactNode;
@@ -8,16 +9,17 @@ interface Props {
 
 interface State {
   hasError: boolean;
+  requiresRefresh: boolean;
 }
 
 export class WidgetErrorBoundary extends React.Component<Props, State> {
   constructor(props: Props) {
     super(props);
-    this.state = { hasError: false };
+    this.state = { hasError: false, requiresRefresh: false };
   }
 
-  public static getDerivedStateFromError(): State {
-    return { hasError: true };
+  public static getDerivedStateFromError(error: Error): State {
+    return { hasError: true, requiresRefresh: isChunkLoadError(error) };
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
@@ -33,14 +35,14 @@ export class WidgetErrorBoundary extends React.Component<Props, State> {
             {this.props.fallbackName || 'Widget'} failed to load
           </p>
           <p className="text-xs text-slate-500 dark:text-slate-400 mb-3 max-w-[200px]">
-            There was a problem rendering this part of the page.
+            {this.state.requiresRefresh ? "This screen could not load its app files. Refresh the app to recover." : "There was a problem rendering this part of the page."}
           </p>
           <button
-            onClick={() => this.setState({ hasError: false })}
+            onClick={() => this.state.requiresRefresh ? window.location.reload() : this.setState({ hasError: false, requiresRefresh: false })}
             className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 dark:bg-rose-500/10 dark:hover:bg-rose-500/20 dark:text-rose-400 rounded-lg transition-colors"
           >
             <RefreshCw className="w-3 h-3" />
-            Try Again
+            {this.state.requiresRefresh ? "Refresh app" : "Try Again"}
           </button>
         </div>
       );

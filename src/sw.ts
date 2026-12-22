@@ -1,9 +1,15 @@
 /// <reference lib="webworker" />
-import {precacheAndRoute} from "workbox-precaching";
+import {precacheAndRoute,matchPrecache} from "workbox-precaching";
+import {registerRoute} from "workbox-routing";
+import {freshAppShell} from "./services/appUpdate";
 import {initializeApp} from "firebase/app";
 import {getMessaging,onBackgroundMessage,isSupported} from "firebase/messaging/sw";
 import config from "../firebase-applet-config.json";
 declare const self:ServiceWorkerGlobalScope & {__WB_MANIFEST:any[]};
+// Revalidate only root navigations; never cache private API responses.
+registerRoute(({request,url,sameOrigin}) => sameOrigin && request.mode === 'navigate' &&
+  (url.pathname === '/' || url.pathname === '/index.html'),
+  ({request}) => freshAppShell(request,fetch,()=>matchPrecache('/index.html')));
 precacheAndRoute(self.__WB_MANIFEST);
 // Business reads/writes are network-only: no cached authority or queued order success.
 self.addEventListener("install",()=>{void self.skipWaiting();});

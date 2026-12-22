@@ -1,3 +1,4 @@
+import {isRootAppWorker,observeRootUpdate} from "./services/appUpdate";
 import type { PickupOrder } from "./pickup/client";
 import {MAX_PICKUP_ITEM_QUANTITY, retryPickupDiscovery, isOutsidePickupArea, isWithinPickupArea} from "./services/pickupMapping";
 import {readPickupCatalog, readPublicBrowseCatalogProgressive, customerPickupApi, pickupOrderingEnabled, cancelCustomerPickup, hasPendingPickupCancellation, capturePickupSession} from "./services/customerPickup";
@@ -224,7 +225,6 @@ import {
   getShopStatus,
   isShopAway,
   SUPPORTED_CITIES,
-  APP_VERSION,
   DEFAULT_COORDS,
   DEFAULT_MENU_IMAGE,
   DEFAULT_SHOP_LOGO,
@@ -472,7 +472,7 @@ export default function App() {
     }
   }, [currentScreen, session?.user?.id, setCurrentScreen]);
   const [isUpdateAvailable, setIsUpdateAvailable] = useState(false);
-  const [appVersion, setAppVersion] = useState("4.0"); // Initialize with 4.0
+  const appVersion = "4.0";
   const [isOnline, setIsOnline] = useState(navigator.onLine);
 
   const [isCartDrawerOpen, setIsCartDrawerOpen] = useState(false);
@@ -2217,47 +2217,29 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    // Consolidated update check logic
-    const checkVersion = async () => {
-      try {
-        // Try version.json first
-        const vResponse = await fetch("/version.json?t=" + Date.now()).catch(() => null);
-        if (vResponse && vResponse.ok) {
-          const vData = await vResponse.json().catch(() => null);
-          if (vData && vData.version) {
-            setAppVersion(vData.version);
-            if (vData.version !== APP_VERSION.split(" ")[0]) {
-              setIsUpdateAvailable(true);
-            }
-            return; // Success
-          }
-        }
-
-        // Fallback to metadata.json as backup version source
-        const mResponse = await fetch("/metadata.json").catch(() => null);
-        if (mResponse && mResponse.ok) {
-          const mData = await mResponse.json().catch(() => null);
-          if (mData && mData.version) {
-            setAppVersion(mData.version);
-            const lastKnownVersion = safeLocalStorageGet(
-              "last_known_version",
-              null,
-            );
-            if (lastKnownVersion && lastKnownVersion !== mData.version) {
-              setIsUpdateAvailable(true);
-            }
-            safeLocalStorageSet("last_known_version", mData.version);
-          }
-        }
-      } catch (e) {
-        // Silently fail update checks to avoid console clutter on flaky connections
-      }
+    if (!("serviceWorker" in navigator)) return;
+    const container = navigator.serviceWorker;
+    const stop = observeRootUpdate(container,window.location.origin,()=>setIsUpdateAvailable(true));
+    let lastAttempt=0;
+    const check=async()=>{
+      if(document.visibilityState!=="visible"||!navigator.onLine||Date.now()-lastAttempt<5*60_000)return;
+      lastAttempt=Date.now();
+      try{
+        const registration=await container.getRegistration("/");
+        if(registration && isRootAppWorker(registration.active,window.location.origin)) await registration.update();
+      }catch{/* Offline worker check can retry on next visible interval. */}
     };
-
-    const timer = setInterval(checkVersion, 300000); // Check every 5 mins
-    checkVersion(); // Initial check
-    return () => clearInterval(timer);
-  }, []);
+    void check();
+    window.addEventListener("load",check);
+    window.addEventListener("online",check);
+    document.addEventListener("visibilitychange",check);
+    const timer=dataSaverEnabled?undefined:window.setInterval(check,5*60_000);
+    return ()=>{
+      stop();window.removeEventListener("load",check);window.removeEventListener("online",check);
+      document.removeEventListener("visibilitychange",check);
+      if(timer!==undefined)window.clearInterval(timer);
+    };
+  },[dataSaverEnabled]);
 
   const historyUserId = session?.user?.id;
   const [pickupHistory, setPickupHistory] = useState<{
@@ -3121,6 +3103,7 @@ export default function App() {
                   orders={orders}
                   showAlert={showAlert}
                   appVersion={appVersion}
+                  isUpdateAvailable={isUpdateAvailable}
                   triggerHaptic={triggerHaptic}
                   orderAgainEnabled={orderAgainEnabled}
                   onEnableOrderAgain={() => setOrderAgainEnabled(true)}
@@ -3812,6 +3795,7 @@ function HomeScreen({
   orders,
   showAlert,
   appVersion,
+  isUpdateAvailable,
   triggerHaptic,
   isOnline,
   orderAgainEnabled = true,
@@ -3856,6 +3840,7 @@ function HomeScreen({
   orders: Order[];
   showAlert: (title: string, message: string) => void;
   appVersion: string;
+  isUpdateAvailable: boolean;
   triggerHaptic: (pattern?: number | number[], actionType?: "button_press" | "order_update" | "cart_animation") => void;
   isOnline: boolean;
   orderAgainEnabled?: boolean;
@@ -3867,7 +3852,6 @@ function HomeScreen({
 }) {
   const { t, language } = useTranslation();
   const reduceHomeMotion=useReducedMotion();
-  const isUpdateAvailable = false;
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
@@ -4342,15 +4326,6 @@ function HomeScreen({
   return (
     <div className="bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen flex flex-col font-sans relative shadow-xl">
       <SystemStatusIndicator />
-      {isUpdateAvailable && (
-        <button
-          onClick={() => window.location.reload()}
-          className="fixed bottom-24 left-1/2 -translate-x-1/2 bg-blue-600 text-white px-6 py-3 rounded-full shadow-xl z-[9999] font-bold flex items-center gap-2"
-        >
-          <RefreshCw className="w-5 h-5" />
-          Update Available!
-        </button>
-      )}
       {/* TopBar - Anchored flush to the top edge with zero rounded outer borders */}
       <header
         ref={headerRef}
@@ -4895,6 +4870,10 @@ function HomeScreen({
       </header>
 
       <main className="flex-grow flex flex-col p-4 max-w-screen-xl mx-auto w-full" style={{ paddingTop: headerHeight ? `calc(${headerHeight}px + 1rem)` : "120px" }}>
+        {isUpdateAvailable && <div role="status" className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-orange-200 dark:border-orange-900 bg-orange-50 dark:bg-orange-950/40 p-3">
+          <p className="flex-1 min-w-0 text-sm font-semibold text-orange-900 dark:text-orange-100">A LocalEats update is ready. Update when you're ready.</p>
+          <button type="button" onClick={()=>window.location.reload()} className="min-h-11 inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 text-white font-bold text-sm"><RefreshCw className="w-4 h-4" aria-hidden="true"/> Update app</button>
+        </div>}
         {/* Compact Persistent Delivery Status Widget (Removed to prevent duplication with global persistent tracker) */}
 
         <motion.div
