@@ -1956,64 +1956,49 @@ export default function App() {
   };
 
   const handleUpdateProfile = async (
-    data: any,
+    data: Partial<UserProfile>,
     showSuccess: boolean = true,
     successCallback?: () => void,
   ) => {
-    const updated = { ...userProfile, ...data };
-    setUserProfile(updated);
-
-    if (session?.user?.id) {
-      const action = async () => {
-        // Sync user_metadata natively into Supabase Auth
-        const { error: authError } = await supabase.auth.updateUser({
-          data: {
-            full_name: updated.fullName,
-            fullName: updated.fullName,
-          }
-        });
-        
-        if (authError) {
-          console.warn("[handleUpdateProfile] Supabase Auth update notice:", authError.message);
-        }
-
-        const { error } = await upsertProfileWithRPC({
-          user_id: session.user.id,
-          fullName: updated.fullName,
-          email: updated.email,
-          phone: updated.phone,
-          city: updated.city,
-          address: updated.address,
-          country: updated.country,
-          role: updated.role,
-          photo_url: updated.photoURL,
-          language: updated.language || "en",
-          latitude: updated.latitude,
-          longitude: updated.longitude,
-        });
-
-        if (error) {
-          throw error;
-        }
-      };
-
-      if (showSuccess) {
-        await runWithProcessing(action, () => {
-          if (successCallback) successCallback();
-        });
-      } else {
-        // Just do the action without the success tick overlay if asked
-        try {
-          await action();
-        } catch (err: any) {
-          console.warn("Notice saving profile in background:", err);
-        } finally {
-          if (successCallback) successCallback();
-        }
-      }
-    } else {
-      if (successCallback) successCallback();
+    const ticket=capturePickupSession();
+    const account=auth.currentUser;
+    if(!account || account.isAnonymous || ticket.uid!==session?.user?.id || !ticket.current())
+      throw new Error("Sign in to save your own profile.");
+    // The server independently permits only the controlled pilot customer unless
+    // the separate public profile capability is enabled. Do not enable old queues.
+    if(!customerProfileWritesEnabled() && !pickupOrderingEnabled())
+      throw new Error("Profile saving is not available yet.");
+    const updates:Record<string,unknown>={};
+    for(const key of ["fullName","phone","city","address","country","language"] as const)
+      if(typeof data[key]==="string")updates[key]=data[key];
+    if(data.photoURL!==undefined)updates.photo_url=data.photoURL||null;
+    if(Object.hasOwn(data,"latitude")||Object.hasOwn(data,"longitude")){
+      updates.latitude=data.latitude??null;
+      updates.longitude=data.longitude??null;
     }
+    if(Object.keys(updates).length===0)throw new Error("No profile changes to save.");
+    if(showSuccess)setProcessingState("saving");
+    try{
+      const confirmed=await hostedProfileRequest(import.meta.env.VITE_LOCALEATS_API_URL||"",account,"POST",updates,fetch,import.meta.env.PROD);
+      if(!confirmed || !ticket.current())throw new Error("Profile save was not confirmed for your current account.");
+      // Server echoes the authorized saved fields; never show an optimistic save.
+      setUserProfile(previous=>{
+        const next={...previous};
+        for(const key of ["fullName","phone","city","address","country","language"] as const)
+          if(Object.hasOwn(confirmed,key))next[key]=typeof confirmed[key]==="string"?confirmed[key] as string:"";
+        if(Object.hasOwn(confirmed,"photo_url"))next.photoURL=typeof confirmed.photo_url==="string"?confirmed.photo_url:"";
+        if(Object.hasOwn(updates,"latitude")){
+          next.latitude=typeof confirmed.latitude==="number"?confirmed.latitude:undefined;
+          next.longitude=typeof confirmed.longitude==="number"?confirmed.longitude:undefined;
+        }
+        return next;
+      });
+      successCallback?.();
+      if(showSuccess)setNotification({message:"Profile saved.",type:"success"});
+    }catch(error){
+      if(showSuccess)setNotification({message:"Profile save was not confirmed. Please try again.",type:"error"});
+      throw error;
+    }finally{if(showSuccess)setProcessingState("idle");}
   };
 
   useEffect(() => {
@@ -6989,22 +6974,9 @@ function ProfileScreen({
       return;
     }
 
-    if (!phone.trim()) {
-      setNotification({ message: "Phone Number cannot be empty.", type: "error" });
-      return;
-    }
-
-    if (!validateSAPhone(phone)) {
+    if (phone.trim() && !validateSAPhone(phone)) {
       setNotification({
         message: "Invalid South African phone format. Please use a valid number like 071 234 5678 or +27 71 234 5678.",
-        type: "error",
-      });
-      return;
-    }
-
-    if (!address.trim()) {
-      setNotification({
-        message: "Delivery address cannot be empty.",
         type: "error",
       });
       return;
@@ -7014,11 +6986,9 @@ function ProfileScreen({
     try {
       const updateData: Partial<UserProfile> = {
         fullName: fullName.trim(),
-        phone: phone.trim(),
-        address: address.trim(),
+        ...(isPhoneDirty || phone.trim() ? {phone:phone.trim()} : {}),
+        ...(isAddressDirty || isLocationDirty ? {address:address.trim(),latitude,longitude} : {}),
         city: city.trim() || "Johannesburg",
-        latitude,
-        longitude,
       };
 
       const saveFunc = onUpdateProfile || onSave;
@@ -7303,11 +7273,11 @@ function ProfileScreen({
                   <div className="flex items-center gap-2.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
                     <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                      All details verified & saved
+                      {justSaved ? "Profile save confirmed" : "No unsaved changes"}
                     </p>
                   </div>
                   <span className="text-[10px] font-mono text-slate-400 font-medium">
-                    Synced to cloud
+                    {justSaved ? "Server confirmed" : "Save profile to verify"}
                   </span>
                 </motion.div>
               )}
@@ -7345,7 +7315,7 @@ function ProfileScreen({
               </div>
             </div>
             <p className="text-[11px] text-slate-400 ml-1">
-              Visible to your drivers and restaurants on active orders.
+              Visible to the merchant on active orders.
             </p>
           </div>
 
@@ -7378,7 +7348,7 @@ function ProfileScreen({
               </div>
             </div>
             <p className="text-[11px] text-slate-400 ml-1">
-              Used for WhatsApp tracking and driver calls on delivery.
+              Optional in your profile. Required when you place a pickup order.
             </p>
           </div>
 
@@ -7386,7 +7356,7 @@ function ProfileScreen({
           <div className="space-y-2">
             <div className="flex items-center justify-between ml-1">
               <label className="text-xs font-bold text-primary uppercase tracking-widest">
-                Delivery Address & Pin
+                Delivery Address & Pin (optional)
               </label>
               {latitude && longitude ? (
                 <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800/40 flex items-center gap-1">
@@ -7394,7 +7364,7 @@ function ProfileScreen({
                 </span>
               ) : (
                 <span className="text-[10px] text-amber-600 dark:text-amber-400 font-bold bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-full border border-amber-200 dark:border-amber-800/40">
-                  Pin Needed
+                  Optional for pickup
                 </span>
               )}
             </div>
@@ -7416,7 +7386,7 @@ function ProfileScreen({
               </Suspense>
             </WidgetErrorBoundary>
             <p className="text-[11px] text-slate-400 ml-1">
-              Pin accuracy ensures exact doorstep delivery to your house or workplace.
+              Not needed for pickup. Pickup eligibility uses your actual device location.
             </p>
           </div>
 
@@ -7488,7 +7458,7 @@ function ProfileScreen({
             ) : (
               <>
                 <CheckCircle2 className="w-5 h-5 text-emerald-400" />
-                <span>Saved & Up to Date</span>
+                <span>Save Profile</span>
               </>
             )}
           </button>
