@@ -1,7 +1,7 @@
 import {pickupQuoteAmounts} from "./pickupSummary";
 import {auth} from "../lib/firebase";
 import {createPickupApi} from "../pickup/client";
-import {mapPickupShop, pickupCartIntent, requireRealLocation, blockPickupSubmission, pickupDistanceKm} from "./pickupMapping";
+import {mapPickupShop, isUnlocatedPickupListing, pickupCartIntent, requireRealLocation, blockPickupSubmission, pickupDistanceKm} from "./pickupMapping";
 import {createNearbyCatalogReader, type NearbyCatalog} from "./nearbyCatalogCache";
 import {createApprovedShopReadCache} from "./approvedShopReadCache";
 import {createPublicMenuCache} from "./publicMenuCache";
@@ -77,7 +77,7 @@ const publicBrowseReader=createPublicBrowseCatalogReader({
  shops:()=>approvedShopReads.read(),
  menu:(id,_signal,revision)=>publicMenuCache.read(id,undefined,revision),
  priorityMenu:(id,_signal,revision)=>readPriorityMenu(id,revision),
-},mapPickupShop);
+},mapPickupShop,{excludeListing:isUnlocatedPickupListing});
 export async function readPublicBrowseCatalog():Promise<NearbyCatalog>{return publicBrowseReader();}
 export async function readPublicBrowseCatalogProgressive(
  onProgress:(partial:NearbyCatalog)=>void,options:{force?:boolean}={},

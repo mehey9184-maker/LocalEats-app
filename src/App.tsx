@@ -2393,6 +2393,12 @@ export default function App() {
       toast.info("Reconnect before refreshing live shop menus.");
       return;
     }
+    // Partial results are not cached as complete. Retrying them reuses verified
+    // menu revisions and only fetches missing menus. No extra GPS prompt.
+    if(fetchError==="Some pickup menus couldn’t load. Showing the shops we could verify."){
+      void fetchShopsData();
+      return;
+    }
     // Location is optional for browsing but required for pickup eligibility.
     if(!userLocation)requestLocation(false);
     void fetchShopsData(0,true);

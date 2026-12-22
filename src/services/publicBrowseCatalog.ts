@@ -24,7 +24,7 @@ type Source={
 export function createPublicBrowseCatalogReader(
   source:Source,
   mapShop:(raw:any,items:any[])=>Shop,
-  settings:{parallelMenus?:number;menuTimeoutMs?:number}={},
+  settings:{parallelMenus?:number;menuTimeoutMs?:number;excludeListing?:(raw:unknown)=>boolean}={},
   now:()=>number=()=>Date.now(),
 ) {
   const parallelMenus=Math.max(1,Math.min(8,Math.floor(settings.parallelMenus ?? PUBLIC_BROWSE_PARALLEL_MENUS)));
@@ -47,7 +47,8 @@ export function createPublicBrowseCatalogReader(
     const task=(async()=>{
       const listing=await source.shops();
       if(!Array.isArray(listing.shops))throw new Error("The public shop catalog is unavailable.");
-      const rawShops=listing.shops;
+      // A known ineligible listing is not a failed menu. Filter before fan-out.
+      const rawShops=listing.shops.filter(raw=>!settings.excludeListing?.(raw));
       const ready:Array<Shop|null>=Array(rawShops.length).fill(null);
       let next=0,validated=0;
       const readMenu=async(id:string,priority:boolean,revision?:unknown)=>{

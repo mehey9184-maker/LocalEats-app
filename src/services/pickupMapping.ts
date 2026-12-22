@@ -25,6 +25,17 @@ export function requireRealLocation(point:{lat:number;lng:number}|null) {
   throw new Error("Allow your real location to find available pickup shops within 4 km. No default location is used.");
  return point;
 }
+/** An otherwise valid listing without a verified shop pin is not discoverable
+ * for pickup. Exclude it before reading menus, never invent coordinates.
+ * Malformed listing identities/status still reach validation and are failures. */
+export function isUnlocatedPickupListing(raw:unknown):boolean{
+ if(!raw||typeof raw!=="object")return false;
+ const row=raw as Record<string,unknown>;
+ if(typeof row.id!=="string"||!row.id||typeof row.name!=="string"||typeof row.is_active!=="boolean")return false;
+ const lat=row.lat??row.latitude,lng=row.lng??row.longitude;
+ return typeof lat!=="number"||!Number.isFinite(lat)||Math.abs(lat)>90||
+        typeof lng!=="number"||!Number.isFinite(lng)||Math.abs(lng)>180;
+}
 export function mapPickupShop(shop:any,items:any[]):Shop {
  const lat=shop.lat ?? shop.latitude,lng=shop.lng ?? shop.longitude;
  requireRealLocation({lat,lng});
