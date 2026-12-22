@@ -31,3 +31,10 @@ test('explicit Help action supersedes delayed startup and unmount cancels delaye
 test('storage failures still let the current session dismiss its guides',()=>{
  const f=fixture({},true);assert.doesNotThrow(()=>f.flow.skip());f.pending[0]();assert.deepEqual(f.changes,[null]);
 });
+test("manual-only guides do not schedule a surprise walkthrough",()=>{
+ const changes=[],scheduled=[];
+ const flow=createGuideFlow({storage:{getItem:()=>null,setItem:()=>{}},onChange:s=>changes.push(s),autoStart:false,schedule:cb=>{scheduled.push(cb);return 1;},cancel:()=>{}});
+ assert.equal(scheduled.length,0);
+ flow.start("overview");assert.equal(changes.at(-1),"overview");
+ flow.skip();assert.equal(changes.at(-1),null);flow.dispose();
+});

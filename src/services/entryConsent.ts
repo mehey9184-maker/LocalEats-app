@@ -20,3 +20,8 @@ export function saveEntryChoices(storage:StorageAccess,uid:string|undefined,choi
  if(uid)storage.setItem(privacyKey(uid),"acknowledged:v1");
 }
 export function cookieChoice(all:boolean):EntryCookieChoice {return {essential:true,analytics:all,persistence:all,personalization:all,version:1};}
+
+/** Returning customers must not be interrupted during order hydration. */
+export function needsGuidedEntry({enabled,uid,newAccount,privacy,cookies}:{enabled:boolean;uid?:string;newAccount:boolean;privacy:boolean;cookies:EntryCookieChoice|null}){
+ return Boolean(enabled&&uid&&newAccount&&(!privacy||!cookies));
+}
