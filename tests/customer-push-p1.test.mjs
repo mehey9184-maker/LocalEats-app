@@ -113,7 +113,7 @@ test("transient notices stay top-visible without covering Settings header or int
  assert.match(appToast,/notification\.persistent[\s\S]*?"fixed inset-0 z-\[110\] flex items-center justify-center/);
  assert.match(appToast,/aria-label="Dismiss notification"/);
  assert.match(app,/let readyInboxErrorShown = false/);
- assert.match(app,/readyInboxErrorShown = false;\s*if \(current\(\)\) setNotifications/);
+ assert.match(app,/readyInboxErrorShown = false;\s*if \(current\(\)\) setNotificationFeed/);
  assert.match(app,/if \(current\(\) && !readyInboxErrorShown\) \{\s*readyInboxErrorShown = true;/);
  assert.match(app,/Ready notifications could not refresh\. Retry; no state was inferred\./);
  assert.match(app,/shouldPollCustomerHistory\(verifiedRows,historyScreenRef\.current,lastRefreshStarted,Date\.now\(\)\)/);

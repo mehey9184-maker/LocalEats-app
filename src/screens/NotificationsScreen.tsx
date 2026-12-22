@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowLeft, Bell, Trash2, CheckCircle2, ShoppingBag, Info, AlertTriangle, MoreHorizontal } from "lucide-react";
+import { ArrowLeft, Bell, Trash2, CheckCircle2, ShoppingBag, Info, AlertTriangle, MoreHorizontal, Settings } from "lucide-react";
 
 interface NotificationItem {
   id: string;
@@ -18,8 +18,7 @@ interface NotificationsScreenProps {
   onDelete: (id: string) => void;
   onTrackPickup?: (orderId: string) => void;
   acknowledgedPickupIds?: string[];
-  nearbyShopAlerts?: boolean;
-  onNearbyShopAlertsChange?: (enabled: boolean) => void;
+  onSettings?: () => void;
 }
 
 export function NotificationsScreen({
@@ -29,8 +28,7 @@ export function NotificationsScreen({
   onDelete,
   onTrackPickup,
   acknowledgedPickupIds = [],
-  nearbyShopAlerts,
-  onNearbyShopAlertsChange,
+  onSettings,
 }: NotificationsScreenProps) {
   const getIcon = (type?: string) => {
     switch (type) {
@@ -81,23 +79,18 @@ export function NotificationsScreen({
               <Bell className="w-5 h-5 text-orange-500" />
               Notifications
             </h1>
-
+            <p className="text-xs text-slate-600 dark:text-slate-300">Messages and updates</p>
           </div>
         </div>
+        {onSettings&&<button type="button" onClick={onSettings} aria-label="Notification settings" className="grid size-11 shrink-0 place-items-center rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"><Settings aria-hidden="true" className="size-5"/></button>}
       </div>
 
       {/* Notifications List */}
       <div className="max-w-2xl mx-auto p-4 space-y-3">
-        {onNearbyShopAlertsChange && (
-          <label className="flex min-h-[44px] items-center justify-between gap-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4">
-            <span>
-              <span className="block text-sm font-semibold">New shops within 4 km</span>
-              <span className="block text-xs text-slate-600 dark:text-slate-300">Show new nearby listings while LocalEats is open.</span>
-            </span>
-            <input type="checkbox" checked={nearbyShopAlerts ?? false} className="h-5 w-5 shrink-0 accent-orange-600"
-              onChange={event => onNearbyShopAlertsChange(event.target.checked)} />
-          </label>
-        )}
+        {recent.length>0&&<div className="flex items-center justify-between pt-1">
+          <h2 className="text-sm font-bold text-slate-800 dark:text-slate-200">Recent alerts</h2>
+          <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{recent.some(n=>!n.read)?"New updates":"All caught up"}</span>
+        </div>}
         {recent.length === 0 && reminderHistory.length === 0 ? (
           <div className="text-center py-16 px-4">
             <div className="w-16 h-16 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-4 text-slate-400">

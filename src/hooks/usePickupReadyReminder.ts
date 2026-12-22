@@ -117,7 +117,7 @@ export function usePickupReadyReminder(
     return()=>window.removeEventListener("storage",sync);
   },[uid]);
 
-  const updatePickupReminder = (orderId: string, action: "acknowledge" | "snooze") => {
+  const updatePickupReminder = (orderId: string, action: "acknowledge" | "snooze", feedback?:{inlineFeedback?:boolean}) => {
     if (!canAcknowledgeReadyPickup(uid,history,orderId)) {toast.info("Refresh your pickup before dismissing this reminder.");return false;}
     const key = keyFor(orderId);
     const state = action === "snooze" ? schedulePickupReminder(Date.now()) : {acknowledged: true};
@@ -125,7 +125,7 @@ export function usePickupReadyReminder(
     dismiss(key);
     refreshAcknowledgement(value => value + 1);
     const remaining=history?.orders?.filter(order=>order.user_id===uid&&order.delivery_type==="collection"&&order.status==="ready_for_pickup"&&!read(keyFor(order.id)).acknowledged).length??0;
-    toast.success(action === "snooze" ? "Reminder set for this open tab in 10 minutes" : `Got it. Reminder #${orderId.slice(0,8)} hidden. ${remaining ? `${remaining} other ready pickup${remaining===1?"":"s"} still need${remaining===1?"s":""} your attention.` : "You can still find your pickups in Orders."}`);
+    if(action==="snooze"||!feedback?.inlineFeedback)toast.success(action === "snooze" ? "Reminder set for this open tab in 10 minutes" : `Got it. Reminder #${orderId.slice(0,8)} hidden. ${remaining ? `${remaining} other ready pickup${remaining===1?"":"s"} still need${remaining===1?"s":""} your attention.` : "You can find acknowledged pickups in Orders → History."}`);
     return true;
   };
   return {updatePickupReminder, isReadyAcknowledged: (orderId: string) => !!uid && read(keyFor(orderId)).acknowledged === true};

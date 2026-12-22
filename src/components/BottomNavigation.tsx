@@ -182,16 +182,15 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
             <AnimatePresence>
               {activeOrdersCount > 0 && (
                 <motion.span
-                  key={`orders-badge-${activeOrdersCount}`}
+                  key="orders-badge"
                   initial={{ scale: 0, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   exit={{ scale: 0, opacity: 0 }}
                   transition={reduceMotion ? {duration:0} : { type: "spring", stiffness: 500, damping: 18 }}
-                  className="absolute -top-1 -right-1 flex h-4 w-4"
+                  className="absolute -top-1 -right-1 flex min-h-4 min-w-4"
                 >
-                  <span aria-hidden="true" className="absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-30"></span>
-                  <span className="relative inline-flex rounded-full h-4 w-4 bg-orange-500 text-[9px] font-bold text-white items-center justify-center shadow-sm">
-                    {activeOrdersCount}
+                  <span aria-hidden="true" className="relative inline-flex rounded-full min-h-4 min-w-4 px-0.5 bg-slate-700 dark:bg-slate-300 text-[9px] font-bold text-white dark:text-slate-900 items-center justify-center border border-white dark:border-slate-900">
+                    {activeOrdersCount>9?"9+":activeOrdersCount}
                   </span>
                 </motion.span>
               )}

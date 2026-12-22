@@ -9,6 +9,8 @@ import {readPickupCatalog, readPublicBrowseCatalogProgressive, customerPickupApi
 import {DATA_SAVER_CHANGE_EVENT,readDataSaverEnabled} from "./services/dataSaverPreference";
 import {saveOfflineShopDirectory} from "./services/offlineShopDirectory";
 import {OfflineShopDirectory} from "./components/OfflineShopDirectory";
+import {createNotificationInbox,unreadNotificationCount} from "./services/notificationInbox";
+import {trackingPickups} from "./services/pickupOrderViews";
 import {usePickupReadyReminder} from "./hooks/usePickupReadyReminder";
 import {compareNearbyCatalog, type CatalogBaseline} from "./services/nearbyShopAlerts";
 import {nearbyCatalogKey} from "./services/nearbyCatalogCache";
@@ -900,7 +902,11 @@ export default function App() {
   const visibleShops=currentCatalogKey===displayedCatalogKeyRef.current
     ? shops : noVisibleShops;
   const selectedStore = visibleShops.find(shop => shop.id === selectedStoreId);
-  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [notificationFeed,setNotificationFeed] = useState<{uid:string;items:AppNotification[]} | null>(null);
+  const notifications = useMemo(()=>notificationFeed?.uid === session?.user?.id ? notificationFeed?.items ?? [] : [],[notificationFeed,session?.user?.id]);
+  const [notificationInbox] = useState(()=>createNotificationInbox({
+    getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value),
+  }));
   const [orders, setOrders] = useState<Order[]>([]);
   const ordersRef = useRef<Order[]>(orders);
   useEffect(() => {
@@ -976,10 +982,6 @@ export default function App() {
   useEffect(() => {
     safeLocalStorageSet("favorites", JSON.stringify(favorites));
   }, [favorites]);
-
-  useEffect(() => {
-    safeLocalStorageSet("app_notifications", JSON.stringify(notifications));
-  }, [notifications]);
 
   useEffect(() => {
     safeLocalStorageSet("order_again_enabled", String(orderAgainEnabled));
@@ -1754,10 +1756,6 @@ export default function App() {
     }
   }, [session?.user?.id, userProfile?.id, fetchUserProfile]);
 
-  useEffect(() => {
-    localStorage.setItem("app_notifications", JSON.stringify(notifications));
-  }, [notifications]);
-
   const cancelOrder = useCallback(
     async (orderId: string, reason: string) => {
       showAlert("Pickup ordering unavailable", "Order changes require pickup database activation. No status has been changed."); return;
@@ -1924,7 +1922,7 @@ export default function App() {
       setCart([]);
       setFavorites([]);
       setOrders([]);
-      setNotifications([]);
+      setNotificationFeed(null);
       setUserProfile({
         fullName: "", email: "", phone: "", city: "", address: "",
         country: "South Africa", role: "user"
@@ -2269,7 +2267,7 @@ export default function App() {
     let readyInboxErrorShown = false;
     let feedRequest:AbortController|null = null;
     setOrders([]);
-    setNotifications([]);
+    setNotificationFeed(null);
     if (!historyUserId) {
       setPickupHistory(null);
       return;
@@ -2332,11 +2330,11 @@ export default function App() {
         const inbox = await readPickupWithDeadline(signal=>customerPickupApi.notifications(signal,current),{signal:controller.signal});
         if(!Array.isArray(inbox.notifications))throw new Error("Invalid notification inbox");
         readyInboxErrorShown = false;
-        if (current()) setNotifications((inbox.notifications ?? []).map((event: any) => ({
+        if (current()) setNotificationFeed({uid:historyUserId,items:notificationInbox.reconcile(historyUserId,(inbox.notifications ?? []).map((event: any) => ({
           id: event.id, title: "Your pickup is ready",
           message: "Open your order for pickup details.",
           type: "order", read: false, timestamp: Date.parse(event.occurred_at), orderId: event.order_id,
-        })) as unknown as AppNotification[]);
+        })) as AppNotification[])});
       } catch {
         verifiedRows=null;
         if (current() && !readyInboxErrorShown) {
@@ -2374,9 +2372,10 @@ export default function App() {
     };
   }, [historyUserId]);
 
+  const insidePickupOrders=currentScreen==="order-history"||currentScreen==="order-tracking";
   useEffect(() => {
-    if (currentScreen === "order-history" || currentScreen === "order-tracking") refreshPickupHistory.current();
-  }, [currentScreen]);
+    if(insidePickupOrders)refreshPickupHistory.current();
+  }, [insidePickupOrders]);
 
   const currentPickupHistory = pickupHistory?.userId === historyUserId ? pickupHistory : null;
   const [pickupTrackingTarget, setPickupTrackingTarget] = useState<{uid: string; orderId: string} | null>(null);
@@ -2386,6 +2385,26 @@ export default function App() {
     setCurrentScreen("order-tracking");
   }, [historyUserId]);
   const {updatePickupReminder, isReadyAcknowledged} = usePickupReadyReminder(historyUserId, currentPickupHistory, notifications, openPickupTracking);
+  // Opening the foreground inbox marks its loaded alerts as seen, not the order as collected.
+  useEffect(()=>{
+    if(currentScreen !== "notifications" || !historyUserId) return;
+    const markVisible=()=>{
+      if(document.visibilityState !== "visible") return;
+      const ids=notifications.filter(n=>!n.read).map(n=>n.id);
+      if(!ids.length)return;
+      notificationInbox.mark(historyUserId,ids,"read");
+      setNotificationFeed(prev=>prev?.uid===historyUserId?{...prev,items:notificationInbox.reconcile(historyUserId,prev.items)}:prev);
+    };
+    markVisible();
+    document.addEventListener("visibilitychange",markVisible);
+    return ()=>document.removeEventListener("visibilitychange",markVisible);
+  },[currentScreen,historyUserId,notifications,notificationInbox]);
+  const updateNotification=(id:string,state:"read"|"deleted")=>{
+    if(!historyUserId)return;
+    notificationInbox.mark(historyUserId,[id],state);
+    setNotificationFeed(prev=>prev?.uid===historyUserId?{...prev,items:notificationInbox.reconcile(historyUserId,prev.items)}:prev);
+  };
+  const trackedPickupCount=trackingPickups(currentPickupHistory?.orders??null,isReadyAcknowledged).length;
   const mealReview=usePickupMealReview(historyUserId,currentPickupHistory,currentScreen==="home",isOnline);
 
   const reloadPickupShops = () => {
@@ -3086,7 +3105,7 @@ export default function App() {
                   onNotifications={() => {
                     setCurrentScreen("notifications");
                   }}
-                  unreadCount={notifications.filter((n) => !n.read && !(n.type==="order" && n.orderId && isReadyAcknowledged(n.orderId))).length}
+                  unreadCount={unreadNotificationCount(notifications,isReadyAcknowledged)}
                   onStoreInfo={(id) => {
                     setSelectedStoreId(id);
                     setCurrentScreen("store-info");
@@ -3124,17 +3143,10 @@ export default function App() {
                   notifications={notifications}
                   acknowledgedPickupIds={currentPickupHistory?.orders?.filter(order=>order.user_id===historyUserId && order.delivery_type==="collection" && isReadyAcknowledged(order.id)).map(order=>order.id) ?? []}
                   onTrackPickup={openPickupTracking}
-                  nearbyShopAlerts={nearbyShopAlerts}
-                  onNearbyShopAlertsChange={toggleNearbyShopAlerts}
+                  onSettings={()=>setCurrentScreen("settings")}
                   onBack={() => setCurrentScreen(previousScreen || "home")}
-                  onRead={(id) =>
-                    setNotifications((prev) =>
-                      prev.map((n) => (n.id === id ? { ...n, read: true } : n)),
-                    )
-                  }
-                  onDelete={(id) =>
-                    setNotifications((prev) => prev.filter((n) => n.id !== id))
-                  }
+                  onRead={(id)=>updateNotification(id,"read")}
+                  onDelete={(id)=>updateNotification(id,"deleted")}
                 />
                   </Suspense>
                 </WidgetErrorBoundary>
@@ -3156,7 +3168,7 @@ export default function App() {
                       focusedOrderId={pickupTrackingTarget?.uid === historyUserId ? pickupTrackingTarget?.orderId : undefined}
                       onCancel={cancelCustomerPickup}
                       onRetry={() => refreshPickupHistory.current()}
-                      onHistory={() => setCurrentScreen("order-history")}
+                      onHistory={() => {setPickupTrackingTarget(null);setCurrentScreen("order-history");}}
                       onSignIn={() => setCurrentScreen("login")}
                       onBrowse={() => setCurrentScreen("home")}
                       onBack={() => setCurrentScreen(previousScreen || "home")}
@@ -3380,6 +3392,8 @@ export default function App() {
                   showPasswordPrompt={showPasswordPrompt}
                   isOnline={isOnline}
                   onSubscribeToPush={subscribeToPushNotifications}
+                  nearbyShopAlerts={nearbyShopAlerts}
+                  onNearbyShopAlertsChange={toggleNearbyShopAlerts}
                   onManualSync={handleManualSync}
                   stalenessThresholdMs={stalenessThresholdMs}
                   onUpdateStalenessThreshold={setStalenessThresholdMs}
@@ -3476,6 +3490,9 @@ export default function App() {
                   readOrder={customerPickupApi.order}
                   readOlder={customerPickupApi.history}
                   historyCursor={currentPickupHistory?.historyCursor}
+                  isReadyAcknowledged={isReadyAcknowledged}
+                  onTracking={()=>{setPickupTrackingTarget(null);setCurrentScreen("order-tracking");}}
+                  onViewPickup={openPickupTracking}
                   onRetry={() => refreshPickupHistory.current()}
                   onBack={() => setCurrentScreen(previousScreen || "profile")}
                   onSignIn={() => setCurrentScreen("login")}
@@ -3554,15 +3571,11 @@ export default function App() {
           <BottomNavigation
             currentScreen={currentScreen}
             onNavigate={(targetScreen) => {
+              if(targetScreen==="order-tracking")setPickupTrackingTarget(null);
               setPreviousScreen(currentScreen);
               setCurrentScreen(targetScreen);
             }}
-            activeOrdersCount={
-              orders.filter((o) => {
-                const s = (o.status || "").toLowerCase();
-                return o.delivery_type === "collection" && s !== "collected" && s !== "completed" && s !== "cancelled" && s !== "delivered";
-              }).length
-            }
+            activeOrdersCount={trackedPickupCount}
             triggerHaptic={triggerHaptic}
             isOnline={isOnline}
           />
@@ -4334,7 +4347,7 @@ function HomeScreen({
               <button
                 onClick={onNotifications}
                 className="relative w-9 h-9 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full hover:bg-white dark:hover:bg-slate-700 transition-all cursor-pointer text-slate-700 dark:text-slate-300"
-                aria-label="Notifications"
+                aria-label={unreadCount>0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
               >
                 <Bell className="w-4.5 h-4.5" />
                 {unreadCount > 0 && (
@@ -6836,12 +6849,14 @@ function ProfileScreen({
       <div className="flex items-center p-4 border-b border-primary/5 sticky top-0 bg-white dark:bg-slate-950 z-10 pt-[calc(1rem+env(safe-area-inset-top))]">
         <button
           onClick={onBack}
-          className="w-10 h-10 flex items-center justify-center rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 transition-all cursor-pointer"
+          aria-label="Back"
+          className="w-11 h-11 flex items-center justify-center rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 transition-all cursor-pointer"
         >
           <ArrowLeft className="w-6 h-6" />
         </button>
         <h2 className="text-xl font-bold flex-1 text-center pr-10">
           {t("edit_profile")}
+          <span className="block text-xs font-medium text-slate-500 dark:text-slate-400 mt-1">Your account and personal details</span>
         </h2>
       </div>
 

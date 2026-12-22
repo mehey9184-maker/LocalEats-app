@@ -37,6 +37,8 @@ interface SettingsScreenProps {
   triggerHaptic?: (duration?: number) => void;
   isOnline?: boolean;
   onSubscribeToPush?: () => Promise<boolean>;
+  nearbyShopAlerts?: boolean;
+  onNearbyShopAlertsChange?: (enabled:boolean)=>void;
   [key: string]: any;
 }
 
@@ -125,6 +127,8 @@ export function SettingsScreen({
   triggerHaptic,
   isOnline = true,
   onSubscribeToPush,
+  nearbyShopAlerts,
+  onNearbyShopAlertsChange,
 }: SettingsScreenProps) {
   const isAdmin = userProfile?.role === "admin" || userProfile?.is_admin === true;
   const isMerchant = userProfile?.role === "merchant" || userProfile?.role === "shop_owner" || userProfile?.is_vendor === true;
@@ -149,9 +153,12 @@ export function SettingsScreen({
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
-          <h1 className="text-lg font-bold text-slate-900 dark:text-white">
-            App Settings
-          </h1>
+          <div>
+            <h1 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              App Settings
+            </h1>
+            <p className="text-xs text-slate-600 dark:text-slate-300">Preferences and controls</p>
+          </div>
         </div>
       </div>
 
@@ -172,7 +179,7 @@ export function SettingsScreen({
                 {displayName}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                {userProfile?.phone || userProfile?.email || "Manage your profile"}
+                Edit your personal details
               </p>
             </div>
           </div>
@@ -182,7 +189,7 @@ export function SettingsScreen({
         {/* Preferences Section */}
         <div>
           <h2 className="text-xs font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2.5 px-1">
-            Preferences & UI
+            Display & data
           </h2>
           <div className="bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 rounded-3xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-700/50">
             {/* Dark Mode Toggle */}
@@ -256,7 +263,14 @@ export function SettingsScreen({
         </div>
 
         {/* Customer-facing notification preference; no test controls. */}
-        {onSubscribeToPush && <CustomerNotificationSettings onEnable={onSubscribeToPush} />}
+        {(onSubscribeToPush||onNearbyShopAlertsChange)&&<section aria-label="Notifications preferences" className="space-y-2.5">
+          <h2 className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 px-1">Notifications</h2>
+          {onSubscribeToPush && <CustomerNotificationSettings onEnable={onSubscribeToPush} />}
+          {onNearbyShopAlertsChange&&<label className="flex min-h-[44px] items-center justify-between gap-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4">
+            <span><span className="block text-sm font-semibold">New shops within 4 km</span><span className="block text-xs text-slate-600 dark:text-slate-300">Show new nearby listings while LocalEats is open.</span></span>
+            <input type="checkbox" checked={nearbyShopAlerts??false} className="h-5 w-5 shrink-0 accent-orange-600" onChange={event=>onNearbyShopAlertsChange(event.target.checked)}/>
+          </label>}
+        </section>}
 
         {/* Shortcuts / Navigation */}
         <div>
