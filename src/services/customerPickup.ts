@@ -38,6 +38,10 @@ const publicMenuCache=createPublicMenuCache(async id=>{
  finally{clearTimeout(deadline);}
 });
 export function invalidatePublicMenuReads(){ publicMenuCache.invalidate(); approvedShopReads.invalidate(); }
+function refreshPublicDirectory(){
+ approvedShopReads.invalidate();
+ publicMenuCache.invalidate({retainVersioned:true});
+}
 const readPriorityMenu=(id:string,revision?:unknown)=>publicMenuCache.read(id,async shopId=>{
  const controller=new AbortController();
  const deadline=setTimeout(()=>controller.abort(),5000);
@@ -64,7 +68,7 @@ const readVerifiedNearbyCatalog=createNearbyCatalogReader({
   menu: (id,revision) => publicMenuCache.read(id,undefined,revision),
 }, mapPickupShop);
 export async function readPickupCatalog(location:{lat:number;lng:number}|null,options:{force?:boolean;onProgress?:(partial:NearbyCatalog)=>void}={}):Promise<NearbyCatalog> {
-  if(options.force)invalidatePublicMenuReads();
+  if(options.force)refreshPublicDirectory();
  return readVerifiedNearbyCatalog(location,options);
 }
 
@@ -82,7 +86,7 @@ export async function readPublicBrowseCatalog():Promise<NearbyCatalog>{return pu
 export async function readPublicBrowseCatalogProgressive(
  onProgress:(partial:NearbyCatalog)=>void,options:{force?:boolean}={},
 ):Promise<NearbyCatalog>{
- if(options.force)invalidatePublicMenuReads();
+ if(options.force)refreshPublicDirectory();
  return publicBrowseReader({...options,onProgress});
 }
 

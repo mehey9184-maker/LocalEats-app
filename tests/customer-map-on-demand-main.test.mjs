@@ -75,3 +75,13 @@ test("registration location maps remain usable but no longer load Leaflet at app
   assert.match(completeProfile,/setLatitude\(data\.lat\)/);
   assert.match(completeProfile,/setLongitude\(data\.lng\)/);
 });
+
+test('all optional OSM map canvases use the supported tile URL and visible attribution',()=>{
+ const file=readFileSync(new URL('../src/components/OptionalMapCanvases.tsx',import.meta.url),'utf8');
+ const layers=[...file.matchAll(/<TileLayer\b[\s\S]*?\/>/g)].map(x=>x[0]);
+ assert.equal(layers.length,3);
+ for(const layer of layers){
+  assert.match(layer,/url="https:\/\/tile\.openstreetmap\.org\/\{z\}\/\{x\}\/\{y\}\.png"/);
+  assert.match(layer,/attribution=.*OpenStreetMap/);
+ }
+});
