@@ -82,7 +82,7 @@ export function DiscoverMapCanvas({userLocation,sortedShops,onSelectShop,trigger
               >
                 <TileLayer
                   attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-                  url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                  url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
                 />
 
                 {userLocation && (
@@ -212,7 +212,10 @@ export function AddressPickerMapCanvas({markerPos,setMarkerPos,onLocationChange}
           zoom={13}
           style={{ height: "100%", width: "100%" }}
         >
-          <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+          <TileLayer
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+          />
           <RecenterMap coords={markerPos || DEFAULT_COORDS} />
           <DraggableMarker markerPos={markerPos} setMarkerPos={setMarkerPos} onLocationChange={onLocationChange} />
         </MapContainer>
@@ -237,7 +240,7 @@ export function ExploreMapCanvas({mapCenter,isMapFullscreen,userLocation,maxDist
 
             <TileLayer
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+              url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
             {/* Auto-focus on geolocation & Return to My Location button */}
             <ExploreMapUserTracker userLocation={userLocation} center={mapCenter} />

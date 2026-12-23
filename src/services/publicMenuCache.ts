@@ -11,7 +11,7 @@ export function verifiedMenuRevision(value:unknown):number|null{
 export function createPublicMenuCache<T extends {menu_items?:unknown[]}>(
  load:(id:string)=>Promise<T>,now:()=>number=()=>Date.now()
 ){
- const verified=new Map<string,{time:number;result:T}>();
+ const verified=new Map<string,{time:number;result:T;revision:number|null}>();
  const pending=new Map<string,Promise<T>>();
  let generation=0;
  async function read(id:string,priorityLoad?:(id:string)=>Promise<T>,rawRevision?:unknown):Promise<T>{
@@ -32,7 +32,7 @@ export function createPublicMenuCache<T extends {menu_items?:unknown[]}>(
      return !row||typeof row!=="object"||String(row.shop_id)!==id||row.id==null||
        (row.is_available===true&&(typeof row.price!=="number"||!Number.isFinite(row.price)||row.price<0||typeof row.name!=="string"));
    }))throw Error("The service returned an invalid shop menu.");
-   if(started===generation)verified.set(key,{time:now(),result:structuredClone(result)});
+   if(started===generation)verified.set(key,{time:now(),result:structuredClone(result),revision});
    while(verified.size>30)verified.delete(verified.keys().next().value!);
    return result;
   })();
@@ -42,6 +42,12 @@ export function createPublicMenuCache<T extends {menu_items?:unknown[]}>(
  }
  // The only pending reads are already going to the server. Reuse them instead
  // of duplicating requests when a user explicitly refreshes.
- function invalidate(){generation++;verified.clear()}
+ function invalidate(options:{retainVersioned?:boolean}={}) {
+  generation++;
+  if(!options.retainVersioned){verified.clear();return;}
+  // A new authoritative directory read must supply the matching revision
+  // before any retained snapshot is usable. Unknown revisions always reload.
+  for(const [key,entry] of verified)if(entry.revision===null)verified.delete(key);
+ }
  return {read,invalidate};
 }
