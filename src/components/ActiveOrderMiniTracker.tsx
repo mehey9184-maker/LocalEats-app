@@ -34,6 +34,7 @@ export const ActiveOrderMiniTracker: React.FC<ActiveOrderMiniTrackerProps> = ({
     "complete-profile",
     "contact",
     "explore",
+    "discover",
     "store-info",
     "checkout",
     "splash",
@@ -136,7 +137,7 @@ export const ActiveOrderMiniTracker: React.FC<ActiveOrderMiniTrackerProps> = ({
             className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/90 dark:bg-white/95 text-white dark:text-slate-900 shadow-xl backdrop-blur-md border border-slate-700/60 dark:border-slate-200 text-xs font-bold cursor-pointer"
           >
             <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75"></span>
+
               <span className="relative inline-flex rounded-full h-2 w-2 bg-orange-500"></span>
             </span>
             <span>Live Order Active</span>
@@ -161,7 +162,7 @@ export const ActiveOrderMiniTracker: React.FC<ActiveOrderMiniTrackerProps> = ({
               >
                 <StatusIcon className={`w-5 h-5 ${statusInfo.color}`} />
                 <span className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75"></span>
+
                   <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-orange-500"></span>
                 </span>
               </div>
@@ -172,11 +173,11 @@ export const ActiveOrderMiniTracker: React.FC<ActiveOrderMiniTrackerProps> = ({
                   <span className="text-xs font-black text-slate-900 dark:text-white truncate">
                     {shopName}
                   </span>
-                  <span className="text-[10px] font-bold text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-950/50 px-1.5 py-0.2 rounded-md shrink-0">
+                  <span className="text-[11px] font-semibold text-orange-700 dark:text-orange-400 bg-orange-50 dark:bg-orange-950/50 px-1.5 py-0.2 rounded-md shrink-0">
                     Live
                   </span>
                 </div>
-                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 truncate">
                   {statusInfo.label} · #{String(activeOrder.id).slice(0,8)}
                 </p>
               </div>

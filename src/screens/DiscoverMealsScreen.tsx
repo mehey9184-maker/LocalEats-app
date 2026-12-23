@@ -17,6 +17,7 @@ export function DiscoverMealsScreen({shops,onHome,onExplore,onSelectShop,onScanF
  const found=useMemo(()=>discoverMeals(shops,deferredQuery,selected).filter(({item})=>!budget||item.price<30),[shops,deferredQuery,selected,budget]);
  const maxPage=Math.max(0,Math.ceil(found.length/PAGE_SIZE)-1),visiblePage=Math.min(page,maxPage);
  const visibleMeals=found.slice(visiblePage*PAGE_SIZE,(visiblePage+1)*PAGE_SIZE);
+ const singleMeal=visibleMeals.length===1;
  const statusByShop=new Map([...new Set(visibleMeals.map(({shop})=>shop))].map(shop=>[shop.id,getShopStatus(shop)]));
  const sectionClass="mx-auto max-w-5xl px-4 sm:px-6";
  return <div className="min-h-[100dvh] bg-[#f6f6f9] text-slate-900 dark:bg-slate-950 dark:text-white pb-40">
@@ -40,19 +41,19 @@ export function DiscoverMealsScreen({shops,onHome,onExplore,onSelectShop,onScanF
      <button type="button" aria-pressed={budget} onClick={()=>{setBudget(v=>!v);setPage(0)}} className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${budget?"border-orange-300 bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-200":"border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"}`}>Under R30</button>
    </div>}
    <section aria-label="Meals from local kitchens" className="space-y-3">
-    <div className="flex items-baseline justify-between gap-2"><h3 className="font-display text-lg font-bold">Explore meals</h3><span aria-live="polite" className="shrink-0 text-xs text-slate-600 dark:text-slate-300">{found.length} {found.length===1?"meal":"meals"}</span></div>
+    <div className="flex items-baseline justify-between gap-2"><h3 className="font-display text-lg font-bold">Explore meals</h3><span aria-live="polite" className="shrink-0 text-xs font-medium text-slate-700 dark:text-slate-200">{found.length} {found.length===1?"meal":"meals"}</span></div>
     {!isOnline&&<p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">You are offline. Reconnect to confirm menus and prices.</p>}
     {loadingShops&&!all.length?<p role="status" className="rounded-xl bg-white p-5 text-sm dark:bg-slate-900">Loading local meals…</p>:found.length===0?<div className="rounded-2xl border border-slate-200 bg-white p-6 text-center dark:border-slate-700 dark:bg-slate-900"><UtensilsCrossed className="mx-auto mb-3 size-8 text-orange-600"/><p className="font-bold">{all.length?"No matching meals":"No meals to explore yet"}</p><p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{all.length?"Try another search or change the filters.":"Browse shops on Home or check back later."}</p>{all.length>0&&<button type="button" onClick={()=>{setQuery("");setCategory("All");setBudget(false);setPage(0);}} className="mt-3 min-h-11 text-sm font-semibold text-orange-700 dark:text-orange-300">Clear filters</button>}</div>:
-     <div className="grid grid-cols-1 gap-3 min-[370px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">{visibleMeals.map(({shop,item})=>{
+     <div className={singleMeal?"grid grid-cols-1 gap-3 max-w-sm":"grid grid-cols-1 gap-3 min-[370px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4"}>{visibleMeals.map(({shop,item})=>{
       const status=statusByShop.get(shop.id),outside=isOutsidePickupArea(shop),within=isWithinPickupArea(shop);
       const hoursKnown=!!shop.opening_time&&!!shop.closing_time;
       const text=outside?"Outside 4 km · Browse only":!within?"Location needed · Browse only":status?.isOpen&&hoursKnown?"Open now":!hoursKnown?"Hours unavailable":"Closed now · Browse only";
       return <article key={shop.id+":"+item.id} className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_2px_5px_rgba(15,23,42,0.06),0_8px_18px_rgba(15,23,42,0.035)] dark:border-slate-800 dark:bg-slate-900">
-       <BlurUpImage src={item.image} alt={item.name} imageWidth={320} className="aspect-[16/10] w-full min-[370px]:aspect-[4/3]"/>
+       <BlurUpImage src={item.image} alt={item.name} imageWidth={singleMeal?600:320} className="aspect-[4/3] w-full [&>img]:object-[center_35%]"/>
        <div className="flex flex-1 flex-col gap-2.5 p-3.5">
         <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1"><h4 className="min-w-0 flex-1 basis-28 font-display text-[15px] font-bold leading-snug break-words">{item.name}</h4><p className="shrink-0 text-[15px] font-bold tabular-nums text-slate-900 dark:text-white">R {item.price.toFixed(2)}</p></div>
-        <p className="text-xs text-slate-600 dark:text-slate-300 break-words">{shop.name}</p>
-        <p className={`mt-auto inline-flex items-center gap-1.5 text-xs leading-snug ${within&&status?.isOpen&&hoursKnown?"text-emerald-800 dark:text-emerald-200":"text-slate-600 dark:text-slate-300"}`}><span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${within&&status?.isOpen&&hoursKnown?"bg-emerald-600":"bg-slate-400"}`}/>{text}</p>
+        <p className="text-sm font-medium text-slate-700 dark:text-slate-200 break-words">{shop.name}</p>
+        <p className={`mt-auto inline-flex items-center gap-1.5 text-xs font-semibold leading-snug ${within&&status?.isOpen&&hoursKnown?"text-emerald-800 dark:text-emerald-200":"text-slate-600 dark:text-slate-300"}`}><span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${within&&status?.isOpen&&hoursKnown?"bg-emerald-600":"bg-slate-400"}`}/>{text}</p>
         <button type="button" onClick={()=>onSelectShop(shop.id)} className="flex min-h-11 w-full items-center justify-between gap-1 rounded-xl border border-orange-100 bg-orange-50 px-3 text-sm font-semibold text-orange-800 dark:border-orange-900 dark:bg-orange-950 dark:text-orange-200 motion-safe:active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-orange-600" aria-label={`View menu at ${shop.name} for ${item.name}`}>View menu<ArrowRight className="size-4 shrink-0" aria-hidden="true"/></button>
        </div>
       </article>

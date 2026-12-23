@@ -32,6 +32,7 @@ export const ShopCard = memo(
     triggerHaptic,
     dataSaverEnabled,
     priorityImage = false,
+    locationGuidanceVisible = false,
   }: {
     shop: Shop;
     isFollowed: boolean;
@@ -40,6 +41,7 @@ export const ShopCard = memo(
     dataSaverEnabled?: boolean;
     /** Prioritize the first visible Home image. */
     priorityImage?: boolean;
+    locationGuidanceVisible?: boolean;
   }) => {
     const reduceMotion=useReducedMotion();
     const status = getShopStatus(shop);
@@ -236,7 +238,7 @@ export const ShopCard = memo(
           </div>
 
           <div className="flex items-center gap-2 mt-auto pt-1 overflow-hidden flex-wrap">
-            {browseOnly && (
+            {browseOnly && !(locationUnknown && locationGuidanceVisible) && (
               <div className="flex w-full items-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 dark:border-slate-700 dark:bg-slate-800">
                 <MapPinOff className="w-4 h-4 shrink-0 text-slate-700 dark:text-slate-200" aria-hidden="true" />
                 <span className="text-xs font-bold text-slate-800 dark:text-slate-100">

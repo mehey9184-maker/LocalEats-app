@@ -86,7 +86,7 @@ export function NotificationsScreen({
               <Bell className="w-5 h-5 text-orange-500" />
               Notifications
             </h1>
-            <p className="text-xs text-slate-600 dark:text-slate-300">Messages and updates</p>
+            <p className="text-xs font-medium text-slate-600 dark:text-slate-300">Messages and updates</p>
           </div>
         </div>
         {onSettings&&<button type="button" onClick={onSettings} aria-label="Notification settings" className="grid size-11 shrink-0 place-items-center rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"><Settings aria-hidden="true" className="size-5"/></button>}
@@ -96,7 +96,7 @@ export function NotificationsScreen({
       <div className="max-w-2xl mx-auto p-4 space-y-3">
         {recent.length>0&&<div className="flex items-center justify-between pt-1">
           <h2 className="text-sm font-bold text-slate-800 dark:text-slate-200">Recent alerts</h2>
-          <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{recent.some(n=>!n.read)?"New updates":"All caught up"}</span>
+          <span className="text-xs font-medium text-slate-600 dark:text-slate-300">{recent.some(n=>!n.read)?"New updates":"All caught up"}</span>
         </div>}
         {recent.length === 0 && reminderHistory.length === 0 ? (
           <div className="text-center py-16 px-4">
@@ -106,7 +106,7 @@ export function NotificationsScreen({
             <h3 className="text-base font-semibold text-slate-800 dark:text-slate-200 mb-1">
               No notifications yet
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto">
+            <p className="text-xs font-medium text-slate-600 dark:text-slate-300 max-w-xs mx-auto">
               Your pickup alerts will appear here.
             </p>
           </div>
@@ -126,7 +126,7 @@ export function NotificationsScreen({
                       {!n.read&&<span aria-label="Unread" className="size-2 shrink-0 rounded-full bg-orange-600"/>}
                     </div>
                     {pickup?<p className="text-[13px] font-medium text-slate-600 dark:text-slate-300">Order #{n.orderId?.slice(0,8)}{n.timestamp!==undefined?" · "+formatTime(n.timestamp):""}</p>:
-                      <><p className="text-[14px] leading-relaxed text-slate-700 dark:text-slate-200 break-words">{n.message}</p>{n.timestamp!==undefined&&<p className="text-xs text-slate-600 dark:text-slate-300 mt-1">{formatTime(n.timestamp)}</p>}</>}
+                      <><p className="text-[14px] leading-relaxed text-slate-700 dark:text-slate-200 break-words">{n.message}</p>{n.timestamp!==undefined&&<p className="text-xs font-medium text-slate-600 dark:text-slate-300 mt-1">{formatTime(n.timestamp)}</p>}</>}
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center justify-end gap-2 mt-2">
@@ -137,7 +137,7 @@ export function NotificationsScreen({
                   <details className="group">
                     <summary aria-label="More notification actions" className="list-none cursor-pointer min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"><MoreHorizontal aria-hidden="true" className="size-5"/></summary>
                     <div className="mt-2 space-y-1">
-                      {pickup&&<p className="text-xs text-slate-600 dark:text-slate-300">{finished||order?.status!=="ready_for_pickup"?"Earlier pickup alert. Check Orders for the current status.":n.message}</p>}
+                      {pickup&&<p className="text-xs font-medium text-slate-600 dark:text-slate-300">{finished||order?.status!=="ready_for_pickup"?"Earlier pickup alert. Check Orders for the current status.":n.message}</p>}
                       <button type="button" onClick={()=>onDelete(n.id)} className="min-h-[44px] inline-flex items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-rose-700 dark:text-rose-300"><Trash2 aria-hidden="true" className="size-4"/>Delete notification</button>
                     </div>
                   </details>
@@ -155,7 +155,7 @@ export function NotificationsScreen({
                 <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200"><CheckCircle2 className="size-5"/></span>
                 <div className="min-w-0 flex-1">
                   <h3 className="font-display text-[16px] font-bold text-slate-900 dark:text-white">Pickup reminder</h3>
-                  <p className="text-xs text-slate-600 dark:text-slate-300">Order #{n.orderId?.slice(0,8)}</p>
+                  <p className="text-xs font-medium text-slate-600 dark:text-slate-300">Order #{n.orderId?.slice(0,8)}</p>
                   <p className="text-xs font-medium text-emerald-800 dark:text-emerald-200"><span aria-hidden="true">Hidden</span><span className="sr-only">Reminder hidden on this device</span>{n.timestamp!==undefined&&<span className="text-slate-600 dark:text-slate-300"> · {formatTime(n.timestamp)}</span>}</p>
                 </div>
                 {n.orderId&&onTrackPickup&&<button type="button" onClick={()=>onTrackPickup(n.orderId!)} className="min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-600 px-3 font-semibold text-[14px] text-slate-700 dark:text-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600">View pickup</button>}

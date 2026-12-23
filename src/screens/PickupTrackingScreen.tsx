@@ -54,12 +54,12 @@ export function PickupTrackingScreen(props:Props){
   <header className="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 pt-3 pb-3">
    <div className="mx-auto flex max-w-2xl items-center gap-2 mb-3">
    <button type="button" onClick={onBack} aria-label="Back" className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl"><ArrowLeft className="w-5 h-5"/></button>
-   <div className="min-w-0 flex-1 text-left"><h1 className="font-display text-[23px] font-bold leading-tight text-slate-900 dark:text-white">Track pickup</h1><p className="mt-1 text-xs text-slate-600 dark:text-slate-300">Your current pickup orders</p></div>
+   <div className="min-w-0 flex-1 text-left"><h1 className="font-display text-[23px] font-bold leading-tight text-slate-900 dark:text-white">Track pickup</h1><p className="mt-1 text-xs font-medium text-slate-600 dark:text-slate-300">Your current pickup orders</p></div>
    <button type="button" onClick={onRetry} disabled={!signedIn||refreshing} aria-label="Refresh pickup status" className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl disabled:opacity-50"><RefreshCw className={`w-5 h-5 ${refreshing?'motion-safe:animate-spin':''}`}/></button>
    </div><PickupOrderTabs active="tracking" onTracking={()=>{}} onHistory={onHistory}/>
   </header>
   <main className="max-w-2xl mx-auto px-4 py-5 sm:px-6 space-y-5">
-   {justMovedId&&<p ref={movedNotice} tabIndex={-1} role="status" aria-live="polite" className="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 p-3 text-sm text-emerald-900 dark:text-emerald-200">Reminder moved to History. Your pickup is still ready.</p>}
+   {justMovedId&&<p ref={movedNotice} tabIndex={-1} role="status" aria-live="polite" className="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 p-3 text-sm text-emerald-900 dark:text-emerald-200">Reminder moved to History. Your pickup is still ready; collect and pay at the shop if unpaid.</p>}
    {notice&&<p role="status" className="rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-900">{notice}</p>}
    {actionError&&<p role="alert" className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">{actionError}</p>}
    {signedIn&&error&&<div className="rounded-2xl border border-amber-200 p-4"><p role="status" className="text-sm">{orders?.length?'Couldn’t refresh pickup status. These details are from the last successful update.':'Couldn’t load pickup status.'}</p><button type="button" onClick={onRetry} disabled={refreshing} className="mt-2 min-h-[44px] px-4 rounded-xl border border-slate-300 disabled:opacity-50">{refreshing?'Retrying…':'Retry'}</button></div>}
@@ -95,7 +95,7 @@ export function PickupTrackingScreen(props:Props){
       </motion.article>);
     return <article key={order.id} ref={order.id===props.focusedOrderId?focusedOrder:undefined} tabIndex={-1} className={`scroll-mt-20 rounded-2xl border border-slate-200/80 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 sm:p-5 space-y-4 ${cardShadow}`}>
      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
-      <div className="min-w-0 text-left"><h2 className="font-display text-[18px] leading-snug font-bold text-slate-900 dark:text-white break-words">{shop?.name||`Store #${order.shop_id}`}</h2><p className="text-[13px] text-slate-600 dark:text-slate-300 mt-1">Order #{order.id.slice(0,8)}</p></div>
+      <div className="min-w-0 text-left"><h2 className="font-display text-[18px] leading-snug font-bold text-slate-900 dark:text-white break-words">{shop?.name||`Store #${order.shop_id}`}</h2><p className="text-[13px] font-medium text-slate-600 dark:text-slate-300 mt-1">Order #{order.id.slice(0,8)}</p></div>
       <strong className="text-[17px] font-bold text-right tabular-nums max-w-[7rem] break-words">{typeof order.total_price==='number'&&Number.isFinite(order.total_price)?`R ${order.total_price.toFixed(2)}`:'Total unavailable'}</strong>
      </div>
      <div className={`grid gap-1.5 rounded-xl border px-3.5 py-3 text-left ${order.status==='ready_for_pickup'?'border-emerald-200 bg-emerald-50/80 dark:border-emerald-900 dark:bg-emerald-950/30':'border-orange-200 bg-orange-50/80 dark:border-orange-900 dark:bg-orange-950/30'}`}>
@@ -112,7 +112,7 @@ export function PickupTrackingScreen(props:Props){
             className={`le-polish-primary min-h-[44px] flex-1 inline-flex items-center justify-center gap-2 bg-[#c2410c] hover:bg-orange-800 text-white px-4 rounded-xl text-[14px] font-semibold transition-transform duration-150 motion-safe:active:scale-[0.98] motion-reduce:transition-none ${actionFeedback}`}><Check aria-hidden="true" className="size-4"/>Got it</button>)}
          {directions && <a href={directions} target="_blank" rel="noopener noreferrer" aria-label="Get directions" className={`min-h-[44px] flex-1 inline-flex items-center justify-center whitespace-nowrap gap-1.5 px-3 rounded-xl border border-slate-300 dark:border-slate-600 text-[14px] font-semibold ${actionFeedback}`}><MapPin aria-hidden="true" className="size-4"/>Directions</a>}
         </div>
-        {!acknowledged&&props.onReadyReminder&&<p className="text-xs font-medium text-slate-600 dark:text-slate-300">Moves this reminder to History only.</p>}
+        {!acknowledged&&props.onReadyReminder&&<p className="text-xs font-medium text-slate-600 dark:text-slate-300">Hides this reminder on this device. Pickup and payment are unchanged.</p>}
        </div>
      )}
      <details open={acknowledged?true:undefined} className="group border-t border-slate-100 dark:border-slate-700 pt-2">

@@ -1,0 +1,32 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+import {mkdirSync} from 'node:fs';
+const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
+const base=process.env.PREVIEW_ORIGIN||'http://127.0.0.1:8912';
+const screenshots=process.env.SCREENSHOT_DIR||'/tmp/localeats-customer-review-shots';
+mkdirSync(screenshots,{recursive:true});
+for(const width of [320,390,1440]){
+ const page=await browser.newPage({viewport:{width,height:844}});
+ const external=[];await page.route('**/*',r=>{if(new URL(r.request().url()).origin===base||r.request().url().startsWith('data:'))return r.continue();external.push(r.request().url());return r.abort();});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(base+'/tests/customer-reviewed-polish-fixture.html');
+ await page.getByRole('heading',{name:'Explore local menus'}).waitFor();
+ assert.equal(await page.getByText('Allow location on your device, then tap Check location to find pickup shops.',{exact:false}).count(),0);
+ assert.equal(await page.getByRole('button',{name:'Track',exact:true}).count(),1);
+ const navLabel=await page.locator('#nav-tab-home > span').evaluate(e=>({weight:getComputedStyle(e).fontWeight,size:getComputedStyle(e).fontSize,font:getComputedStyle(e).fontFamily}));
+ assert.ok(Number(navLabel.weight)>=600);assert.ok(parseFloat(navLabel.size)>=11);
+ const widthCheck=()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth);assert.ok(await widthCheck());
+ await page.screenshot({path:screenshots+'/home-'+width+'.png'});
+ await page.getByRole('button',{name:'Discover',exact:true}).click();await page.getByRole('heading',{name:'Find something delicious'}).waitFor();
+ assert.equal(await page.getByRole('button',{name:'Track',exact:true}).count(),0);
+ assert.match(await page.locator('article').innerText(),/R 25.00/);assert.match(await page.locator('article').innerText(),/Location needed · Browse only/);
+ assert.ok(await widthCheck());const card=await page.locator('article').boundingBox();assert.ok(card.width>=230);await page.screenshot({path:screenshots+'/discover-'+width+'.png'});
+ await page.getByRole('button',{name:/Orders, 1 active pickup/}).click();await page.getByRole('button',{name:'Got it',exact:true}).waitFor();
+ assert.match(await page.locator('main').innerText(),/Pickup and payment are unchanged/);await page.getByRole('button',{name:'Got it',exact:true}).click();
+ assert.match(await page.locator('main').innerText(),/Reminder moved to History/);assert.equal(await page.getByRole('button',{name:'Got it',exact:true}).count(),0);await page.getByRole('button',{name:'History',exact:true}).click();
+ assert.match(await page.locator('body').innerText(),/Unpaid · Pay at shop/);assert.match(await page.locator('body').innerText(),/Reminder hidden on this device/);
+ assert.ok(await widthCheck());assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
+ console.log(width+'px PASS · '+navLabel.font+' '+navLabel.size+' weight '+navLabel.weight+'; no horizontal overflow; no external requests; acknowledgement preserved unpaid state');
+ await page.close();
+}
+await browser.close();

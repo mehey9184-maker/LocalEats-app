@@ -65,7 +65,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
           className={`flex flex-col items-center justify-center flex-1 min-h-[48px] py-1 transition-all motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-orange-500 focus-visible:outline-offset-2 active:scale-95 motion-reduce:active:scale-100 cursor-pointer group ${
             currentScreen === "home"
               ? "text-orange-600 dark:text-orange-500 font-bold"
-              : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+              : "text-slate-600 dark:text-slate-300 hover:text-slate-800 dark:hover:text-slate-200"
           }`}
         >
           <div
@@ -81,7 +81,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
               <Home className="h-5 w-5" strokeWidth={currentScreen === "home" ? 2.5 : 2} fill={currentScreen === "home" ? "currentColor" : "none"}/>
             </motion.span>
           </div>
-          <span className="text-[10px] sm:text-[11px] font-medium tracking-tight mt-0.5">
+          <span className="text-[11px] sm:text-xs font-semibold tracking-tight mt-0.5">
             Home
           </span>
         </button>
@@ -96,7 +96,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
           className={`flex flex-col items-center justify-center flex-1 min-h-[48px] py-1 transition-all motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-orange-500 focus-visible:outline-offset-2 active:scale-95 motion-reduce:active:scale-100 cursor-pointer group ${
             currentScreen === "discover"
               ? "text-orange-600 dark:text-orange-500 font-bold"
-              : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+              : "text-slate-600 dark:text-slate-300 hover:text-slate-800 dark:hover:text-slate-200"
           }`}
         >
           <div
@@ -112,7 +112,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
               <Compass className="h-5 w-5" strokeWidth={currentScreen === "discover" ? 2.5 : 2} />
             </motion.span>
           </div>
-          <span className="text-[10px] sm:text-[11px] font-medium tracking-tight mt-0.5">
+          <span className="text-[11px] sm:text-xs font-semibold tracking-tight mt-0.5">
             Discover
           </span>
         </button>
@@ -127,7 +127,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
           className={`flex flex-col items-center justify-center flex-1 min-h-[48px] py-1 transition-all motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-orange-500 focus-visible:outline-offset-2 active:scale-95 motion-reduce:active:scale-100 cursor-pointer group ${
             currentScreen === "explore"
               ? "text-orange-600 dark:text-orange-500 font-bold"
-              : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+              : "text-slate-600 dark:text-slate-300 hover:text-slate-800 dark:hover:text-slate-200"
           }`}
         >
           <div
@@ -143,7 +143,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
               <MapPin className="h-5 w-5" strokeWidth={currentScreen === "explore" ? 2.5 : 2} />
             </motion.span>
           </div>
-          <span className="text-[10px] sm:text-[11px] font-medium tracking-tight mt-0.5">
+          <span className="text-[11px] sm:text-xs font-semibold tracking-tight mt-0.5">
             Map
           </span>
         </button>
@@ -164,7 +164,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
           className={`flex flex-col items-center justify-center flex-1 min-h-[48px] py-1 transition-all motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-orange-500 focus-visible:outline-offset-2 active:scale-95 motion-reduce:active:scale-100 cursor-pointer group ${
             isOrdersActive
               ? "text-orange-600 dark:text-orange-500 font-bold"
-              : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+              : "text-slate-600 dark:text-slate-300 hover:text-slate-800 dark:hover:text-slate-200"
           }`}
         >
           <div
@@ -196,7 +196,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
               )}
             </AnimatePresence>
           </div>
-          <span className="text-[10px] sm:text-[11px] font-medium tracking-tight mt-0.5">
+          <span className="text-[11px] sm:text-xs font-semibold tracking-tight mt-0.5">
             Orders
           </span>
         </button>
@@ -211,7 +211,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
           className={`flex flex-col items-center justify-center flex-1 min-h-[48px] py-1 transition-all motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-orange-500 focus-visible:outline-offset-2 active:scale-95 motion-reduce:active:scale-100 cursor-pointer group ${
             currentScreen === "profile"
               ? "text-orange-600 dark:text-orange-500 font-bold"
-              : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+              : "text-slate-600 dark:text-slate-300 hover:text-slate-800 dark:hover:text-slate-200"
           }`}
         >
           <div
@@ -233,7 +233,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
               />
             )}
           </div>
-          <span className="text-[10px] sm:text-[11px] font-medium tracking-tight mt-0.5">
+          <span className="text-[11px] sm:text-xs font-semibold tracking-tight mt-0.5">
             Profile
           </span>
         </button>
