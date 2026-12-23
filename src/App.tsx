@@ -1,3 +1,4 @@
+import {syncNotificationDataSaver} from "./services/notificationDataSaver";
 import {StorePriceSort} from "./components/StorePriceSort";
 import { StoreMenuActions } from "./components/StoreMenuActions";
 import "./components/homePolish.css";
@@ -996,6 +997,7 @@ export default function App() {
 
   useEffect(() => {
     safeLocalStorageSet("data_saver_enabled", String(dataSaverEnabled));
+    syncNotificationDataSaver(dataSaverEnabled);
     // Shared photo components react immediately without persisting image data.
     window.dispatchEvent(new Event(DATA_SAVER_CHANGE_EVENT));
   }, [dataSaverEnabled]);

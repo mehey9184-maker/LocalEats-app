@@ -46,7 +46,7 @@ void isSupported().then(supported=>{
   if(payload.data?.type!=="pickup_ready" || !payload.data.event_id)return;
   return self.registration.showNotification("LocalEats pickup update",{
    body:"An order was marked Ready. Open LocalEats to check its current status.",
-   icon:"/logo.png",tag:payload.data.event_id,data:{url:"/"},
+   icon:"/pwa-icon-192.png",badge:"/notification-badge.png",tag:payload.data.event_id,data:{url:"/"},
   });
  });
 }).catch(()=>{/* Push is optional; the authorized API inbox remains available. */});
