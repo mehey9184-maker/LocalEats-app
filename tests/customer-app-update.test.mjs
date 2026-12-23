@@ -5,7 +5,8 @@ const sw=readFileSync('src/sw.ts','utf8');
 const app=readFileSync('src/App.tsx','utf8');
 test('Customer navigation revalidates HTML ahead of Workbox cache; API requests stay outside shell',async()=>{
  assert.match(sw,/registerRoute\(/);
- assert.ok(sw.indexOf('registerRoute(')<sw.indexOf('precacheAndRoute(self.'));
+ assert.ok(sw.indexOf('registerRoute(')<sw.indexOf('registerRoute(new PrecacheRoute(precache))'));
+ assert.equal((sw.match(/self\.__WB_MANIFEST/g)||[]).length,1,'Workbox injection point is unique');
  assert.match(sw,/request\.mode === 'navigate'/);
  assert.match(sw,/url\.pathname === '\/' \|\| url\.pathname === '\/index\.html'/);
  const {freshAppShell}=await import('../src/services/appUpdate.ts');
@@ -38,4 +39,9 @@ test('only a root worker replacement offers update; never reload automatically',
  assert.equal(isChunkLoadError(new Error('Failed to fetch dynamically imported module: /assets/old.js')),true);
  assert.equal(isChunkLoadError(new Error('ordinary validation failure')),false);
  assert.match(readFileSync('src/components/WidgetErrorBoundary.tsx','utf8'),/isChunkLoadError/);
+});
+
+test('root worker gates skipWaiting on successful precache and local verification',()=>{
+ assert.match(sw,/installVerifiedApp\([\s\S]*?precache\.install\(event\)[\s\S]*?verifyPrecachedAssets[\s\S]*?self\.skipWaiting\(\)/);
+ assert.match(sw,/precache\.activate\(event\)\.then\(\(\)=>self\.clients\.claim\(\)\)/);
 });

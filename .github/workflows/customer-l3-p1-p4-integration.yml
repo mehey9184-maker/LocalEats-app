@@ -53,6 +53,8 @@ jobs:
         run: npm run build
       - name: Install headless Chromium for isolated real React browser checks
         run: npx playwright install chromium
+      - name: Verify actual app-update worker, failed candidate recovery and motion
+        run: node tests/app-update-worker-browser.cjs
       - name: P1 actual shop cards across mobile and desktop (synthetic verified catalog)
         env:
           L3_P1_ARTIFACT_DIR: /tmp/localeats-p1-p4/p1

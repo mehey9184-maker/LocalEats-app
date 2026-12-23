@@ -3,6 +3,7 @@ import {usePickupMealReview} from "./hooks/usePickupMealReview";
 import {LocationActionCard,OrderAlertActionCard,CatalogRecoveryActionCard,AppUpdateActionCard,isLocationRecoveryMessage} from "./components/CustomerActionCards";
 import {shopWarningGuidance} from "./services/shopCardTrustState";
 import {isRootAppWorker,observeRootUpdate} from "./services/appUpdate";
+import {AppUpdateExperience} from "./components/AppUpdateExperience";
 import type { PickupOrder } from "./pickup/client";
 import {MAX_PICKUP_ITEM_QUANTITY, retryPickupDiscovery, isOutsidePickupArea, isWithinPickupArea} from "./services/pickupMapping";
 import {readPickupCatalog, readPublicBrowseCatalogProgressive, customerPickupApi, pickupOrderingEnabled, cancelCustomerPickup, hasPendingPickupCancellation, capturePickupSession} from "./services/customerPickup";
@@ -3720,6 +3721,7 @@ function HomeScreen({
 }) {
   const { t, language } = useTranslation();
   const reduceHomeMotion=useReducedMotion();
+  const [updateScreen,setUpdateScreen]=useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
 
@@ -4662,7 +4664,8 @@ function HomeScreen({
       </header>
 
       <main className="flex-grow flex flex-col p-4 max-w-screen-xl mx-auto w-full" style={{ paddingTop: headerHeight ? `calc(${headerHeight}px + 1rem)` : "144px" }}>
-        {isUpdateAvailable && <AppUpdateActionCard onUpdate={()=>window.location.reload()}/>}
+        {isUpdateAvailable && <AppUpdateActionCard blocked={cart.length>0||currentScreen!=="home"} onUpdate={()=>{if(cart.length===0&&currentScreen==="home")setUpdateScreen(true)}}/>}
+        {updateScreen&&currentScreen==="home"&&cart.length===0&&<AppUpdateExperience onClose={()=>setUpdateScreen(false)} onReady={()=>window.location.reload()}/>}
         {/* Compact Persistent Delivery Status Widget (Removed to prevent duplication with global persistent tracker) */}
 
         <motion.div

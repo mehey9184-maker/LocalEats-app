@@ -1,19 +1,38 @@
 /// <reference lib="webworker" />
-import {precacheAndRoute,matchPrecache} from "workbox-precaching";
+import {PrecacheController,PrecacheRoute} from "workbox-precaching";
 import {registerRoute} from "workbox-routing";
 import {freshAppShell} from "./services/appUpdate";
+import {VERIFY_UPDATE,verifyPrecachedAssets,installVerifiedApp} from "./services/appUpdateVerify";
 import {initializeApp} from "firebase/app";
 import {getMessaging,onBackgroundMessage,isSupported} from "firebase/messaging/sw";
 import config from "../firebase-applet-config.json";
 declare const self:ServiceWorkerGlobalScope & {__WB_MANIFEST:any[]};
+const manifest=self.__WB_MANIFEST;
+const precache=new PrecacheController();
+precache.addToCacheList(manifest);
+// Remove only a verified-bad revisioned cache entry so a retry can fetch it again.
+const removeInvalid=async(url:string)=>{const key=precache.getCacheKeyForURL(url);if(key)await (await caches.open(precache.strategy.cacheName)).delete(key)};
 // Revalidate only root navigations; never cache private API responses.
 registerRoute(({request,url,sameOrigin}) => sameOrigin && request.mode === 'navigate' &&
   (url.pathname === '/' || url.pathname === '/index.html'),
-  ({request}) => freshAppShell(request,fetch,()=>matchPrecache('/index.html')));
-precacheAndRoute(self.__WB_MANIFEST);
+  ({request}) => freshAppShell(request,fetch,()=>precache.matchPrecache('/index.html')));
+registerRoute(new PrecacheRoute(precache));
 // Business reads/writes are network-only: no cached authority or queued order success.
-self.addEventListener("install",()=>{void self.skipWaiting();});
-self.addEventListener("activate",event=>event.waitUntil(self.clients.claim()));
+// Reject a bad install before activation; the browser retains the previous active worker.
+self.addEventListener("install",event=>event.waitUntil(installVerifiedApp(
+  ()=>precache.install(event),()=>verifyPrecachedAssets(manifest,self.location.origin,url=>precache.matchPrecache(url),()=>{},removeInvalid),()=>self.skipWaiting()
+)));
+self.addEventListener("activate",event=>event.waitUntil(precache.activate(event).then(()=>self.clients.claim())));
+// Install already downloads Workbox's revisioned assets. Report actual verification,
+// rather than claiming an invented download percentage or caching business data.
+self.addEventListener("message",event=>{
+ if(event.data?.type!==VERIFY_UPDATE||!event.ports[0])return;
+ const port=event.ports[0];
+ event.waitUntil(verifyPrecachedAssets(manifest,self.location.origin,url=>precache.matchPrecache(url),
+   progress=>port.postMessage({type:VERIFY_UPDATE,status:"progress",...progress}),removeInvalid)
+   .then(()=>port.postMessage({type:VERIFY_UPDATE,status:"ready"}))
+   .catch(()=>port.postMessage({type:VERIFY_UPDATE,status:"failed"})));
+});
 void isSupported().then(supported=>{
  if(!supported)return;
  const app=initializeApp({
