@@ -155,7 +155,7 @@ export function NotificationsScreen({
                   <p className="text-xs font-medium text-slate-600 dark:text-slate-300">Order #{n.orderId?.slice(0,8)}</p>
                   <p className="text-xs font-medium text-emerald-800 dark:text-emerald-200"><span aria-hidden="true">Hidden</span><span className="sr-only">Reminder hidden on this device</span>{n.timestamp!==undefined&&<span className="text-slate-600 dark:text-slate-300"> · {formatTime(n.timestamp)}</span>}</p>
                 </div>
-                {n.orderId&&onTrackPickup&&<button type="button" onClick={()=>onTrackPickup(n.orderId!)} className="min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-600 px-3 font-semibold text-[14px] text-slate-700 dark:text-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600">View pickup</button>}
+                {n.orderId&&onTrackPickup&&<button type="button" onClick={()=>{const order=pickupById.get(n.orderId!);if(order&&isFinishedPickup(order)&&onViewOrderHistory)onViewOrderHistory();else onTrackPickup(n.orderId!);}} className="min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-600 px-3 font-semibold text-[14px] text-slate-700 dark:text-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600">{pickupById.get(n.orderId!)&&isFinishedPickup(pickupById.get(n.orderId!)!)&&onViewOrderHistory?"View history":"View pickup"}</button>}
               </article>
             ))}
           </section>

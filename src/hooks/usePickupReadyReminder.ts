@@ -125,7 +125,7 @@ export function usePickupReadyReminder(
     dismiss(key);
     refreshAcknowledgement(value => value + 1);
     const remaining=history?.orders?.filter(order=>order.user_id===uid&&order.delivery_type==="collection"&&order.status==="ready_for_pickup"&&!read(keyFor(order.id)).acknowledged).length??0;
-    if(action==="snooze"||!feedback?.inlineFeedback)toast.success(action === "snooze" ? "Reminder set for this open tab in 10 minutes" : `Got it. Reminder #${orderId.slice(0,8)} hidden. ${remaining ? `${remaining} other ready pickup${remaining===1?"":"s"} still need${remaining===1?"s":""} your attention.` : "You can find acknowledged pickups in Orders → History."}`);
+    if(action==="snooze"||!feedback?.inlineFeedback)toast.success(action === "snooze" ? "Reminder set for this open tab in 10 minutes" : `Got it. Reminder #${orderId.slice(0,8)} hidden. ${remaining ? `${remaining} other ready pickup${remaining===1?"":"s"} still need${remaining===1?"s":""} your attention.` : "Your pickup remains in Orders → Tracking."}`);
     return true;
   };
   return {updatePickupReminder, isReadyAcknowledged: (orderId: string) => !!uid && read(keyFor(orderId)).acknowledged === true};

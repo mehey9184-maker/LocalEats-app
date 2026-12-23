@@ -7,6 +7,7 @@ interface BottomNavigationProps {
   currentScreen: Screen;
   onNavigate: (screen: Screen) => void;
   activeOrdersCount: number;
+  attentionOrdersCount?: number;
   triggerHaptic?: (intensity?: number) => void;
   isOnline?: boolean;
 }
@@ -15,6 +16,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
   currentScreen,
   onNavigate,
   activeOrdersCount,
+  attentionOrdersCount = activeOrdersCount,
   triggerHaptic,
   isOnline = true,
 }) => {
@@ -181,7 +183,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
               <ShoppingBag className="h-5 w-5" strokeWidth={isOrdersActive ? 2.5 : 2} />
             </motion.span>
             <AnimatePresence>
-              {activeOrdersCount > 0 && (
+              {attentionOrdersCount > 0 && (
                 <motion.span
                   key="orders-badge"
                   initial={{ scale: 0, opacity: 0 }}
@@ -191,7 +193,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
                   className="absolute -top-1 -right-1 flex min-h-4 min-w-4"
                 >
                   <span aria-hidden="true" className="relative inline-flex rounded-full min-h-4 min-w-4 px-0.5 bg-slate-700 dark:bg-slate-300 text-[9px] font-bold text-white dark:text-slate-900 items-center justify-center border border-white dark:border-slate-900">
-                    {activeOrdersCount>9?"9+":activeOrdersCount}
+                    {attentionOrdersCount>9?"9+":attentionOrdersCount}
                   </span>
                 </motion.span>
               )}

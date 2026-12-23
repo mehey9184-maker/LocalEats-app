@@ -128,7 +128,7 @@ export function OrderHistoryScreen({
   }, [anchor]);
   const extra = older.anchor === anchor ? older.rows : [];
   const history = [...(orders ?? []), ...extra]; // raw cursor and deduplication, not filtered UI
-  const displayedHistory=historyPickups(orders,extra,isReadyAcknowledged);
+  const displayedHistory=historyPickups(orders,extra);
   const loadingOlder = older.anchor === anchor && older.busy;
   const failedOlder = older.anchor === anchor && older.failed;
   const hasOlder = older.anchor === anchor ? older.more : Boolean(initialBefore);
@@ -175,7 +175,7 @@ export function OrderHistoryScreen({
               Order history
             </h1>
             <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
-              Past & acknowledged pickups
+              Past orders
             </p>
           </div>
         </div>
@@ -288,7 +288,7 @@ export function OrderHistoryScreen({
                   <span className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white"><PackageCheck className="size-4 text-orange-700 dark:text-orange-300" aria-hidden="true"/>{pickupStatus(order)}</span>
                   <span className="pl-6 text-[13px] font-medium text-slate-700 dark:text-slate-300">{payment}</span>
                 </div>
-                {acknowledged&&<p className="text-xs text-slate-600 dark:text-slate-300">Reminder hidden on this device. Awaiting collection.</p>}
+                {acknowledged&&<p className="text-xs text-slate-600 dark:text-slate-300">Older pickup. Reminder hidden on this device; collection not confirmed.</p>}
 
                 {order.items && Array.isArray(order.items) && (
                   <div className="text-[14px] [overflow-wrap:anywhere] leading-relaxed text-slate-700 dark:text-slate-200">

@@ -13,7 +13,7 @@ import {DATA_SAVER_CHANGE_EVENT,readDataSaverEnabled} from "./services/dataSaver
 import {saveOfflineShopDirectory} from "./services/offlineShopDirectory";
 import {OfflineShopDirectory} from "./components/OfflineShopDirectory";
 import {createNotificationInbox,unreadNotificationCount} from "./services/notificationInbox";
-import {trackingPickups} from "./services/pickupOrderViews";
+import {trackingPickups,pickupAttentionCount} from "./services/pickupOrderViews";
 import {usePickupReadyReminder} from "./hooks/usePickupReadyReminder";
 import {compareNearbyCatalog, type CatalogBaseline} from "./services/nearbyShopAlerts";
 import {nearbyCatalogKey} from "./services/nearbyCatalogCache";
@@ -2366,7 +2366,8 @@ export default function App() {
     notificationInbox.mark(historyUserId,[id],state);
     setNotificationFeed(prev=>prev?.uid===historyUserId?{...prev,items:notificationInbox.reconcile(historyUserId,prev.items)}:prev);
   };
-  const trackedPickupCount=trackingPickups(currentPickupHistory?.orders??null,isReadyAcknowledged).length;
+  const trackedPickupCount=trackingPickups(currentPickupHistory?.orders??null).length;
+  const pickupAttention=pickupAttentionCount(currentPickupHistory?.orders??null,isReadyAcknowledged);
   const mealReview=usePickupMealReview(historyUserId,currentPickupHistory,currentScreen==="home",isOnline);
 
   const reloadPickupShops = () => {
@@ -3097,7 +3098,7 @@ export default function App() {
                   onEnableOrderAgain={() => setOrderAgainEnabled(true)}
                   onEnableNotifications={() => subscribeToPushNotifications()}
                   dataSaverEnabled={dataSaverEnabled}
-                  pickupAttentionCount={trackedPickupCount}
+                  pickupAttentionCount={pickupAttention}
                   isSyncing={isSyncing}
                   onOpenCart={() => setIsCartDrawerOpen(true)}
                 />
@@ -3540,6 +3541,7 @@ export default function App() {
               setCurrentScreen(targetScreen);
             }}
             activeOrdersCount={trackedPickupCount}
+            attentionOrdersCount={pickupAttention}
             triggerHaptic={triggerHaptic}
             isOnline={isOnline}
           />
