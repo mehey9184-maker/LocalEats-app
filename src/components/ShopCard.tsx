@@ -327,7 +327,7 @@ export const MenuItemCard = memo(
         }}
         whileHover={reduceMotion ? undefined : { scale: 1.01 }}
         whileTap={{ scale: 0.98 }}
-        className="bg-white dark:bg-slate-900/70 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 flex gap-4 group hover:border-orange-500/40 hover:shadow-md transition-all motion-reduce:transition-none cursor-pointer shadow-xs"
+        className="le-radius-card bg-white dark:bg-slate-900/70 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 flex gap-4 group hover:border-orange-500/40 hover:shadow-md transition-all motion-reduce:transition-none cursor-pointer shadow-xs"
         onClick={() => {
           if (outsidePickupArea) {
             showAlert("Outside your pickup area", "This shop is more than 4 km away. You can browse its real menu, but ordering is unavailable from your current location.");
@@ -383,13 +383,13 @@ export const MenuItemCard = memo(
         <div className="flex-1 flex flex-col justify-between py-0.5 min-w-0">
           <div>
             <div className="flex items-start justify-between gap-2">
-              <h4 className="font-black text-sm text-slate-900 dark:text-white uppercase tracking-tight group-hover:text-orange-600 transition-colors truncate">
+              <h4 className="min-w-0 font-bold text-sm text-slate-900 dark:text-white tracking-tight group-hover:text-orange-600 transition-colors [overflow-wrap:anywhere]">
                 {item.name}
               </h4>
             </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-2 leading-relaxed">
-              {item.description || "No item description available."}
-            </p>
+            {item.description&&<p className="text-[12px] text-slate-600 dark:text-slate-300 mt-0.5 line-clamp-2 leading-relaxed">
+              {item.description}
+            </p>}
             {item.dietary_tags && item.dietary_tags.length > 0 && (
               <div className="flex flex-wrap gap-1 mt-1">
                 {item.dietary_tags.map((tag, idx) => (
@@ -411,7 +411,7 @@ export const MenuItemCard = memo(
 
             <button
               type="button"
-              className={`h-9 min-w-0 max-w-full px-3.5 rounded-xl flex items-center justify-center gap-1.5 whitespace-nowrap shadow-sm transition-all text-[11px] font-black uppercase tracking-wider ${
+              className={`min-h-11 min-w-0 max-w-full px-3.5 rounded-xl flex items-center justify-center gap-1.5 whitespace-nowrap shadow-sm transition-all text-[12px] font-semibold ${
                 isUnavailable
                   ? "bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500 cursor-not-allowed"
                   : "bg-orange-600 text-white shadow-orange-600/20 group-hover:bg-orange-700 active:scale-95 cursor-pointer"
