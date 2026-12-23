@@ -25,6 +25,7 @@ export function AppHelp({
   // Dynamic conflict avoidance: Only show help when browsing non-critical screens AND when floating checkout is NOT active.
   const shouldShowButton = activeHelpScreens.includes(currentScreen) && cartCount === 0;
   
+  const floatingGuide = currentScreen === "explore";
   const hasActiveDelivery = activeOrder && (activeOrder.status === 'out_for_delivery' || activeOrder.status === 'ready' || activeOrder.status === 'preparing' || activeOrder.status === 'confirmed' || activeOrder.status === 'pending');
 
   return (
@@ -46,6 +47,7 @@ export function AppHelp({
         <>
           <AnimatePresence>
             {shouldShowButton && (
+              <div className={floatingGuide ? "fixed bottom-[92px] right-4 md:right-6 md:bottom-6 z-[90]" : "le-app-guide-footer relative -mt-16 flex justify-end px-4 pt-2 pb-[calc(92px+env(safe-area-inset-bottom))] max-w-screen-xl mx-auto"}>
               <motion.button
                 id="tour-help-trigger"
                 initial={{ scale: 0, opacity: 0, y: 15 }}
@@ -53,11 +55,13 @@ export function AppHelp({
                 exit={{ scale: 0, opacity: 0, y: 15 }}
                 transition={{ type: "spring", stiffness: 280, damping: 22 }}
                 onClick={() => setIsOpen(true)}
-                className="fixed bottom-[92px] right-4 md:right-6 md:bottom-6 z-[90] w-11 h-11 md:w-14 md:h-14 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-2 border-slate-200 dark:border-slate-700 rounded-full shadow-lg hover:shadow-xl hover:border-orange-500 hover:text-orange-500 dark:hover:border-orange-500 flex items-center justify-center active:scale-[0.98] group cursor-pointer"
+                className="w-11 h-11 md:w-14 md:h-14 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-2 border-slate-200 dark:border-slate-700 rounded-full shadow-lg hover:shadow-xl hover:border-orange-500 hover:text-orange-500 dark:hover:border-orange-500 flex items-center justify-center active:scale-[0.98] group cursor-pointer"
+                aria-label="App Guide"
                 title="App Guide"
               >
                 <HelpCircle className="w-5 h-5 md:w-6 md:h-6 group-hover:scale-110 transition-transform" />
               </motion.button>
+              </div>
             )}
           </AnimatePresence>
           <AnimatePresence>
@@ -85,7 +89,8 @@ export function AppHelp({
                 </div>
                 <button
                   onClick={() => setIsOpen(false)}
-                  className="w-10 h-10 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-full flex items-center justify-center text-slate-500 transition-colors active:scale-[0.98]"
+                  aria-label="Close guide"
+                  className="w-11 h-11 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-full flex items-center justify-center text-slate-500 transition-colors active:scale-[0.98]"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -95,17 +100,17 @@ export function AppHelp({
                 <div>
                   <h3 className="text-sm font-bold uppercase tracking-widest text-slate-400 mb-3">Welcome to LocalEats</h3>
                   <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
-                    Your neighborhood's best food, delivered fast. We connect you directly with top local kitchens, ensuring hot, fresh meals with transparent tracking.
+                    Find nearby kitchens, browse their menus and order for pickup. Pay at the shop.
                   </p>
                 </div>
 
                 <div>
                   <h3 className="text-sm font-bold uppercase tracking-widest text-slate-400 mb-3">Your Journey</h3>
                   <div className="space-y-3">
-                    <FeatureRow icon={Store} title="1. Find a Store" desc="Browse curated local restaurants and check their verified ratings." />
-                    <FeatureRow icon={ShoppingBag} title="2. Customize Order" desc="Pick your favorites and add special instructions for the chef." />
-                    <FeatureRow icon={Map} title="3. Pin Delivery" desc="Set your exact door location on our map so drivers never get lost." />
-                    <FeatureRow icon={Bike} title="4. Live Tracking" desc="Watch your order status update in real-time until it arrives." />
+                    <FeatureRow icon={Store} title="1. Find a Store" desc="Browse nearby shops and their menus." />
+                    <FeatureRow icon={ShoppingBag} title="2. Customize Order" desc="Choose your meals and add any special instructions." />
+                    <FeatureRow icon={Map} title="3. Check location" desc="Allow location to check whether pickup is available." />
+                    <FeatureRow icon={Bike} title="4. Track pickup" desc="Check Orders for updates and collect when the shop marks it ready." />
                   </div>
                 </div>
 
@@ -113,9 +118,9 @@ export function AppHelp({
                   <div className="flex items-start gap-3">
                     <Clock className="w-5 h-5 text-orange-600 mt-0.5 shrink-0" />
                     <div>
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-1">Standard Delivery Zones</h3>
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-1">Pickup area</h3>
                       <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
-                        Deliveries within 3km enjoy our flat R5 rate. Addresses between 3km and 6km have a small +R5 distance surcharge. We cap deliveries at 6km to guarantee your food arrives hot!
+                        Browse any listed menu. Order for pickup within 4 km when the shop is open and pickup is available.
                       </p>
                     </div>
                   </div>
@@ -126,7 +131,7 @@ export function AppHelp({
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Music className="w-5 h-5 text-orange-500" />
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">Acoustic Sound Therapy</h3>
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">App sounds</h3>
                     </div>
                     
                     <button 
@@ -139,7 +144,7 @@ export function AppHelp({
                           audioHelper.play('alert');
                         }
                       }}
-                      className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer ${
+                      className={`min-h-11 px-3 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer ${
                         audioHelper.getMuteStatus() 
                           ? 'bg-red-100 dark:bg-red-500/20 text-red-600 dark:text-red-400' 
                           : 'bg-green-100 dark:bg-green-500/20 text-green-700 dark:text-green-400'
@@ -160,15 +165,15 @@ export function AppHelp({
                   </div>
 
                   <p className="text-xs text-slate-500 dark:text-slate-400 font-medium leading-relaxed">
-                    Designed using target-wave acoustic synthesis to satisfy, trigger cognitive relief, and deliver dopamine directly inside the client flow:
+                    Preview the sounds used for order updates, or mute them.
                   </p>
 
                   <div className="grid grid-cols-2 gap-2 pt-1">
                     {[
-                      { id: 'placed' as SoundType, label: 'Success Placement', emoji: '🛒', desc: 'Warm triad ascent (Joy & Relief)' },
-                      { id: 'confirmed' as SoundType, label: 'Order Confirmed', emoji: '🏍️', desc: 'High dual-chime (Motion & Safety)' },
-                      { id: 'ready' as SoundType, label: 'Runner Arrived', emoji: '🏡', desc: 'Rhythmic triple-ping (Attention)' },
-                      { id: 'delivered' as SoundType, label: 'Finished Order', emoji: '🎉', desc: 'Harmony chord (Dopamine hit)' }
+                      { id: 'placed' as SoundType, label: 'Order sent', emoji: '🛒', desc: 'Warm chime' },
+                      { id: 'confirmed' as SoundType, label: 'Order accepted', emoji: '✓', desc: 'Double chime' },
+                      { id: 'ready' as SoundType, label: 'Ready for pickup', emoji: '🛍️', desc: 'Triple chime' },
+                      { id: 'delivered' as SoundType, label: 'Order collected', emoji: '🎉', desc: 'Final chime' }
                     ].map((sound) => (
                       <button
                         key={sound.id}
@@ -197,7 +202,7 @@ export function AppHelp({
                     className="w-full py-4 bg-orange-600 hover:bg-orange-700 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl shadow-orange-600/15 transition-all active:scale-[0.98] text-center flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <Sparkles className="w-4 h-4 animate-bounce" />
-                    Interactive Live Screen Guide
+                    Start interactive guide
                   </button>
 
                   <button
@@ -211,7 +216,7 @@ export function AppHelp({
                     className="w-full py-3.5 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-[0.98] text-center flex items-center justify-center gap-2 border border-slate-100 dark:border-slate-700 cursor-pointer"
                   >
                     <ChevronRight className="w-4 h-4" />
-                    Classic Onboarding Slideshow
+                    View welcome guide
                   </button>
                 </div>
               </div>

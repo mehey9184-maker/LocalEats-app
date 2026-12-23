@@ -179,7 +179,7 @@ export const ShopCard = memo(
           {/* Status & ETA Badge */}
           <div className="absolute top-3 right-3 left-[calc(50%+4px)] min-w-0 flex flex-wrap justify-end items-start gap-1.5 z-10">
             <span
-              className={`inline-flex max-w-full min-w-0 items-center gap-1 text-[11px] font-bold leading-snug px-2 py-1.5 rounded-full shadow-md backdrop-blur-md border ${
+              className={`inline-flex max-w-full min-w-0 items-center gap-1 text-[11px] font-bold leading-snug px-2 py-0.5 min-h-[22px] rounded-full shadow-md backdrop-blur-md border ${
                 browseOnly
                   ? "bg-white text-slate-900 border-slate-400 dark:bg-slate-100 dark:text-slate-900"
                   : status.isOpen && !notAcceptingOrders
@@ -326,8 +326,8 @@ export const MenuItemCard = memo(
           show: { opacity: 1, y: 0, scale: 1 },
         }}
         whileHover={reduceMotion ? undefined : { scale: 1.01 }}
-        whileTap={{ scale: 0.98 }}
-        className="le-radius-card bg-white dark:bg-slate-900/70 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 flex gap-4 group hover:border-orange-500/40 hover:shadow-md transition-all motion-reduce:transition-none cursor-pointer shadow-xs"
+        whileTap={reduceMotion ? undefined : {scale:0.98,transition:{duration:0.18,ease:[0.22,1,0.36,1]}}}
+        className="le-product-card le-menu-product bg-white dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 flex group hover:border-orange-500/40 hover:shadow-md transition-all motion-reduce:transition-none cursor-pointer shadow-xs"
         onClick={() => {
           if (outsidePickupArea) {
             showAlert("Outside your pickup area", "This shop is more than 4 km away. You can browse its real menu, but ordering is unavailable from your current location.");
@@ -364,7 +364,7 @@ export const MenuItemCard = memo(
         }}
       >
         {/* Food Thumbnail with high-contrast ratio */}
-        <div className="size-20 rounded-xl overflow-hidden shrink-0 shadow-xs relative bg-slate-100 dark:bg-slate-800">
+        <div className="le-product-photo size-20 shrink-0 relative bg-slate-100 dark:bg-slate-800">
           <BlurUpImage
             src={item.image || DEFAULT_MENU_IMAGE}
             imageWidth={160}
@@ -405,16 +405,16 @@ export const MenuItemCard = memo(
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 mt-2 pt-1">
-            <p className="shrink-0 whitespace-nowrap font-black text-orange-600 dark:text-orange-400 text-sm tracking-tight">
+            <p className="shrink-0 whitespace-nowrap font-bold tabular-nums text-[#c2410c] dark:text-orange-300 text-sm tracking-tight">
               {item.displayPrice || formatRand(item.price || 0)}
             </p>
 
             <button
               type="button"
-              className={`min-h-[44px] min-w-0 max-w-full px-3.5 rounded-xl flex items-center justify-center gap-1.5 whitespace-nowrap shadow-sm transition-all text-[12px] font-semibold ${
+              className={`le-product-action min-h-[44px] min-w-0 max-w-full px-3.5 flex items-center justify-center gap-1.5 whitespace-nowrap text-[12px] font-semibold ${
                 isUnavailable
-                  ? "bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500 cursor-not-allowed"
-                  : "bg-orange-600 text-white shadow-orange-600/20 group-hover:bg-orange-700 active:scale-[0.98] cursor-pointer"
+                  ? "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 cursor-not-allowed"
+                  : "bg-[#c2410c] text-white group-hover:bg-orange-800 cursor-pointer"
               }`}
             >
               <span>

@@ -18,7 +18,8 @@ test("pickup tracker reserves separate cart and non-cart positions and remains s
  assert.match(tracker,/data-cart-present=\{hasCart\?"true":"false"\}/);
  assert.match(css,/\[data-cart-present="false"\]\{bottom:calc\(88px/);
  assert.match(css,/\[data-cart-present="true"\]\{bottom:calc\(170px/);
- assert.match(css,/#tour-help-trigger\{bottom:calc\(174px/);
+ assert.doesNotMatch(css,/#tour-help-trigger\{bottom:calc/);
+ assert.match(read("src/components/AppHelp.tsx"),/const floatingGuide = currentScreen === "explore"/);
 });
 
 test("Home measures the real sticky header after the skeleton exits",()=>{

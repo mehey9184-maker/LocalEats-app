@@ -21,11 +21,11 @@
 .dark .le-home-polish #tour-pickup-details{background:#431407;color:#fed7aa}
 .le-home-polish .le-home-content main:has(#tour-pickup-details) h2{font-weight:700;letter-spacing:-.028em}
 .le-home-polish .le-home-content main:has(#tour-pickup-details) h2+p{font-weight:500;line-height:1.5;font-size:14px}
-.le-home-polish .le-home-content main:has(#tour-pickup-details)>.le-polish-card{border-radius:var(--le-card-radius);margin-bottom:10px;padding:12px;box-shadow:0 2px 7px #0f172a07}
-.le-home-polish .le-home-content main:has(#tour-pickup-details)>.le-polish-card h3{font-size:15px;line-height:1.35}
-.le-home-polish .le-home-content main:has(#tour-pickup-details)>.le-polish-card p{font-size:13px;line-height:1.45;margin-top:3px;font-weight:500}
-.le-home-polish .le-home-content main:has(#tour-pickup-details)>.le-polish-card .size-10{width:36px;height:36px}
-.le-home-polish .le-home-content main:has(#tour-pickup-details)>.le-polish-card button{font-size:12px;font-weight:650;padding:8px 12px}
+.le-home-polish .le-home-content main:has(#tour-pickup-details)>.le-polish-card:not(.le-context-action-card){border-radius:var(--le-card-radius);margin-bottom:10px;padding:12px;box-shadow:0 2px 7px #0f172a07}
+.le-home-polish .le-home-content main:has(#tour-pickup-details)>.le-polish-card:not(.le-context-action-card) h3{font-size:15px;line-height:1.35}
+.le-home-polish .le-home-content main:has(#tour-pickup-details)>.le-polish-card:not(.le-context-action-card) p{font-size:13px;line-height:1.45;margin-top:3px;font-weight:500}
+.le-home-polish .le-home-content main:has(#tour-pickup-details)>.le-polish-card:not(.le-context-action-card) .size-10{width:36px;height:36px}
+.le-home-polish .le-home-content main:has(#tour-pickup-details)>.le-polish-card:not(.le-context-action-card) button{font-size:12px;font-weight:650;padding:8px 12px}
 .le-home-polish .le-home-content main section:has(#shop-sort-dropdown)>div:first-child{margin:12px 0 16px;gap:8px;padding:0}
 .le-home-polish .le-home-content main section:has(#shop-sort-dropdown)>div:first-child h3{font-family:Outfit,Inter,sans-serif;font-size:19px;font-weight:700;letter-spacing:-.015em;text-transform:none;color:#172033}
 .dark .le-home-polish .le-home-content main section:has(#shop-sort-dropdown)>div:first-child h3{color:#f1f5f9}
@@ -47,7 +47,7 @@
 .le-home-polish .le-home-content main [role="button"]:has(h4)>div:first-child>div.absolute.top-3.left-3{left:10px}
 .le-home-polish .le-home-content main [role="button"]:has(h4)>div:nth-child(2)>div:last-child p,.le-home-polish .le-home-content main [role="button"]:has(h4)>div:nth-child(2)>div:last-child span{font-weight:500;line-height:1.5}
 html:has(#persistent-bottom-navigation){scrollbar-gutter:stable}
-#persistent-bottom-navigation{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));max-width:560px;background:#fff;border:1px solid #d9e0e8;border-radius:var(--le-nav-radius);padding:4px 5px;box-shadow:0 4px 18px #0f172a15;backdrop-filter:none}
+#persistent-bottom-navigation{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));max-width:440px;background:#fff;border:1px solid #d9e0e8;border-radius:var(--le-nav-radius);padding:4px 5px;box-shadow:0 4px 18px #0f172a15;backdrop-filter:none}
 .dark #persistent-bottom-navigation{background:#111827;border-color:#334155}
 #persistent-bottom-navigation button{min-width:0;min-height:58px;position:relative;gap:1px;color:#64748b;border-radius:var(--le-nav-item-radius)}
 .dark #persistent-bottom-navigation button{color:#cbd5e1}
@@ -78,10 +78,7 @@ html:has(#persistent-bottom-navigation){scrollbar-gutter:stable}
 .le-home-polish [data-home-pickup-tracker="true"] button:has(+button[aria-label="Minimize live tracker"]){background:#c2410c;box-shadow:none}
 .le-home-polish .le-home-content [role="button"]:has(h4) span[class*="bg-emerald-500/90"]{background:#047857;color:white;border-color:#047857}
 .dark .le-home-polish .le-home-content section:has(#shop-sort-dropdown)>div:first-child span[class*="text-orange-600"]{color:#fdba74}
-@media(max-width:767px){
- .le-home-polish:has([data-home-pickup-tracker="true"]) #tour-help-trigger{bottom:calc(174px + env(safe-area-inset-bottom,0px))}
- .le-home-polish:not(:has([data-home-pickup-tracker="true"])) #tour-help-trigger{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
-}
+
 @media(max-width:340px){
  .le-home-polish #home-sticky-header>div:first-child>div:first-child svg{width:112px}
  .le-home-polish .le-home-content main:has(#tour-pickup-details) h2{font-size:22px}
@@ -92,3 +89,6 @@ html:has(#persistent-bottom-navigation){scrollbar-gutter:stable}
 /* Text and fixed-action clearance; keep original brand typography. */
 .le-home-polish:has([data-home-pickup-tracker="true"][data-cart-present="false"]) .le-home-content>main{padding-bottom:calc(190px + env(safe-area-inset-bottom,0px))}
 .le-home-polish .le-home-content main [role="button"]:has(h4)>div:nth-child(2)>div:last-child p,.le-home-polish .le-home-content main [role="button"]:has(h4)>div:nth-child(2)>div:last-child span{font-weight:550;font-size:12px}
+
+/* Guide occupies the reserved route footer rather than covering content or adding a second blank footer. */
+.le-home-polish:has([data-home-pickup-tracker="true"]) .le-app-guide-footer{padding-bottom:calc(180px + env(safe-area-inset-bottom,0px))}
