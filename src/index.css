@@ -399,6 +399,11 @@ body {
  --le-action: #c2410c;
  --le-action-hover: #9a3412;
  --le-card-radius: 20px;
+ --le-nav-radius: 999px;
+ --le-nav-item-radius: 24px;
+ --le-search-radius: 999px;
+ --le-control-radius: 14px;
+ --le-inset-radius: 12px;
  --le-dialog-radius: 28px;
  --le-card-shadow: 0 2px 6px rgba(15,23,42,.055), 0 10px 26px rgba(15,23,42,.065);
  --le-dialog-shadow: 0 10px 28px rgba(15,23,42,.16), 0 30px 70px rgba(15,23,42,.13);
@@ -414,7 +419,7 @@ body {
 .le-polish-inset { padding-inline: clamp(16px, 4vw, 24px); }
 .le-polish-heading { letter-spacing: -.025em; text-wrap: balance; line-height: 1.2; }
 .le-polish-primary {
- background: var(--le-action); color: white; border-radius: 14px; min-height: 44px;
+ background: var(--le-action); color: white; border-radius: var(--le-control-radius); min-height: 44px;
  box-shadow: 0 2px 5px rgba(154,52,18,.12);
  transition: background-color 160ms var(--le-ease), transform 160ms var(--le-ease);
 }
@@ -424,7 +429,7 @@ body {
  outline: 2px solid #f97316; outline-offset: 3px;
 }
 .le-polish-secondary { min-height: 44px; transition: background-color 160ms var(--le-ease), transform 160ms var(--le-ease); }
-.le-polish-field { font-size: 16px; min-height:44px; border-radius: 12px; }
+.le-polish-field { font-size: 16px; min-height:44px; border-radius: var(--le-inset-radius); }
 .le-polish-field[aria-invalid="true"] { border-color:#dc2626; }
 .le-progress-segment {
  height: 5px; flex: 1 1 0; border-radius: 999px; background: #e2e8f0; overflow: hidden;
@@ -473,3 +478,28 @@ body {
   background-color: #0f172a;
  }
 }
+
+/* Shared page typography: visual equivalence without changing page purpose. */
+.le-customer-page-title{font-family:Outfit,Inter,sans-serif;font-size:23px;font-weight:700;line-height:1.25;letter-spacing:-.015em;min-width:0;overflow-wrap:anywhere}
+
+/* Filter selections across Home, Discover and Map: same shape, semantics and touch feedback. */
+.le-filter-chip[aria-pressed]{min-height:44px;border:1px solid #d9e0e8;border-radius:12px;background:#fff;color:#475569;font-size:13px;font-weight:600;line-height:1.25;letter-spacing:0;text-transform:none;box-shadow:none;transition:background-color 160ms var(--le-ease),transform 160ms var(--le-ease);overflow-wrap:anywhere}
+.le-filter-chip[aria-pressed=true]{background:#fff3e9;color:#9a3412;border-color:#fdba74;font-weight:700}
+.dark .le-filter-chip[aria-pressed]{background:#1e293b;color:#cbd5e1;border-color:#334155}
+.dark .le-filter-chip[aria-pressed=true]{background:#431407;color:#fed7aa;border-color:#9a3412}
+.le-filter-chip:focus-visible{outline:2px solid #c2410c;outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){.le-filter-chip:active{transform:scale(.98)}}
+@media(prefers-reduced-motion:reduce){.le-filter-chip{transition:none}}
+
+/* Corner hierarchy: persistent navigation and single-line search are capsules; cards are softly square. */
+.le-radius-card{border-radius:var(--le-card-radius)}
+.le-search-field,.le-search-shell{border-radius:var(--le-search-radius);min-height:48px;min-width:0;box-shadow:none;transition:border-color 160ms var(--le-ease),background-color 160ms var(--le-ease)}
+.le-search-shell:focus-within,.le-search-field:focus-visible{outline:2px solid #c2410c;outline-offset:2px;box-shadow:none;transform:none}
+.dark .le-search-shell:focus-within,.dark .le-search-field:focus-visible{outline-color:#fdba74}
+.le-search-shell input:focus{outline:none;box-shadow:none;transform:none}
+.le-search-shell input{min-width:0}
+.le-search-clear{width:44px;height:44px;min-width:44px;min-height:44px;border-radius:999px;display:grid;place-items:center}
+.pickup-checkout-sheet:not(:has(.pickup-success-ring)){border-radius:var(--le-dialog-radius) var(--le-dialog-radius) 0 0}
+.pickup-checkout-sheet:has(.pickup-success-ring){border-radius:var(--le-dialog-radius)}
+@media(min-width:640px){.pickup-checkout-sheet:not(:has(.pickup-success-ring)){border-radius:var(--le-dialog-radius)}}
+@media(prefers-reduced-motion:reduce){.le-search-field,.le-search-shell{transition:none}}

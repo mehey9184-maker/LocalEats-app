@@ -1,4 +1,4 @@
-/* Home-only visual candidate. Existing component tree, labels, handlers and routes retained. */
+/* Home content remains scoped; the persistent navigation is a shared component on all customer routes. */
 .le-home-polish {background:#f5f6f8}
 .dark .le-home-polish{background:#0f172a}
 .le-home-polish .le-home-content{background:#f7f8fa;box-shadow:none}
@@ -15,17 +15,13 @@
 .dark .le-home-polish #tour-categories{background:#111827;border-color:#334155}
 .le-home-polish #tour-categories>div{padding:8px 20px}
 .le-home-polish #tour-categories .touch-pan-x{gap:8px;mask-image:none}
-.le-home-polish #tour-categories button{min-height:40px;padding:7px 13px;border-radius:12px;font-size:12px;font-weight:600;border-color:#e2e8f0;background:#fff;color:#475569}
-.le-home-polish #tour-categories button.bg-slate-900{background:#fff3e9;color:#9a3412;border-color:#fdba74;font-weight:750;box-shadow:none}
-.dark .le-home-polish #tour-categories button{background:#1e293b;color:#cbd5e1;border-color:#334155}
-.dark .le-home-polish #tour-categories button.bg-slate-900{background:#431407;color:#fed7aa;border-color:#9a3412}
 .le-home-polish .le-home-content>main{padding-left:20px;padding-right:20px;padding-bottom:110px}
 .le-home-polish .le-home-content>main>div:has(#tour-pickup-details){margin:4px 0 20px;padding:0;gap:10px}
 .le-home-polish #tour-pickup-details{border-radius:10px;background:#fff3e9;color:#9a3412;box-shadow:none;font-size:12px}
 .dark .le-home-polish #tour-pickup-details{background:#431407;color:#fed7aa}
 .le-home-polish .le-home-content main:has(#tour-pickup-details) h2{font-weight:700;letter-spacing:-.028em}
 .le-home-polish .le-home-content main:has(#tour-pickup-details) h2+p{font-weight:500;line-height:1.5;font-size:14px}
-.le-home-polish .le-home-content main:has(#tour-pickup-details)>.le-polish-card{border-radius:16px;margin-bottom:10px;padding:12px;box-shadow:0 2px 7px #0f172a07}
+.le-home-polish .le-home-content main:has(#tour-pickup-details)>.le-polish-card{border-radius:var(--le-card-radius);margin-bottom:10px;padding:12px;box-shadow:0 2px 7px #0f172a07}
 .le-home-polish .le-home-content main:has(#tour-pickup-details)>.le-polish-card h3{font-size:15px;line-height:1.35}
 .le-home-polish .le-home-content main:has(#tour-pickup-details)>.le-polish-card p{font-size:13px;line-height:1.45;margin-top:3px;font-weight:500}
 .le-home-polish .le-home-content main:has(#tour-pickup-details)>.le-polish-card .size-10{width:36px;height:36px}
@@ -38,28 +34,29 @@
 .le-home-polish #shop-sort-dropdown{font-size:12px;min-height:34px}
 .le-home-polish .le-home-content main [aria-label="Browse shops without location"],.le-home-polish .le-home-content main [aria-label="More shops outside your pickup area"]{border-radius:18px;padding:12px;border-color:#e2e8f0;background:#f1f4f6}
 .dark .le-home-polish .le-home-content main [aria-label="Browse shops without location"],.dark .le-home-polish .le-home-content main [aria-label="More shops outside your pickup area"]{background:#172033;border-color:#334155}
-.le-home-polish .le-home-content main [role="button"]:has(>div>div[role="img"]),.le-home-polish .le-home-content main [role="button"]:has(h4){background:white;border-radius:20px;border-color:#dfe4ea;box-shadow:0 2px 6px #0f172a06,0 6px 15px #0f172a05}
+.le-home-polish .le-home-content main [role="button"]:has(>div>div[role="img"]),.le-home-polish .le-home-content main [role="button"]:has(h4){background:white;border-radius:var(--le-card-radius);border-color:#dfe4ea;box-shadow:0 2px 6px #0f172a06,0 6px 15px #0f172a05}
 .dark .le-home-polish .le-home-content main [role="button"]:has(h4){background:#111827;border-color:#334155}
 .le-home-polish .le-home-content main [role="button"]:has(h4)>div:first-child{aspect-ratio:16/9}
 .le-home-polish .le-home-content main [role="button"]:has(h4)>div:nth-child(2){padding:14px;gap:8px}
-.le-home-polish .le-home-content main [role="button"]:has(h4) h4{font-size:17px;font-weight:700;letter-spacing:-.016em;line-height:1.3;flex-wrap:wrap;overflow:visible;display:flex;white-space:normal}
+.le-home-polish .le-home-content main [role="button"]:has(h4) h4{font-size:17px;font-weight:700;letter-spacing:-.016em;line-height:1.3;flex-wrap:nowrap;overflow:visible;display:flex;white-space:normal}
 .le-home-polish .le-home-content main [role="button"]:has(h4)>div:nth-child(2)>div:nth-child(2){font-weight:500;font-size:12px;gap:6px}
 .le-home-polish .le-home-content main [role="button"]:has(h4)>div:nth-child(2)>div:nth-child(2)>span:last-child{font-size:12px;font-weight:500}
 .le-home-polish .le-home-content main [role="button"]:has(h4)>div:first-child>div.absolute.top-3{top:10px}
-.le-home-polish .le-home-content main [role="button"]:has(h4)>div:first-child>div.absolute.top-3 span{font-size:10px;font-weight:650;text-transform:none;letter-spacing:0;padding:5px 7px;backdrop-filter:none}
+.le-home-polish .le-home-content main [role="button"]:has(h4)>div:first-child>div.absolute.top-3>span{font-size:10px;font-weight:650;text-transform:none;letter-spacing:0;padding:5px 7px;backdrop-filter:none}
 .le-home-polish .le-home-content main [role="button"]:has(h4)>div:first-child>div.absolute.top-3.right-3{right:10px}
 .le-home-polish .le-home-content main [role="button"]:has(h4)>div:first-child>div.absolute.top-3.left-3{left:10px}
 .le-home-polish .le-home-content main [role="button"]:has(h4)>div:nth-child(2)>div:last-child p,.le-home-polish .le-home-content main [role="button"]:has(h4)>div:nth-child(2)>div:last-child span{font-weight:500;line-height:1.5}
-.le-home-polish #persistent-bottom-navigation{max-width:560px;background:#fff;border:1px solid #d9e0e8;border-radius:18px;padding:4px 5px;box-shadow:0 4px 18px #0f172a15;backdrop-filter:none}
-.dark .le-home-polish #persistent-bottom-navigation{background:#111827;border-color:#334155}
-.le-home-polish #persistent-bottom-navigation button{min-height:58px;position:relative;gap:1px;color:#64748b;border-radius:12px}
-.dark .le-home-polish #persistent-bottom-navigation button{color:#cbd5e1}
-.le-home-polish #persistent-bottom-navigation button>span{font-size:11px;font-weight:600;letter-spacing:0}
-.le-home-polish #persistent-bottom-navigation button[aria-current=page]{color:#c2410c;background:#fff3e9}
-.dark .le-home-polish #persistent-bottom-navigation button[aria-current=page]{color:#fdba74;background:#431407}
-.le-home-polish #persistent-bottom-navigation button[aria-current=page]>span{font-weight:750}
-.le-home-polish #persistent-bottom-navigation button[aria-current=page]::before{content:"";position:absolute;top:0;left:calc(50% - 11px);width:22px;height:3px;border-radius:3px;background:#f97316}
-.le-home-polish #persistent-bottom-navigation button[aria-current=page]>div{background:transparent}
+html:has(#persistent-bottom-navigation){scrollbar-gutter:stable}
+#persistent-bottom-navigation{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));max-width:560px;background:#fff;border:1px solid #d9e0e8;border-radius:var(--le-nav-radius);padding:4px 5px;box-shadow:0 4px 18px #0f172a15;backdrop-filter:none}
+.dark #persistent-bottom-navigation{background:#111827;border-color:#334155}
+#persistent-bottom-navigation button{min-width:0;min-height:58px;position:relative;gap:1px;color:#64748b;border-radius:var(--le-nav-item-radius)}
+.dark #persistent-bottom-navigation button{color:#cbd5e1}
+#persistent-bottom-navigation button>span{font-size:11px;font-weight:600;letter-spacing:0}
+#persistent-bottom-navigation button[aria-current=page]{color:#c2410c;background:#fff3e9}
+.dark #persistent-bottom-navigation button[aria-current=page]{color:#fdba74;background:#431407}
+#persistent-bottom-navigation button[aria-current=page]>span{font-weight:750}
+#persistent-bottom-navigation button[aria-current=page]::before{content:"";position:absolute;top:3px;left:calc(50% - 11px);width:22px;height:3px;border-radius:3px;background:#f97316}
+#persistent-bottom-navigation button[aria-current=page]>div{background:transparent}
 .le-home-polish [data-home-pickup-tracker="true"][data-cart-present="false"]{bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 
 @media(max-width:420px){
@@ -68,15 +65,15 @@
  .le-home-polish #tour-categories>div{padding:6px 12px}
  .le-home-polish .le-home-content>main{padding-left:14px;padding-right:14px}
  .le-home-polish .le-home-content main:has(#tour-pickup-details) h2{font-size:25px}
- .le-home-polish #persistent-bottom-navigation button>span{font-size:11px}
- .le-home-polish #persistent-bottom-navigation{padding:3px 4px}
+ #persistent-bottom-navigation button>span{font-size:11px}
+ #persistent-bottom-navigation{padding:3px 4px}
 }
-@media(prefers-reduced-motion:reduce){.le-home-polish #home-sticky-header,.le-home-polish #persistent-bottom-navigation *{animation:none!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){.le-home-polish #home-sticky-header,#persistent-bottom-navigation *{animation:none!important;transition:none!important}}
 
-/* Explicit Home control hooks; avoid changing any other tab or checkout. */
+/* Shared bottom bar geometry; Home-specific tracker clearance remains scoped. */
 .le-home-polish [data-home-pickup-tracker="true"][data-cart-present="true"]{bottom:calc(170px + env(safe-area-inset-bottom,0px))}
-.le-home-polish div.fixed:has(>nav#persistent-bottom-navigation){background:none;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));}
-.le-home-polish #persistent-bottom-navigation button{min-height:56px}
+.le-bottom-nav-shell{background:none;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));}
+#persistent-bottom-navigation button{min-height:56px}
 .le-home-polish [data-home-pickup-tracker="true"] button[aria-label="Minimize live tracker"]{min-height:44px;min-width:44px}
 .le-home-polish [data-home-pickup-tracker="true"] button:has(+button[aria-label="Minimize live tracker"]){background:#c2410c;box-shadow:none}
 .le-home-polish .le-home-content [role="button"]:has(h4) span[class*="bg-emerald-500/90"]{background:#047857;color:white;border-color:#047857}
@@ -88,8 +85,8 @@
 @media(max-width:340px){
  .le-home-polish #home-sticky-header>div:first-child>div:first-child svg{width:112px}
  .le-home-polish .le-home-content main:has(#tour-pickup-details) h2{font-size:22px}
- .le-home-polish div.fixed:has(>nav#persistent-bottom-navigation){padding-inline:8px}
- .le-home-polish #persistent-bottom-navigation button>span{font-size:11px}
+ .le-bottom-nav-shell{padding-inline:8px}
+ #persistent-bottom-navigation button>span{font-size:11px}
 }
 .le-home-polish:has([data-home-pickup-tracker="true"][data-cart-present="true"]) .le-home-content>main{padding-bottom:calc(175px + env(safe-area-inset-bottom,0px))}
 /* Text and fixed-action clearance; keep original brand typography. */

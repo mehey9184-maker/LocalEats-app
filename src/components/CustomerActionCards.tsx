@@ -17,10 +17,10 @@ function ActionCard({title,description,icon:Icon,tone,tag,primary,secondary,comp
     <span aria-hidden="true" className={`grid size-10 shrink-0 place-items-center rounded-xl ${iconPalette}`}><Icon className="size-5"/></span>
     <div className="min-w-0 flex-1">
      <div className="flex flex-wrap items-center gap-1.5">
-      <h3 className="font-display font-bold text-[17px] leading-[1.25] tracking-[-0.015em] text-slate-900 dark:text-white">{title}</h3>
+      <h3 className="min-w-0 [overflow-wrap:anywhere] font-display font-bold text-[17px] leading-[1.25] tracking-[-0.015em] text-slate-900 dark:text-white">{title}</h3>
       {tag&&<span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[12px] font-semibold text-slate-700 dark:text-slate-300">{tag}</span>}
      </div>
-     <p className="mt-1.5 text-[14px] font-medium leading-[1.5] text-slate-700 dark:text-slate-300">{description}</p>
+     <p className="mt-1.5 [overflow-wrap:anywhere] text-[14px] font-medium leading-[1.5] text-slate-700 dark:text-slate-300">{description}</p>
     </div>
    </div>
    <div className="flex flex-wrap gap-2 sm:shrink-0 sm:justify-end">
@@ -35,15 +35,15 @@ export function LocationActionCard({onCheck,issue}:{onCheck:()=>void;issue?:stri
  const denied=!!issue&&/^Location access denied/i.test(issue);
  const timedOut=!!issue&&/^Location timed out/i.test(issue);
  const unavailable=!!issue&&/^Location is unavailable/i.test(issue);
- return <ActionCard title={denied?"Location permission is blocked":timedOut?"Location check timed out":unavailable?"Location unavailable":"Location needed to order"} description={denied?"Allow location in your browser or device settings, then check again. You can still browse menus.":timedOut?"Check that device location is on, then retry. You can still browse menus.":unavailable?"Use a browser with device location access to check nearby pickup shops. Menus remain browsable.":"Check your real location to find pickup shops within 4 km. You can still browse menus."} icon={MapPin} tone="required" primary={{label:denied||timedOut||unavailable?"Check again":"Check location",run:onCheck}}/>;
+ return <ActionCard title={denied?"Location blocked":timedOut?"Location timed out":unavailable?"Location unavailable":"Location needed to order"} description={denied?"Allow location in settings. You can still browse.":timedOut?"Turn on location, then retry. Browsing still works.":unavailable?"Try a browser with location access.":"Pickup within 4 km. Browse anytime."} icon={MapPin} tone="required" primary={{label:denied||timedOut||unavailable?"Check again":"Check location",run:onCheck}}/>;
 }
 export function OrderAlertActionCard({activeCount,permission,onEnable,onDismiss}:{activeCount:number;permission:string;onEnable:()=>void;onDismiss:()=>void}){
  const denied=permission==="denied";
- return <ActionCard title={denied?"Notifications are blocked":"Stay updated on your pickups"} description={denied?"Allow notifications in your device and browser site settings, then check again. Orders always shows current pickup status.":activeCount>0?"Get pickup alerts. You can always check Orders.":"Optional pickup alerts. Enable them anytime."} icon={Bell} tone="optional" tag={activeCount>0?`${activeCount} active pickup${activeCount===1?"":"s"}`:"Optional"} primary={{label:denied?"Check again":"Enable alerts",run:onEnable}} secondary={{label:"Maybe later",run:onDismiss}} compact/>;
+ return <ActionCard title={denied?"Alerts blocked":"Pickup alerts"} description={denied?"Allow alerts in browser and device settings. Check Orders anytime.":activeCount>0?"Get an alert when your food is ready.":"Get an alert when your food is ready."} icon={Bell} tone="optional" tag={activeCount>0?`${activeCount} active pickup${activeCount===1?"":"s"}`:"Optional"} primary={{label:denied?"Check again":"Enable alerts",run:onEnable}} secondary={{label:"Maybe later",run:onDismiss}} compact/>;
 }
 export function CatalogRecoveryActionCard({message,onRetry}:{message:string;onRetry:()=>void}){
- return <ActionCard title="Some shop information is unavailable" description={message} icon={AlertCircle} tone="warning" primary={{label:"Retry",run:onRetry}} compact/>;
+ return <ActionCard title="Shop info unavailable" description={message} icon={AlertCircle} tone="warning" primary={{label:"Retry",run:onRetry}} compact/>;
 }
 export function AppUpdateActionCard({onUpdate}:{onUpdate:()=>void}){
- return <ActionCard title="LocalEats update available" description="Update when you're ready." icon={RefreshCw} tone="optional" primary={{label:"Update app",run:onUpdate}} compact/>;
+ return <ActionCard title="App update ready" description="Install the latest version." icon={RefreshCw} tone="optional" primary={{label:"Update app",run:onUpdate}} compact/>;
 }

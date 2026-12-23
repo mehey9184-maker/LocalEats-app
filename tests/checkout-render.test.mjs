@@ -19,10 +19,10 @@ const item={id:'regression-item',name:'Cart item',price:25,quantity:1,shopId:'ca
 const props={userProfile:{fullName:'',phone:'',address:''},session:null,cart:[item],userLocation:null,isOnline:true,triggerHaptic:()=>{}};
 for(const [label,shops] of [['empty discovery',[]],['different shop',[{id:'different',name:'Wrong shop'}]],['matching shop',[{id:'cart-shop',name:'Cart shop',menu:[item]}]]])test(`checkout renders with ${label} and preserves the cart`,()=>{
  const html=renderToString(React.createElement(CheckoutScreen,{...props,shops}));
- assert.match(html,/Secure Checkout/);assert.match(html,/Cart Summary Preview/);assert.match(html,/25\.00/);assert.match(html,/Ordering is temporarily disabled/);
+ assert.match(html,/Pickup details/);assert.match(html,/Estimated total/);assert.match(html,/25\.00/);assert.match(html,/Ordering paused.*no order or payment sent/);
  assert.doesNotMatch(html,/Checkout failed to load|Wrong shop|Order Tax Invoice|Tax \/ VAT \(15% Included\)/);
- assert.match(html,/Review pickup quote/);
- assert.doesNotMatch(html,/27\.50|Place Order|instant kitchen dispatch/);
- if(label!=='matching shop')assert.match(html,/Pickup shop details are unavailable/);
+ assert.match(html,/Review order/);
+ assert.doesNotMatch(html,/27\.50|Place (?:pickup )?order|instant kitchen dispatch/i);
+ if(label!=='matching shop')assert.match(html,/Shop unavailable/);
  assert.equal(props.cart[0].quantity,1);
 });

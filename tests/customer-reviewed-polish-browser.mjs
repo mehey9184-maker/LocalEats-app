@@ -11,13 +11,13 @@ for(const width of [320,390,1440]){
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(base+'/tests/customer-reviewed-polish-fixture.html');
  await page.getByRole('heading',{name:'Explore local menus'}).waitFor();
- assert.equal(await page.getByText('Allow location on your device, then tap Check location to find pickup shops.',{exact:false}).count(),0);
+ assert.equal(await page.getByText('Allow location, then tap Check location.',{exact:false}).count(),0);
  assert.equal(await page.getByRole('button',{name:'Track',exact:true}).count(),1);
  const navLabel=await page.locator('#nav-tab-home > span').evaluate(e=>({weight:getComputedStyle(e).fontWeight,size:getComputedStyle(e).fontSize,font:getComputedStyle(e).fontFamily}));
  assert.ok(Number(navLabel.weight)>=600);assert.ok(parseFloat(navLabel.size)>=11);
  const widthCheck=()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth);assert.ok(await widthCheck());
  await page.screenshot({path:screenshots+'/home-'+width+'.png'});
- await page.getByRole('button',{name:'Discover',exact:true}).click();await page.getByRole('heading',{name:'Find something delicious'}).waitFor();
+ await page.getByRole('button',{name:'Discover',exact:true}).click();await page.getByRole('heading',{name:'Find your next meal'}).waitFor();
  assert.equal(await page.getByRole('button',{name:'Track',exact:true}).count(),0);
  assert.match(await page.locator('article').innerText(),/R 25.00/);assert.match(await page.locator('article').innerText(),/Location needed · Browse only/);
  assert.ok(await widthCheck());const card=await page.locator('article').boundingBox();assert.ok(card.width>=230);await page.screenshot({path:screenshots+'/discover-'+width+'.png'});

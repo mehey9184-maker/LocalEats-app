@@ -49,7 +49,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
     currentScreen === "order-tracking" || currentScreen === "order-history";
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-50 px-3 sm:px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2 bg-gradient-to-t from-slate-100/80 via-slate-100/40 to-transparent dark:from-slate-950/80 dark:via-slate-950/40 pointer-events-none flex flex-col items-center justify-end transition-all">
+    <div className="le-bottom-nav-shell fixed bottom-0 left-0 right-0 z-50 px-3 sm:px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2 bg-gradient-to-t from-slate-100/80 via-slate-100/40 to-transparent dark:from-slate-950/80 dark:via-slate-950/40 pointer-events-none flex flex-col items-center justify-end transition-all">
       <nav
         id="persistent-bottom-navigation"
         aria-label="Main navigation"
@@ -62,7 +62,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
           aria-label="Home"
           aria-current={currentScreen === "home" ? "page" : undefined}
           onClick={() => handleNavClick("home")}
-          className={`flex flex-col items-center justify-center flex-1 min-h-[48px] py-1 transition-all motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-orange-500 focus-visible:outline-offset-2 active:scale-95 motion-reduce:active:scale-100 cursor-pointer group ${
+          className={`flex flex-col items-center justify-center flex-1 min-h-[48px] py-1 transition-all motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-orange-500 focus-visible:outline-offset-2 active:scale-[0.98] motion-reduce:active:scale-100 cursor-pointer group ${
             currentScreen === "home"
               ? "text-orange-600 dark:text-orange-500 font-bold"
               : "text-slate-600 dark:text-slate-300 hover:text-slate-800 dark:hover:text-slate-200"
@@ -78,7 +78,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
             <motion.span className="flex items-center justify-center" aria-hidden="true"
               animate={reduceMotion ? undefined : (currentScreen === "home" ? {scale:1.12,y:-1} : {scale:1,y:0})}
               transition={{type:"spring",stiffness:370,damping:24}}>
-              <Home className="h-5 w-5" strokeWidth={currentScreen === "home" ? 2.5 : 2} fill={currentScreen === "home" ? "currentColor" : "none"}/>
+              <Home className="h-5 w-5" strokeWidth={currentScreen === "home" ? 2.5 : 2}/>
             </motion.span>
           </div>
           <span className="text-[11px] sm:text-xs font-semibold tracking-tight mt-0.5">
@@ -93,7 +93,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
           aria-label="Discover"
           aria-current={currentScreen === "discover" ? "page" : undefined}
           onClick={() => handleNavClick("discover")}
-          className={`flex flex-col items-center justify-center flex-1 min-h-[48px] py-1 transition-all motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-orange-500 focus-visible:outline-offset-2 active:scale-95 motion-reduce:active:scale-100 cursor-pointer group ${
+          className={`flex flex-col items-center justify-center flex-1 min-h-[48px] py-1 transition-all motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-orange-500 focus-visible:outline-offset-2 active:scale-[0.98] motion-reduce:active:scale-100 cursor-pointer group ${
             currentScreen === "discover"
               ? "text-orange-600 dark:text-orange-500 font-bold"
               : "text-slate-600 dark:text-slate-300 hover:text-slate-800 dark:hover:text-slate-200"
@@ -124,7 +124,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
           aria-label="Map"
           aria-current={currentScreen === "explore" ? "page" : undefined}
           onClick={() => handleNavClick("explore")}
-          className={`flex flex-col items-center justify-center flex-1 min-h-[48px] py-1 transition-all motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-orange-500 focus-visible:outline-offset-2 active:scale-95 motion-reduce:active:scale-100 cursor-pointer group ${
+          className={`flex flex-col items-center justify-center flex-1 min-h-[48px] py-1 transition-all motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-orange-500 focus-visible:outline-offset-2 active:scale-[0.98] motion-reduce:active:scale-100 cursor-pointer group ${
             currentScreen === "explore"
               ? "text-orange-600 dark:text-orange-500 font-bold"
               : "text-slate-600 dark:text-slate-300 hover:text-slate-800 dark:hover:text-slate-200"
@@ -155,13 +155,14 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
           aria-label={activeOrdersCount>0 ? `Orders, ${activeOrdersCount} active pickup${activeOrdersCount===1 ? "" : "s"}` : "Orders"}
           aria-current={isOrdersActive ? "page" : undefined}
           onClick={() => {
+            if (isOrdersActive) return;
             if (activeOrdersCount > 0) {
               handleNavClick("order-tracking");
             } else {
               handleNavClick("order-history");
             }
           }}
-          className={`flex flex-col items-center justify-center flex-1 min-h-[48px] py-1 transition-all motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-orange-500 focus-visible:outline-offset-2 active:scale-95 motion-reduce:active:scale-100 cursor-pointer group ${
+          className={`flex flex-col items-center justify-center flex-1 min-h-[48px] py-1 transition-all motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-orange-500 focus-visible:outline-offset-2 active:scale-[0.98] motion-reduce:active:scale-100 cursor-pointer group ${
             isOrdersActive
               ? "text-orange-600 dark:text-orange-500 font-bold"
               : "text-slate-600 dark:text-slate-300 hover:text-slate-800 dark:hover:text-slate-200"
@@ -208,7 +209,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
           aria-label="Profile"
           aria-current={currentScreen === "profile" ? "page" : undefined}
           onClick={() => handleNavClick("profile")}
-          className={`flex flex-col items-center justify-center flex-1 min-h-[48px] py-1 transition-all motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-orange-500 focus-visible:outline-offset-2 active:scale-95 motion-reduce:active:scale-100 cursor-pointer group ${
+          className={`flex flex-col items-center justify-center flex-1 min-h-[48px] py-1 transition-all motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-orange-500 focus-visible:outline-offset-2 active:scale-[0.98] motion-reduce:active:scale-100 cursor-pointer group ${
             currentScreen === "profile"
               ? "text-orange-600 dark:text-orange-500 font-bold"
               : "text-slate-600 dark:text-slate-300 hover:text-slate-800 dark:hover:text-slate-200"

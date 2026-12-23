@@ -25,3 +25,14 @@ test('navigation and Home guidance small labels use a clearer existing font weig
  assert.match(css,/font-size:13px;line-height:1.45;margin-top:3px;font-weight:500/);
  assert.match(profile,/text-xs font-medium text-slate-600 dark:text-slate-300/);
 });
+test('shop card uses bounded separate overlay columns and wraps long names',()=>{
+ assert.match(card,/right-\[calc\(50%\+4px\)\]/);
+ assert.match(card,/left-\[calc\(50%\+4px\)\]/);
+ assert.match(card,/\[overflow-wrap:anywhere\]">\{shop.name\}/);
+ assert.match(card,/grid-cols-\[minmax\(0,1fr\)_minmax\(0,1fr\)\]/);
+});
+test('meal names and prices occupy distinct columns and remain readable',()=>{
+ assert.match(discover,/grid-cols-\[minmax\(0,1fr\)_auto\] items-start gap-x-2/);
+ assert.match(discover,/text-right \[overflow-wrap:anywhere\] text-\[15px\]/);
+ assert.match(discover,/\[overflow-wrap:anywhere\]">\{item.name\}/);
+});

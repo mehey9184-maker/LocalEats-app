@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Store, UtensilsCrossed } from 'lucide-react';
+import { Store, UtensilsCrossed, ImageDown } from 'lucide-react';
 import {DATA_SAVER_CHANGE_EVENT,readDataSaverEnabled} from '../services/dataSaverPreference';
 
 interface BlurUpImageProps {
@@ -9,6 +9,8 @@ interface BlurUpImageProps {
   /** Optional explicit image fallback. Missing photos otherwise use honest branded artwork. */
   fallbackSrc?: string;
   fallbackKind?: 'shop' | 'food';
+  /** A labelled card already shows the shop name, so avoid duplicate wording. */
+  compactFallback?: boolean;
   blurHash?: string;
   aspectRatio?: string;
   /** Opt in only for the first visible Home shop image. */
@@ -24,6 +26,7 @@ export const BlurUpImage = ({
   className = "",
   fallbackSrc,
   fallbackKind = 'food',
+  compactFallback = false,
   priority = false,
   imageWidth = 600,
   dataSaverEnabled,
@@ -68,21 +71,22 @@ export const BlurUpImage = ({
 
   const showPlaceholder = !targetSrc || failed;
   const isShop = fallbackKind === 'shop';
+  const thumbnail = imageWidth === 160; // Tiny slots use an icon and accessible text, never clipped copy.
 
   return (
     <div className={`relative overflow-hidden bg-slate-100 dark:bg-slate-800 ${className}`}>
       {hideForData ? (
         <button
           type="button"
-          aria-label={`Load photo: ${alt}. Uses mobile data.`}
+          aria-label={`Load photo: ${alt}. Uses mobile data.`} title="Photo hidden to save data. Tap to load photo."
           onClick={event=>{event.preventDefault();event.stopPropagation();setRevealThisPhoto(true);}}
           className="absolute inset-0 flex h-full w-full flex-col items-center justify-center gap-2 bg-emerald-50 px-2 text-center text-emerald-950 focus-visible:outline-2 focus-visible:outline-orange-600 dark:bg-slate-800 dark:text-emerald-100"
         >
-          {fallbackKind==='shop'
+          {thumbnail ? <ImageDown aria-hidden="true" className="size-5"/> : fallbackKind==='shop'
             ? <Store aria-hidden="true" className="h-7 w-7" />
             : <UtensilsCrossed aria-hidden="true" className="h-7 w-7" />}
-          <span className="text-[11px] font-extrabold">Photo hidden to save data</span>
-          <span className="text-[10px] font-semibold underline">Tap to load photo</span>
+          <span className={thumbnail?"sr-only":"text-[11px] font-extrabold"}>Photo hidden to save data</span>
+          <span className={thumbnail?"sr-only":"text-[10px] font-semibold underline"}>Tap to load photo</span>
         </button>
       ) : showPlaceholder ? (
         <div
@@ -93,10 +97,10 @@ export const BlurUpImage = ({
           {isShop
             ? <Store aria-hidden="true" className="h-[32%] max-h-11 w-auto max-w-[45%] shrink-0" strokeWidth={1.75} />
             : <UtensilsCrossed aria-hidden="true" className="h-[35%] max-h-10 w-auto max-w-[45%] shrink-0" strokeWidth={1.75} />}
-          <span className="max-w-full px-1 text-center text-[10px] leading-tight font-bold line-clamp-2 break-words">
-            {isShop ? alt : 'No photo yet'}
+          {!thumbnail&&<><span className="max-w-full px-1 text-center text-[10px] leading-tight font-bold line-clamp-2 break-words">
+            {isShop && !compactFallback ? alt : 'No photo yet'}
           </span>
-          {isShop && <span className="max-w-full px-1 text-center text-[9px] leading-tight opacity-75">Photo coming soon</span>}
+          {isShop && !compactFallback && <span className="max-w-full px-1 text-center text-[9px] leading-tight opacity-75">Photo coming soon</span>}</>}
         </div>
       ) : (
         <>

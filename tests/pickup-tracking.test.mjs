@@ -26,7 +26,7 @@ test('Preparing and Ready use confirmed pickup facts and keep payment separate',
  const ready=render({orders:[{...order,status:'ready_for_pickup'}]});assert.match(ready,/Ready for pickup/);assert.match(ready,/Unpaid/);assert.doesNotMatch(ready,/driver|transfer|on the way/i);
 });
 test('stale statuses stay visible with recovery and mutations disabled',()=>{
- const html=render({error:true});assert.match(html,/last successful update/);assert.match(html,/Retry/);assert.match(html,/<button[^>]+disabled=""[^>]*>Cancel pickup/);
+ const html=render({error:true});assert.match(html,/Refresh failed. Showing last known status/);assert.match(html,/Retry/);assert.match(html,/<button[^>]+disabled=""[^>]*>Cancel pickup/);
 });
 test('guest, loading and empty states do not invent an order',()=>{
  const guest=render({signedIn:false,orders:null});assert.match(guest,/Sign in/);assert.doesNotMatch(guest,/Fixture kitchen/);

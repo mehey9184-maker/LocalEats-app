@@ -17,7 +17,7 @@ test('acknowledged pickup moves out of Tracking and a different ready pickup sta
  const history=renderToStaticMarkup(React.createElement(OrderHistoryScreen,{...props,readOrder:async()=>({}),onStoreInfo:noop,onTracking:noop,onViewPickup:noop}));
  assert.match(history,/aaaaaaaa/);assert.doesNotMatch(history,/bbbbbbbb/);
  assert.match(history,/Ready for pickup/);assert.match(history,/Unpaid · Pay at shop/);
- assert.match(history,/Reminder hidden on this device/);assert.doesNotMatch(history,/View pickup receipt/);
+ assert.match(history,/Reminder hidden on this device/);assert.doesNotMatch(history,/View (?:pickup )?receipt/);
 });
 test('a deliberately reopened acknowledged pickup remains inspectable without changing its status',()=>{
  const html=renderToStaticMarkup(React.createElement(PickupTrackingScreen,{...props,focusedOrderId:ready.id}));

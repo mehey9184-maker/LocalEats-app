@@ -90,7 +90,7 @@ function CustomerNotificationSettings({onEnable}: {onEnable: () => Promise<boole
   };
 
   return (
-    <section aria-label="Pickup notification settings" className="rounded-3xl border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-800 p-4 space-y-3">
+    <section aria-label="Pickup notification settings" className="le-radius-card rounded-3xl border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-800 p-4 space-y-3">
       <div className="flex items-center gap-3">
         <div className="p-2 rounded-xl bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400">
           <BellRing className="w-5 h-5" aria-hidden="true"/>
@@ -157,12 +157,12 @@ export function SettingsScreen({
             type="button"
             onClick={onBack}
             aria-label="Back to previous screen"
-            className="p-2 -ml-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+            className="min-h-11 min-w-11 grid place-items-center shrink-0 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div>
-            <h1 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <h1 className="le-customer-page-title text-slate-900 dark:text-white flex items-center gap-2">
               App Settings
             </h1>
             <p className="text-xs font-medium text-slate-600 dark:text-slate-300">Preferences and controls</p>
@@ -176,7 +176,7 @@ export function SettingsScreen({
           type="button"
           onClick={() => handleAction(onProfile)}
           aria-label={`Edit profile for ${displayName}`}
-          className="w-full text-left p-4 rounded-3xl focus-visible:outline-2 focus-visible:outline-orange-500 focus-visible:outline-offset-2 bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 shadow-sm flex items-center justify-between cursor-pointer hover:border-orange-300 dark:hover:border-orange-700 transition"
+          className="le-radius-card w-full text-left p-4 rounded-3xl focus-visible:outline-2 focus-visible:outline-orange-500 focus-visible:outline-offset-2 bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 shadow-sm flex items-center justify-between cursor-pointer hover:border-orange-300 dark:hover:border-orange-700 transition"
         >
           <div className="flex items-center gap-3.5">
             <LocalAvatarBadge uid={avatarUid} name={displayName}/>
@@ -197,7 +197,7 @@ export function SettingsScreen({
           <h2 className="text-xs font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2.5 px-1">
             Display & data
           </h2>
-          <div className="bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 rounded-3xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-700/50">
+          <div className="le-radius-card bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 rounded-3xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-700/50">
             {/* Dark Mode Toggle */}
             <div className="p-4 flex items-center justify-between">
               <div className="flex items-center gap-3">
@@ -283,7 +283,7 @@ export function SettingsScreen({
           <h2 className="text-xs font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2.5 px-1">
             Help & tools
           </h2>
-          <div className="bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 rounded-3xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-700/50">
+          <div className="le-radius-card bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 rounded-3xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-700/50">
             {onShopDashboard && (
               <button
                 onClick={() => handleAction(onShopDashboard)}
@@ -352,7 +352,7 @@ export function SettingsScreen({
           </div>
         </div>
 
-        <section className="rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4">
+        <section className="le-radius-card rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4">
           <h3 className="font-bold text-sm">Privacy & data choices</h3>
           <button type="button" onClick={()=>window.dispatchEvent(new Event("localeats_open_privacy_notice"))} className="block min-h-11 text-sm font-semibold text-orange-700 dark:text-orange-300">Review privacy information</button>
           <button type="button" onClick={()=>window.dispatchEvent(new Event("localeats_open_cookie_preferences"))} className="block min-h-11 text-sm font-semibold text-orange-700 dark:text-orange-300">Cookie preferences</button>
