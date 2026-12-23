@@ -1,5 +1,5 @@
-import {useMemo,useState} from "react";
-import {ArrowLeft,ArrowRight,Compass,MapPin,QrCode,Search,UtensilsCrossed} from "lucide-react";
+import {useDeferredValue,useMemo,useState} from "react";
+import {ArrowLeft,ArrowRight,ChevronLeft,ChevronRight,Compass,MapPin,QrCode,Search,UtensilsCrossed,X} from "lucide-react";
 import type {Shop} from "../types";
 import {discoverMeals} from "../services/customerDiscovery";
 import {isOutsidePickupArea,isWithinPickupArea} from "../services/pickupMapping";
@@ -9,41 +9,55 @@ import {BlurUpImage} from "../components/BlurUpImage";
 const PAGE_SIZE=12;
 interface Props {shops:Shop[];onHome:()=>void;onExplore:()=>void;onSelectShop:(id:string)=>void;onScanFlyer?:()=>void;isOnline:boolean;loadingShops:boolean}
 export function DiscoverMealsScreen({shops,onHome,onExplore,onSelectShop,onScanFlyer,isOnline,loadingShops}:Props){
- const [query,setQuery]=useState(""),[category,setCategory]=useState("All"),[limit,setLimit]=useState(PAGE_SIZE);
+ const [query,setQuery]=useState(""),[category,setCategory]=useState("All"),[budget,setBudget]=useState(false),[page,setPage]=useState(0);
+ const deferredQuery=useDeferredValue(query);
  const all=useMemo(()=>discoverMeals(shops,"","All"),[shops]);
  const categories=useMemo(()=>["All",...new Set(all.map(({item})=>item.category?.trim()||"Other"))],[all]);
  const selected=categories.includes(category)?category:"All";
- const found=useMemo(()=>discoverMeals(shops,query,selected),[shops,query,selected]);
+ const found=useMemo(()=>discoverMeals(shops,deferredQuery,selected).filter(({item})=>!budget||item.price<30),[shops,deferredQuery,selected,budget]);
+ const maxPage=Math.max(0,Math.ceil(found.length/PAGE_SIZE)-1),visiblePage=Math.min(page,maxPage);
+ const visibleMeals=found.slice(visiblePage*PAGE_SIZE,(visiblePage+1)*PAGE_SIZE);
+ const statusByShop=new Map([...new Set(visibleMeals.map(({shop})=>shop))].map(shop=>[shop.id,getShopStatus(shop)]));
+ const sectionClass="mx-auto max-w-5xl px-4 sm:px-6";
  return <div className="min-h-[100dvh] bg-[#f6f6f9] text-slate-900 dark:bg-slate-950 dark:text-white pb-40">
-  <header className="sticky top-0 z-30 border-b border-slate-200 bg-[#f6f6f9]/95 dark:border-slate-800 dark:bg-slate-950/95">
-   <div className="mx-auto flex max-w-5xl items-center gap-2 px-4 py-3">
-    <button type="button" aria-label="Back to Home" onClick={onHome} className="grid size-11 place-items-center rounded-xl text-orange-700 dark:text-orange-300"><ArrowLeft className="size-5"/></button>
-    <h1 className="flex-1 text-xl font-bold">Discover</h1>
-    {onScanFlyer&&<button type="button" onClick={onScanFlyer} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-orange-200 px-3 text-sm font-semibold text-orange-700 dark:text-orange-300"><QrCode className="size-5" aria-hidden="true"/>Scan menu</button>}
+  <header className="sticky top-0 z-30 border-b border-slate-200 bg-[#f6f6f9]/95 dark:border-slate-800 dark:bg-slate-950/95 backdrop-blur-md">
+   <div className={`${sectionClass} flex items-center gap-2 py-3`}>
+    <button type="button" aria-label="Back to Home" onClick={onHome} className="grid size-11 shrink-0 place-items-center rounded-xl text-orange-700 dark:text-orange-300 focus-visible:outline-2 focus-visible:outline-orange-600"><ArrowLeft className="size-5"/></button>
+    <h1 className="flex-1 text-xl font-bold tracking-tight">Discover</h1>
+    {onScanFlyer&&<button type="button" onClick={onScanFlyer} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-orange-200 bg-white px-3 text-sm font-semibold text-orange-700 dark:border-orange-900 dark:bg-slate-900 dark:text-orange-300 motion-safe:active:scale-[0.98]"><QrCode className="size-5" aria-hidden="true"/>Scan menu</button>}
    </div>
   </header>
-  <main className="mx-auto max-w-5xl space-y-5 px-4 py-6 sm:px-6">
-   <section className="space-y-2">
-    <div className="flex items-center gap-2 text-sm font-semibold text-orange-700 dark:text-orange-300"><Compass className="size-4" aria-hidden="true"/>Local flavor</div>
-    <h2 className="font-display text-2xl font-bold tracking-tight">Find something delicious</h2>
-    <p className="text-sm text-slate-600 dark:text-slate-300">Explore real meals from local kitchens. Open a menu when something catches your eye.</p>
+  <main className={`${sectionClass} space-y-5 py-5 sm:py-7`}>
+   <section className="relative overflow-hidden rounded-3xl border border-orange-100 bg-gradient-to-br from-orange-50 via-white to-white px-5 py-4 dark:border-orange-950 dark:from-orange-950/40 dark:via-slate-900 dark:to-slate-900 sm:px-6 sm:py-5">
+    <div className="flex items-center gap-2 text-xs font-semibold text-orange-700 dark:text-orange-300"><Compass className="size-4" aria-hidden="true"/>Local flavor</div>
+    <h2 className="font-display mt-2 text-[23px] sm:text-[26px] font-bold leading-tight tracking-tight">Find something delicious</h2>
+    <p className="mt-2 max-w-lg text-sm leading-relaxed text-slate-600 dark:text-slate-300">Find your next favorite meal from a local kitchen.</p>
    </section>
-   <label className="relative block"><Search aria-hidden="true" className="absolute left-3 top-3.5 size-5 text-slate-500"/><span className="sr-only">Search meals</span><input value={query} onChange={e=>{setQuery(e.target.value);setLimit(PAGE_SIZE);}} placeholder="Search meals or kitchens" className="min-h-12 w-full rounded-2xl border border-slate-200 bg-white pl-11 pr-4 text-sm focus:outline-2 focus:outline-orange-600 dark:border-slate-700 dark:bg-slate-900"/></label>
-   {categories.length>1&&<div aria-label="Meal categories" className="flex flex-wrap gap-2">{categories.map(value=><button type="button" key={value} aria-pressed={selected===value} onClick={()=>{setCategory(value);setLimit(PAGE_SIZE);}} className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${selected===value?"border-orange-300 bg-orange-100 text-orange-800 dark:border-orange-900 dark:bg-orange-950 dark:text-orange-200":"border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"}`}>{value}</button>)}</div>}
+   <div className="relative"><label className="block"><Search aria-hidden="true" className="absolute left-4 top-3.5 size-5 text-slate-500"/><span className="sr-only">Search meals</span><input value={query} onChange={e=>{setQuery(e.target.value);setPage(0);}} placeholder="Search meals or kitchens" className="min-h-12 w-full rounded-2xl border border-slate-200 bg-white pl-12 pr-12 text-sm focus:outline-2 focus:outline-orange-600 dark:border-slate-700 dark:bg-slate-900"/></label>
+   {query&&<button type="button" aria-label="Clear search" onClick={()=>{setQuery("");setPage(0)}} className="absolute right-0.5 top-0.5 grid size-11 place-items-center rounded-xl text-slate-600 dark:text-slate-300"><X className="size-4" aria-hidden="true"/></button>}</div>
+   {all.length>0&&<div aria-label="Meal filters" className="flex flex-wrap gap-2">
+     {categories.map(value=><button type="button" key={value} aria-pressed={selected===value} onClick={()=>{setCategory(value);setPage(0);}} className={`min-h-11 rounded-full border px-4 text-sm font-semibold motion-safe:transition-colors ${selected===value?"border-orange-300 bg-orange-100 text-orange-800 dark:border-orange-900 dark:bg-orange-950 dark:text-orange-200":"border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"}`}>{value}</button>)}
+     <button type="button" aria-pressed={budget} onClick={()=>{setBudget(v=>!v);setPage(0)}} className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${budget?"border-orange-300 bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-200":"border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"}`}>Under R30</button>
+   </div>}
    <section aria-label="Meals from local kitchens" className="space-y-3">
-    <div className="flex items-center justify-between gap-2"><h3 className="font-display text-lg font-bold">Meals from local kitchens</h3><span className="shrink-0 text-xs text-slate-600 dark:text-slate-300">{found.length} {found.length===1?"meal":"meals"}</span></div>
-    {!isOnline&&<p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">You are offline. Menus and prices must be confirmed when you reconnect.</p>}
-    {loadingShops&&!all.length?<p role="status" className="rounded-xl bg-white p-5 text-sm dark:bg-slate-900">Loading local meals…</p>:found.length===0?<div className="rounded-2xl border border-slate-200 bg-white p-6 text-center dark:border-slate-700 dark:bg-slate-900"><UtensilsCrossed className="mx-auto mb-3 size-8 text-orange-600"/><p className="font-bold">{all.length?"No matching meals":"No meals to explore yet"}</p><p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{all.length?"Try another search or category.":"Browse shops on Home or check back later."}</p>{all.length>0&&<button type="button" onClick={()=>{setQuery("");setCategory("All");setLimit(PAGE_SIZE);}} className="mt-3 min-h-11 text-sm font-semibold text-orange-700 dark:text-orange-300">Clear filters</button>}</div>:
-     <div className="grid grid-cols-1 gap-3 min-[370px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">{found.slice(0,limit).map(({shop,item})=>{
-      const status=getShopStatus(shop),outside=isOutsidePickupArea(shop),within=isWithinPickupArea(shop);
-      return <article key={shop.id+":"+item.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-       <BlurUpImage src={item.image} alt={item.name} imageWidth={320} className="aspect-[4/3] w-full"/>
-       <div className="space-y-2 p-3"><h4 className="font-display text-base font-bold leading-snug break-words">{item.name}</h4><p className="text-xs text-slate-600 dark:text-slate-300 break-words">{shop.name}</p><p className="font-bold tabular-nums">R {item.price.toFixed(2)}</p>
-       <p className="text-xs leading-snug text-slate-600 dark:text-slate-300">{outside?"Outside 4 km · Browse only":!within?"Location needed · Browse only":!status.isOpen?"Closed now · Browse only":"Open now"}</p>
-       <button type="button" onClick={()=>onSelectShop(shop.id)} className="flex min-h-11 w-full items-center justify-between gap-1 rounded-xl bg-orange-50 px-3 text-sm font-semibold text-orange-800 dark:bg-orange-950 dark:text-orange-200" aria-label={`View menu at ${shop.name} for ${item.name}`}>View menu<ArrowRight className="size-4 shrink-0" aria-hidden="true"/></button></div>
+    <div className="flex items-baseline justify-between gap-2"><h3 className="font-display text-lg font-bold">Explore meals</h3><span aria-live="polite" className="shrink-0 text-xs text-slate-600 dark:text-slate-300">{found.length} {found.length===1?"meal":"meals"}</span></div>
+    {!isOnline&&<p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">You are offline. Reconnect to confirm menus and prices.</p>}
+    {loadingShops&&!all.length?<p role="status" className="rounded-xl bg-white p-5 text-sm dark:bg-slate-900">Loading local meals…</p>:found.length===0?<div className="rounded-2xl border border-slate-200 bg-white p-6 text-center dark:border-slate-700 dark:bg-slate-900"><UtensilsCrossed className="mx-auto mb-3 size-8 text-orange-600"/><p className="font-bold">{all.length?"No matching meals":"No meals to explore yet"}</p><p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{all.length?"Try another search or change the filters.":"Browse shops on Home or check back later."}</p>{all.length>0&&<button type="button" onClick={()=>{setQuery("");setCategory("All");setBudget(false);setPage(0);}} className="mt-3 min-h-11 text-sm font-semibold text-orange-700 dark:text-orange-300">Clear filters</button>}</div>:
+     <div className="grid grid-cols-1 gap-3 min-[370px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">{visibleMeals.map(({shop,item})=>{
+      const status=statusByShop.get(shop.id),outside=isOutsidePickupArea(shop),within=isWithinPickupArea(shop);
+      const hoursKnown=!!shop.opening_time&&!!shop.closing_time;
+      const text=outside?"Outside 4 km · Browse only":!within?"Location needed · Browse only":status?.isOpen&&hoursKnown?"Open now":!hoursKnown?"Hours unavailable":"Closed now · Browse only";
+      return <article key={shop.id+":"+item.id} className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_2px_5px_rgba(15,23,42,0.06),0_8px_18px_rgba(15,23,42,0.035)] dark:border-slate-800 dark:bg-slate-900">
+       <BlurUpImage src={item.image} alt={item.name} imageWidth={320} className="aspect-[16/10] w-full min-[370px]:aspect-[4/3]"/>
+       <div className="flex flex-1 flex-col gap-2.5 p-3.5">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1"><h4 className="min-w-0 flex-1 basis-28 font-display text-[15px] font-bold leading-snug break-words">{item.name}</h4><p className="shrink-0 text-[15px] font-bold tabular-nums text-slate-900 dark:text-white">R {item.price.toFixed(2)}</p></div>
+        <p className="text-xs text-slate-600 dark:text-slate-300 break-words">{shop.name}</p>
+        <p className={`mt-auto inline-flex items-center gap-1.5 text-xs leading-snug ${within&&status?.isOpen&&hoursKnown?"text-emerald-800 dark:text-emerald-200":"text-slate-600 dark:text-slate-300"}`}><span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${within&&status?.isOpen&&hoursKnown?"bg-emerald-600":"bg-slate-400"}`}/>{text}</p>
+        <button type="button" onClick={()=>onSelectShop(shop.id)} className="flex min-h-11 w-full items-center justify-between gap-1 rounded-xl border border-orange-100 bg-orange-50 px-3 text-sm font-semibold text-orange-800 dark:border-orange-900 dark:bg-orange-950 dark:text-orange-200 motion-safe:active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-orange-600" aria-label={`View menu at ${shop.name} for ${item.name}`}>View menu<ArrowRight className="size-4 shrink-0" aria-hidden="true"/></button>
+       </div>
       </article>
      })}</div>}
-    {found.length>limit&&<button type="button" onClick={()=>setLimit(n=>n+PAGE_SIZE)} className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold dark:border-slate-700 dark:bg-slate-900">Show more meals</button>}
+    {maxPage>0&&<nav aria-label="Meal results pages" className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-2 dark:border-slate-700 dark:bg-slate-900"><button type="button" disabled={visiblePage===0} onClick={()=>setPage(visiblePage-1)} className="flex min-h-11 items-center gap-1 px-3 text-sm font-semibold disabled:opacity-40"><ChevronLeft aria-hidden="true" className="size-4"/>Previous</button><span className="text-xs text-slate-600 dark:text-slate-300">{visiblePage*PAGE_SIZE+1}–{Math.min(found.length,(visiblePage+1)*PAGE_SIZE)} of {found.length}</span><button type="button" disabled={visiblePage===maxPage} onClick={()=>setPage(visiblePage+1)} className="flex min-h-11 items-center gap-1 px-3 text-sm font-semibold text-orange-700 disabled:opacity-40 dark:text-orange-300">Next<ChevronRight aria-hidden="true" className="size-4"/></button></nav>}
    </section>
    <button type="button" onClick={onExplore} className="flex min-h-12 w-full items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-4 text-sm font-semibold dark:border-slate-700 dark:bg-slate-900"><span className="flex items-center gap-2"><MapPin className="size-5 text-orange-600"/>Find kitchens on the map</span><ArrowRight aria-hidden="true" className="size-4"/></button>
   </main>

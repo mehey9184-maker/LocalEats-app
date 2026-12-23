@@ -50,7 +50,7 @@ test('Discover initially renders twelve cards and no map, including honest brows
  const html=renderToStaticMarkup(React.createElement(DiscoverMealsScreen,{shops:[shop],onHome:()=>{},onExplore:()=>{},onSelectShop:()=>{},onScanFlyer:()=>{},loadingShops:false,isOnline:true}));
  assert.equal((html.match(/<article/g)||[]).length,12);
  assert.match(html,/40 meals/);
- assert.match(html,/Show more meals/);
+ assert.match(html,/Meal results pages/);assert.match(html,/1–12 of 40/);
  assert.match(html,/Location needed · Browse only/);
  assert.doesNotMatch(html,/Chef.s Selection|Leaflet|10% Off|Top Rated|Fresh/);
 });

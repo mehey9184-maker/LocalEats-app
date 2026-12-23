@@ -1,4 +1,4 @@
-import React, { useState, useRef, ChangeEvent, Suspense, lazy } from "react";
+import React, { useState, useRef, Suspense, lazy } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { UserProfile, NotificationState } from "../../types";
 import { SUPPORTED_CITIES, formatSAPhone, validateSAPhone } from "../../utils";
-import { getAvatarUrl, uploadAvatar } from "../../utils/imageUtils";
+import {LocalAvatarPicker} from "../../components/LocalAvatar";
 // These are only displayed during precise-location editing. Retain the existing
 // Suspense placeholders and original map controls without eager Leaflet loading.
 const AddressSearch = lazy(() => import("../../components/MapComponents").then(({AddressSearch}) => ({default:AddressSearch})));
@@ -22,6 +22,7 @@ import { WidgetErrorBoundary } from "../../components/WidgetErrorBoundary";
 
 export interface CompleteProfileScreenProps {
   userProfile: UserProfile;
+  avatarUid?:string;
   onBack: () => void;
   onSave: (data: Partial<UserProfile>) => void;
   setNotification: (n: NotificationState) => void;
@@ -29,6 +30,7 @@ export interface CompleteProfileScreenProps {
 
 export function CompleteProfileScreen({
   userProfile,
+  avatarUid,
   onBack,
   onSave,
   setNotification,
@@ -45,11 +47,7 @@ export function CompleteProfileScreen({
     userProfile.longitude
   );
 
-  const [uploading, setUploading] = useState(false);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const cameraInputRef = useRef<HTMLInputElement>(null);
   const fullNameRef = useRef<HTMLInputElement>(null);
   const [formErrors, setFormErrors] = useState<{ fullName?: string }>({});
 
@@ -78,76 +76,6 @@ export function CompleteProfileScreen({
     }
   };
 
-  const handleUpload = async (event: ChangeEvent<HTMLInputElement>) => {
-    try {
-      if (!event.target.files || event.target.files.length === 0) {
-        return;
-      }
-      const file = event.target.files[0];
-
-      if (!file.type.startsWith("image/")) {
-        setNotification({
-          message: "Please select a valid image file.",
-          type: "error",
-        });
-        return;
-      }
-
-      setUploading(true);
-      setNotification({
-        message: "Compressing photo to <200KB and uploading to Supabase Storage...",
-        type: "info",
-      });
-      const localPreviewUrl = URL.createObjectURL(file);
-      setPreviewUrl(localPreviewUrl);
-
-      const publicUrl = await uploadAvatar(file, userProfile.id);
-
-      onSave({ photoURL: publicUrl });
-      setNotification({
-        message: "Profile picture uploaded & saved to Supabase (<200KB)!",
-        type: "success",
-      });
-      setPreviewUrl(null);
-      URL.revokeObjectURL(localPreviewUrl);
-    } catch (error: any) {
-      console.error("Error uploading avatar:", error);
-      let errorMsg =
-        "Something went wrong uploading your photo. Please try again.";
-      if (
-        error.message === "NETWORK_TIMEOUT" ||
-        error.message === "NETWORK_ERROR"
-      )
-        errorMsg = "Network error. Please check your connection and try again.";
-      else if (error.message === "BUCKET_NOT_FOUND")
-        errorMsg = "Storage is not configured yet. Please try again later.";
-
-      setNotification({ message: errorMsg, type: "error" });
-      setPreviewUrl(null);
-    } finally {
-      setUploading(false);
-      if (event.target) event.target.value = "";
-    }
-  };
-
-  const handleCameraClick = async () => {
-    try {
-      await navigator.mediaDevices.getUserMedia({ video: true });
-      cameraInputRef.current?.click();
-    } catch (err) {
-      setNotification({
-        message:
-          "Camera permission denied. Please allow camera access in your device settings.",
-        type: "error",
-      });
-    }
-  };
-
-  const handleDeletePhoto = () => {
-    onSave({ photoURL: "" });
-    setPreviewUrl(null);
-  };
-
   return (
     <div className="bg-white dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100 min-h-[100dvh] flex flex-col">
       <div className="flex-1 flex flex-col w-full max-w-screen-xl mx-auto overflow-x-hidden pb-24 relative">
@@ -164,84 +92,9 @@ export function CompleteProfileScreen({
           </h2>
         </div>
 
-        {/* Profile Photo Section */}
-        <div className="flex p-8 max-w-md mx-auto w-full">
-          <input
-            type="file"
-            accept="image/*"
-            onChange={handleUpload}
-            disabled={uploading}
-            ref={fileInputRef}
-            className="hidden"
-          />
-          <input
-            type="file"
-            accept="image/*"
-            capture="user"
-            onChange={handleUpload}
-            disabled={uploading}
-            ref={cameraInputRef}
-            className="hidden"
-          />
-          <div className="flex w-full flex-col gap-6 items-center">
-            <div className="flex gap-4 flex-col items-center group">
-              <div className="relative w-full max-w-[100vw] overflow-x-hidden">
-                <div className="bg-primary/5 dark:bg-primary/10 aspect-square rounded-full min-h-32 w-32 border-2 border-dashed border-primary/30 flex items-center justify-center overflow-hidden transition-all group-hover:border-primary/60 relative">
-                  <img
-                    src={
-                      previewUrl ||
-                      userProfile.photoURL ||
-                      getAvatarUrl(userProfile.fullName)
-                    }
-                    alt="Profile Picture"
-                    onError={(event) => { event.currentTarget.src = getAvatarUrl(fullName); }}
-                    className="w-full h-full object-cover absolute inset-0"
-                    referrerPolicy="no-referrer"
-                  />
-                  {uploading && (
-                    <div className="absolute inset-0 bg-black/40 flex items-center justify-center z-10">
-                      <Loader2 className="w-8 h-8 text-white animate-spin" />
-                    </div>
-                  )}
-                  {!previewUrl && !userProfile.photoURL && !uploading && (
-                    <User className="w-12 h-12 text-slate-300 dark:text-slate-700 absolute z-0" />
-                  )}
-                </div>
-                <div className="absolute -bottom-2 w-full flex justify-center gap-2">
-                  <button
-                    onClick={() => fileInputRef.current?.click()}
-                    className="bg-primary text-white rounded-full p-2 border-4 border-white dark:border-[#1a110c] shadow-lg cursor-pointer hover:scale-110 active:scale-95 transition-all"
-                    title="Upload Photo"
-                  >
-                    <Upload className="w-4 h-4 text-white" />
-                  </button>
-                  <button
-                    onClick={handleCameraClick}
-                    className="bg-primary text-white rounded-full p-2 border-4 border-white dark:border-[#1a110c] shadow-lg cursor-pointer hover:scale-110 active:scale-95 transition-all"
-                    title="Take Photo"
-                  >
-                    <Camera className="w-4 h-4 text-white" />
-                  </button>
-                </div>
-              </div>
-              <div className="text-center space-y-1">
-                {(userProfile.photoURL || previewUrl) && (
-                  <button
-                    onClick={handleDeletePhoto}
-                    className="text-sm font-bold text-rose-500 hover:text-rose-600 transition-colors"
-                  >
-                    Remove Photo
-                  </button>
-                )}
-                <p className="text-slate-900 dark:text-slate-100 text-xl font-bold tracking-tight">
-                  {fullName || "Your Name"}
-                </p>
-                <p className="text-slate-500 dark:text-slate-400 text-[13px] max-w-[240px]">
-                  Improve your profile by adding a clear photo
-                </p>
-              </div>
-            </div>
-          </div>
+        <div className="max-w-md mx-auto w-full px-6 py-6 space-y-3 text-center">
+          <LocalAvatarPicker uid={avatarUid} name={fullName}/>
+          <p className="font-bold text-lg">{fullName || "Your name"}</p>
         </div>
 
         {/* Form Fields */}

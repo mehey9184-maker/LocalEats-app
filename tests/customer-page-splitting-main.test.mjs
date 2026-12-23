@@ -40,7 +40,8 @@ test("pickup remains review-only and map discovery plus QR and cropper lazy path
   assert.match(app,/const visibleShops=currentCatalogKey===displayedCatalogKeyRef\.current/);
   assert.match(app,/<ShopCard\b/);
   assert.match(app,/<MenuItemCard\b/);
-  assert.match(app,/const DeferredProfileCropper = lazy\(/);
+  assert.doesNotMatch(app,/react-easy-crop/);
+  assert.match(app,/<LocalAvatarPicker/);
   assert.match(app,/await import\("html5-qrcode"\)/);
   // The MapContainer stays in the deferred map module instead of forcing Leaflet
   // into the initial Home/Discover JavaScript bundle.

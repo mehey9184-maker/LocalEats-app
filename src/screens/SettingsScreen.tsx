@@ -16,9 +16,11 @@ import {
   Info,
 } from "lucide-react";
 import { UserProfile } from "../types";
+import { LocalAvatarBadge } from "../components/LocalAvatar";
 
 interface SettingsScreenProps {
   userProfile: UserProfile;
+  avatarUid?:string;
   setUserProfile?: (profile: any) => void;
   forcedTheme?: string;
   onSetForcedTheme?: (theme: any) => void;
@@ -113,6 +115,7 @@ function CustomerNotificationSettings({onEnable}: {onEnable: () => Promise<boole
 
 export function SettingsScreen({
   userProfile,
+  avatarUid,
   onBack,
   onLogout,
   onProfile,
@@ -171,9 +174,7 @@ export function SettingsScreen({
           className="w-full text-left p-4 rounded-3xl focus-visible:outline-2 focus-visible:outline-orange-500 focus-visible:outline-offset-2 bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 shadow-sm flex items-center justify-between cursor-pointer hover:border-orange-300 dark:hover:border-orange-700 transition"
         >
           <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-orange-100 dark:bg-orange-950/50 text-orange-600 dark:text-orange-400 flex items-center justify-center font-bold text-lg">
-              {displayName[0]?.toUpperCase() || <User className="w-6 h-6" />}
-            </div>
+            <LocalAvatarBadge uid={avatarUid} name={displayName}/>
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                 {displayName}

@@ -21,18 +21,12 @@ test("QR scanner is loaded only while optional scanner modal is open",()=>{
   assert.match(modal,/manualCode\.trim\(\)/);
 });
 
-test("profile editor is lazy and preserves the existing cropper behavior",()=>{
-  assert.doesNotMatch(app,/import Cropper from "react-easy-crop"/);
-  assert.match(app,/const DeferredProfileCropper = lazy\(\(\) => import\("react-easy-crop"\)\)/);
-  const cropBlock=app.slice(app.indexOf("{/* Cropper Modal */}"),app.indexOf("{/* Cropper Modal */}")+1800);
-  assert.match(cropBlock,/showCropper && imageToCrop/);
-  assert.match(cropBlock,/<Suspense fallback=/);
-  assert.match(cropBlock,/<DeferredProfileCropper/);
-  for(const prop of ["image","crop","zoom","aspect","cropShape","showGrid","onCropChange","onZoomChange","onCropComplete"])
-    assert.match(cropBlock,new RegExp("\\b"+prop+"="));
-  assert.match(cropBlock,/<\/Suspense>/);
+test("pickup profile no longer loads image cropper, camera or upload code",()=>{
+  assert.doesNotMatch(app,/react-easy-crop|<DeferredProfileCropper|showCropper && imageToCrop/);
+  const block=app.slice(app.indexOf("function ProfileScreen("),app.indexOf("const QuantityModal"));
+  assert.match(block,/<LocalAvatarPicker/);
+  assert.doesNotMatch(block,/type="file"|getUserMedia|uploadAvatar/);
 });
-
 test("shop UI and safety gates remain untouched by optional module delivery",()=>{
   assert.match(app,/readPickupCatalog\(userLocation/);
   assert.match(app,/const sameLocation=!!key && key===displayedCatalogKeyRef\.current/);
