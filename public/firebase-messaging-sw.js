@@ -42,7 +42,7 @@ self.addEventListener('push', event => {
 function showPickupReady(eventId) {
   return self.registration.showNotification('Your kota is ready for collection', {
     body:'Open LocalEats to check your order. Pay at the shop before collection.',
-    icon:'/logo.png',badge:'/logo.png',
+    icon:'/notification-icon.png',badge:'/notification-badge.png',
     tag:'localeats-pickup-'+eventId.slice(0,80),renotify:false,
     data:{type:'pickup_ready'},
   });
