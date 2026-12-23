@@ -6,18 +6,19 @@ const {OrderHistoryScreen}=await load('src/screens/OrderHistoryScreen.tsx');
 const noop=()=>{};
 const ready={id:'aaaaaaaa-1111',shop_id:'shop',user_id:'customer',delivery_type:'collection',status:'ready_for_pickup',revision:2,payment_status:'unpaid',total_price:25,items:[{name:'Kota',quantity:1}]};
 const props={signedIn:true,orders:[ready,{...ready,id:'bbbbbbbb-2222'}],error:false,refreshing:false,shops:[{id:'shop',name:'Example shop'}],changesEnabled:false,hasPendingCancellation:()=>false,onCancel:async()=>{},onBack:noop,onRetry:noop,onHistory:noop,onSignIn:noop,onBrowse:noop,onReadyReminder:()=>true,isReadyAcknowledged:id=>id===ready.id};
-test('acknowledged pickup moves out of Tracking and a different ready pickup stays actionable',()=>{
+test('acknowledged pickup folds in Tracking and a different ready pickup stays actionable',()=>{
  const html=renderToStaticMarkup(React.createElement(PickupTrackingScreen,props));
- assert.doesNotMatch(html,/Order #aaaaaaaa/);
+ assert.match(html,/Order #aaaaaaaa/);assert.match(html,/Reminder hidden/);
  assert.match(html,/Order #bbbbbbbb/);
  assert.equal((html.match(/aria-label="Pickup progress"/g)||[]).length,1);
- assert.equal((html.match(/Unpaid · Pay at shop/g)||[]).length,1);
+ assert.equal((html.match(/Unpaid · Pay at shop/g)||[]).length,2);
  assert.match(html,/Got it/);
  assert.match(html,/Pickup order views/);
  const history=renderToStaticMarkup(React.createElement(OrderHistoryScreen,{...props,readOrder:async()=>({}),onStoreInfo:noop,onTracking:noop,onViewPickup:noop}));
- assert.match(history,/aaaaaaaa/);assert.doesNotMatch(history,/bbbbbbbb/);
- assert.match(history,/Ready for pickup/);assert.match(history,/Unpaid · Pay at shop/);
- assert.match(history,/Reminder hidden on this device/);assert.doesNotMatch(history,/View (?:pickup )?receipt/);
+ assert.doesNotMatch(history,/aaaaaaaa|bbbbbbbb/);
+ assert.match(history,/No history yet/);assert.doesNotMatch(history,/View (?:pickup )?receipt/);
+ const completed=renderToStaticMarkup(React.createElement(OrderHistoryScreen,{...props,orders:[{...ready,status:"collected",payment_status:"paid"},props.orders[1]],readOrder:async()=>({}),onStoreInfo:noop,onTracking:noop,onViewPickup:noop}));
+ assert.match(completed,/aaaaaaaa/);assert.doesNotMatch(completed,/bbbbbbbb/);assert.match(completed,/Collected/);assert.match(completed,/Paid at shop/);
 });
 test('a deliberately reopened acknowledged pickup remains inspectable without changing its status',()=>{
  const html=renderToStaticMarkup(React.createElement(PickupTrackingScreen,{...props,focusedOrderId:ready.id}));

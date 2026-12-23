@@ -5,7 +5,7 @@ import type {PickupOrder} from '../pickup/client';
 import type {Shop} from '../types';
 import {requireRealLocation} from '../services/pickupMapping';
 import {PickupOrderTabs} from '../components/PickupOrderTabs';
-import {trackingPickups,isAcknowledgedReady} from '../services/pickupOrderViews';
+import {trackingPickups} from '../services/pickupOrderViews';
 
 interface Props {
  signedIn:boolean; orders:PickupOrder[]|null; error:boolean; refreshing:boolean; shops:Shop[];
@@ -34,11 +34,11 @@ export function PickupTrackingScreen(props:Props){
  const [focusFolded,setFocusFolded]=useState<string|null>(null);
  const foldedButton=useRef<HTMLButtonElement|null>(null);
  useEffect(()=>{if(focusFolded&&foldedButton.current){foldedButton.current.focus({preventScroll:true});setFocusFolded(null);}},[focusFolded]);
- const [justMovedId,setJustMovedId]=useState<string|null>(null);
- const movedNotice=useRef<HTMLParagraphElement|null>(null);
- const active=trackingPickups(orders,props.isReadyAcknowledged,props.focusedOrderId,justMovedId);
- const hasHiddenReady=(orders??[]).some(order=>isAcknowledgedReady(order,props.isReadyAcknowledged));
- useEffect(()=>{if(justMovedId)movedNotice.current?.focus({preventScroll:true});},[justMovedId]);
+ const [justAcknowledgedId,setJustAcknowledgedId]=useState<string|null>(null);
+ const ackNotice=useRef<HTMLParagraphElement|null>(null);
+ const active=trackingPickups(orders);
+
+ useEffect(()=>{if(justAcknowledgedId)ackNotice.current?.focus({preventScroll:true});},[justAcknowledgedId]);
  const focusAvailable=active.some(order=>order.id===props.focusedOrderId);
  useEffect(()=>{
   if(focusAvailable) focusedOrder.current?.focus();
@@ -59,13 +59,13 @@ export function PickupTrackingScreen(props:Props){
    </div><PickupOrderTabs active="tracking" onTracking={()=>{}} onHistory={onHistory}/>
   </header>
   <main className="max-w-2xl mx-auto px-4 py-3 sm:px-6 space-y-4">
-   {justMovedId&&<p ref={movedNotice} tabIndex={-1} role="status" aria-live="polite" className="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 p-3 text-sm text-emerald-900 dark:text-emerald-200">Reminder moved to History. Collect and pay if unpaid.</p>}
+   {justAcknowledgedId&&active.some(o=>o.id===justAcknowledgedId)&&<p ref={ackNotice} tabIndex={-1} role="status" aria-live="polite" className="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 p-3 text-sm text-emerald-900 dark:text-emerald-200">Reminder hidden. Your pickup is still in Tracking.</p>}
    {notice&&<p role="status" className="rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-900">{notice}</p>}
    {actionError&&<p role="alert" className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">{actionError}</p>}
    {signedIn&&error&&<div className="rounded-2xl border border-amber-200 p-4"><p role="status" className="text-sm">{orders?.length?'Refresh failed. Showing last known status.':'Couldn’t load orders.'}</p><button type="button" onClick={onRetry} disabled={refreshing} className="mt-2 min-h-[44px] px-4 rounded-xl border border-slate-300 disabled:opacity-50">{refreshing?'Retrying…':'Retry'}</button></div>}
    {!signedIn?<section className="py-8 text-center"><h2 className="font-bold">Sign in to track your pickup</h2><button type="button" onClick={onSignIn} className="mt-4 min-h-[44px] px-6 rounded-xl bg-orange-600 text-white font-bold">Sign in</button></section>
    :orders===null&&!error?<div role="status" aria-label="Loading pickup orders" className="space-y-4">{[1,2].map(n=><div key={n} className="h-64 rounded-3xl border border-slate-200 bg-white dark:bg-slate-800 motion-safe:animate-pulse"/>)}</div>
-   :!error&&active.length===0?<section className="py-8 text-center"><ShoppingBag className="w-12 h-12 mx-auto text-orange-500"/><h2 className="mt-4 font-bold">{hasHiddenReady?"No new pickup actions":"No active pickups"}</h2>{hasHiddenReady&&<p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Awaiting collection. See History.</p>}<button type="button" onClick={onBrowse} className="mt-4 min-h-[44px] px-6 rounded-xl bg-orange-600 text-white font-bold">Browse shops</button></section>
+   :!error&&active.length===0?<section className="py-8 text-center"><ShoppingBag className="w-12 h-12 mx-auto text-orange-500"/><h2 className="mt-4 font-bold">No active pickups</h2><button type="button" onClick={onBrowse} className="mt-4 min-h-[44px] px-6 rounded-xl bg-orange-600 text-white font-bold">Browse shops</button></section>
    :active.map(order=>{
     const shop=shops.find(s=>s.id===order.shop_id),index=stages.findIndex(s=>s.status===order.status);
     const pending=props.hasPendingCancellation(order),canCancel=order.status==='pending'||pending;
@@ -108,7 +108,7 @@ export function PickupTrackingScreen(props:Props){
         <div className="flex flex-wrap gap-2">
          {props.onReadyReminder && (acknowledged
           ? <button type="button" aria-expanded="true" onClick={()=>{setExpandedAcknowledged(null);setFocusFolded(order.id);}} className={`min-h-[44px] flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-600 px-3 text-[14px] font-semibold ${actionFeedback}`}><Check aria-hidden="true" className="w-4 h-4"/>Reminder hidden<ChevronUp aria-hidden="true" className="w-4 h-4"/></button>
-          : <button type="button" onClick={()=>{const result=props.onReadyReminder?.(order.id,'acknowledge',{inlineFeedback:true});if(result!==false){setExpandedAcknowledged(null);setJustMovedId(order.id);}}}
+          : <button type="button" onClick={()=>{const result=props.onReadyReminder?.(order.id,'acknowledge',{inlineFeedback:true});if(result!==false){setExpandedAcknowledged(null);setJustAcknowledgedId(order.id);}}}
             className={`le-polish-primary min-h-[44px] flex-1 inline-flex items-center justify-center gap-2 bg-[#c2410c] hover:bg-orange-800 text-white px-4 rounded-xl text-[14px] font-semibold transition-transform duration-150 motion-safe:active:scale-[0.98] motion-reduce:transition-none ${actionFeedback}`}><Check aria-hidden="true" className="size-4"/>Got it</button>)}
          {directions && <a href={directions} target="_blank" rel="noopener noreferrer" aria-label="Get directions" className={`min-h-[44px] flex-1 inline-flex items-center justify-center whitespace-nowrap gap-1.5 px-3 rounded-xl border border-slate-300 dark:border-slate-600 text-[14px] font-semibold ${actionFeedback}`}><MapPin aria-hidden="true" className="size-4"/>Directions</a>}
         </div>
