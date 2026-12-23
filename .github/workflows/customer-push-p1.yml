@@ -11,6 +11,10 @@ on:
       - 'public/pwa-icon-*.png'
       - 'public/notification-badge.png'
       - 'src/services/notificationDataSaver.ts'
+      - 'src/services/pickupReminder.ts'
+      - 'src/services/pickupMealReview.ts'
+      - 'tests/pickup-timing-boundary.test.mjs'
+      - 'tests/pickup-notification-policy.test.mjs'
       - '.github/workflows/customer-push-p1.yml'
   workflow_dispatch:
 permissions:
@@ -31,6 +35,8 @@ jobs:
           cache: npm
       - name: Test isolated push worker, token and reconnect contracts
         run: node --test tests/customer-push-p1.test.mjs tests/notification-branding.test.mjs
+      - name: Check verified reminder and rating time boundaries
+        run: node --experimental-strip-types --test tests/pickup-timing-boundary.test.mjs tests/pickup-notification-policy.test.mjs tests/pickup-meal-review.test.mjs
       - name: Validate Customer types and Production-safe build
         run: |
           npm ci --no-audit --no-fund

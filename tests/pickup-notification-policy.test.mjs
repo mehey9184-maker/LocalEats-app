@@ -6,9 +6,9 @@ import {pickupReminderDue, schedulePickupReminder} from "../src/services/pickupR
 const minute = 60_000;
 const readyAt = 1_000_000;
 
-test("a verified Ready event allows one automatic reminder after 12 minutes", () => {
-  assert.equal(pickupReminderDue({}, readyAt, readyAt + 12 * minute - 1), false);
-  assert.equal(pickupReminderDue({}, readyAt, readyAt + 12 * minute), true);
+test("a verified Ready event allows one automatic reminder after 10 minutes", () => {
+  assert.equal(pickupReminderDue({}, readyAt, readyAt + 10 * minute - 1), false);
+  assert.equal(pickupReminderDue({}, readyAt, readyAt + 10 * minute), true);
   assert.equal(pickupReminderDue({automaticShown:true}, readyAt, readyAt + 13 * minute), false);
   assert.equal(pickupReminderDue({acknowledged:true}, readyAt, readyAt + 13 * minute), false);
   assert.equal(pickupReminderDue({}, undefined, readyAt + 13 * minute), false);

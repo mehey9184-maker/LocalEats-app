@@ -7,7 +7,7 @@ try{
   await c.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():(outbound++,r.abort()));
   const p=await c.newPage();await p.goto('http://127.0.0.1:'+s.httpServer.address().port+'/tests/pickup-meal-review-fixture.html');
   const btn=name=>p.getByRole('button',{name,exact:true}),dialog=p.getByRole('dialog');
-  const collect=async()=>{await btn('Simulate paid & collected').click();assert.equal(await dialog.count(),0);await btn('Advance 15 min').click();assert.equal(await dialog.count(),0);await btn('Advance 5 min').click();await dialog.waitFor();};
+  const collect=async()=>{await btn('Simulate paid & collected').click();assert.equal(await dialog.count(),0);await btn('Advance 5 min').click();assert.equal(await dialog.count(),0);await btn('Advance 5 min').click();assert.equal(await dialog.count(),0);await btn('Advance 5 min').click();await dialog.waitFor();};
   await collect();
   assert.ok(await p.getByText('Rate My-Kota (example shop).',{exact:true}).isVisible());
   assert.equal(await btn('Rate meal').count(),0);assert.equal(await btn('Rate 4 stars').getAttribute('aria-pressed'),'false');
