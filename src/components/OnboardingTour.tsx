@@ -88,7 +88,7 @@ export function OnboardingTour({isOpen,onComplete,onSkip}:{isOpen:boolean;onComp
               id="btn-close-onboarding-guide"
               onClick={onSkip}
               aria-label="Close guide"
-              className="absolute top-3 right-3.5 z-10 w-8 h-8 rounded-full bg-black/30 hover:bg-black/45 backdrop-blur-md text-white flex items-center justify-center transition-all cursor-pointer active:scale-90"
+              className="absolute top-3 right-3.5 z-10 w-8 h-8 rounded-full bg-black/30 hover:bg-black/45 backdrop-blur-md text-white flex items-center justify-center transition-all cursor-pointer active:scale-[0.98]"
             >
               <X className="w-4 h-4" />
             </button>

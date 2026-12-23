@@ -171,7 +171,7 @@ export function ShopChatModal({ isOpen, onClose, shop }: ShopChatModalProps) {
 
               <button
                 onClick={onClose}
-                className="w-9 h-9 flex items-center justify-center bg-white/10 hover:bg-white/20 text-white rounded-full transition-all active:scale-90 cursor-pointer"
+                className="w-9 h-9 flex items-center justify-center bg-white/10 hover:bg-white/20 text-white rounded-full transition-all active:scale-[0.98] cursor-pointer"
                 title="Close Chat"
               >
                 <X className="w-5 h-5" />
@@ -187,7 +187,7 @@ export function ShopChatModal({ isOpen, onClose, shop }: ShopChatModalProps) {
                 <button
                   key={idx}
                   onClick={() => handleSendMessage(prompt)}
-                  className="px-3 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700/60 rounded-full text-[11px] font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap hover:bg-orange-50 dark:hover:bg-orange-950/30 hover:border-orange-300 dark:hover:border-orange-700 transition-all cursor-pointer shrink-0 active:scale-95 shadow-sm"
+                  className="px-3 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700/60 rounded-full text-[11px] font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap hover:bg-orange-50 dark:hover:bg-orange-950/30 hover:border-orange-300 dark:hover:border-orange-700 transition-all cursor-pointer shrink-0 active:scale-[0.98] shadow-sm"
                 >
                   {prompt}
                 </button>
@@ -253,7 +253,7 @@ export function ShopChatModal({ isOpen, onClose, shop }: ShopChatModalProps) {
               <button
                 type="submit"
                 disabled={!inputText.trim() || isTyping}
-                className="w-10 h-10 bg-orange-600 hover:bg-orange-700 disabled:bg-slate-300 dark:disabled:bg-slate-800 text-white rounded-full flex items-center justify-center transition-all cursor-pointer disabled:cursor-not-allowed shrink-0 shadow-md shadow-orange-600/20 active:scale-95"
+                className="w-10 h-10 bg-orange-600 hover:bg-orange-700 disabled:bg-slate-300 dark:disabled:bg-slate-800 text-white rounded-full flex items-center justify-center transition-all cursor-pointer disabled:cursor-not-allowed shrink-0 shadow-md shadow-orange-600/20 active:scale-[0.98]"
                 title="Send Message"
               >
                 <Send className="w-4 h-4 ml-0.5" />

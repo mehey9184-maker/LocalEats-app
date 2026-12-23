@@ -186,7 +186,7 @@ export function InteractiveTour({isActive,onComplete,onSkip}:{isActive:boolean;o
                 id="btn-close-interactive-guide"
                 onClick={onSkip}
                 aria-label="Close guide"
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-white rounded-full p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all cursor-pointer active:scale-95"
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-white rounded-full p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all cursor-pointer active:scale-[0.98]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -242,7 +242,7 @@ export function InteractiveTour({isActive,onComplete,onSkip}:{isActive:boolean;o
                     id="btn-back-interactive-guide"
                     onClick={handleBack}
                     aria-label="Previous step"
-                    className="p-2.5 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl transition-all border border-slate-100 dark:border-slate-700 cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center active:scale-95"
+                    className="p-2.5 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl transition-all border border-slate-100 dark:border-slate-700 cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center active:scale-[0.98]"
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
@@ -252,7 +252,7 @@ export function InteractiveTour({isActive,onComplete,onSkip}:{isActive:boolean;o
                   type="button"
                   id="btn-next-interactive-guide"
                   onClick={handleNext}
-                  className="px-4 py-2.5 bg-orange-600 hover:bg-orange-700 text-white rounded-xl text-xs font-extrabold uppercase tracking-wider transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer shadow-lg shadow-orange-600/15 min-h-[44px]"
+                  className="px-4 py-2.5 bg-orange-600 hover:bg-orange-700 text-white rounded-xl text-xs font-extrabold uppercase tracking-wider transition-all active:scale-[0.98] flex items-center gap-1.5 cursor-pointer shadow-lg shadow-orange-600/15 min-h-[44px]"
                 >
                   {currentStep === INTERACTIVE_TOUR_STEPS.length - 1 ? 'Finish' : 'Got it'}
                   <ChevronRight className="w-3.5 h-3.5" />

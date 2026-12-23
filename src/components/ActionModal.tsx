@@ -145,7 +145,7 @@ export const ModalContent = ({
                     onClose();
                     if (act.onClick) act.onClick();
                   }}
-                  className={`w-full py-3.5 px-4 font-bold rounded-2xl transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2 text-sm ${
+                  className={`w-full py-3.5 px-4 font-bold rounded-2xl transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 text-sm ${
                     isPrimary
                       ? "bg-orange-600 hover:bg-orange-700 text-white shadow-lg shadow-orange-600/20"
                       : isOutline
@@ -173,7 +173,7 @@ export const ModalContent = ({
                 }
                 onClose();
               }}
-              className="w-full py-3.5 bg-orange-600 hover:bg-orange-700 text-white font-black text-sm uppercase tracking-wider rounded-2xl shadow-lg shadow-orange-600/20 transition-all active:scale-95 cursor-pointer"
+              className="w-full py-3.5 bg-orange-600 hover:bg-orange-700 text-white font-black text-sm uppercase tracking-wider rounded-2xl shadow-lg shadow-orange-600/20 transition-all active:scale-[0.98] cursor-pointer"
             >
               {modal.confirmLabel || (modal.type === "alert" ? "OK" : "Confirm")}
             </button>
@@ -183,7 +183,7 @@ export const ModalContent = ({
               modal.type === "password-prompt") && (
               <button
                 onClick={onClose}
-                className="w-full py-3.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-sm rounded-2xl transition-all active:scale-95 cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700"
+                className="w-full py-3.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-sm rounded-2xl transition-all active:scale-[0.98] cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700"
               >
                 {modal.cancelLabel || "Cancel"}
               </button>

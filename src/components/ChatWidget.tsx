@@ -208,7 +208,7 @@ export function ChatWidget({
 
               <button
                 onClick={onClose}
-                className="w-9 h-9 flex items-center justify-center bg-white/10 hover:bg-white/20 text-white rounded-full transition-all active:scale-90 cursor-pointer"
+                className="w-9 h-9 flex items-center justify-center bg-white/10 hover:bg-white/20 text-white rounded-full transition-all active:scale-[0.98] cursor-pointer"
                 title="Close Chat"
               >
                 <X className="w-5 h-5" />
@@ -283,7 +283,7 @@ export function ChatWidget({
                   <button
                     type="submit"
                     disabled={!newMessage.trim() || isSending}
-                    className="w-10 h-10 bg-orange-600 hover:bg-orange-700 disabled:bg-slate-300 dark:disabled:bg-slate-800 text-white rounded-full flex items-center justify-center transition-all cursor-pointer disabled:cursor-not-allowed shrink-0 shadow-md shadow-orange-600/20 active:scale-95"
+                    className="w-10 h-10 bg-orange-600 hover:bg-orange-700 disabled:bg-slate-300 dark:disabled:bg-slate-800 text-white rounded-full flex items-center justify-center transition-all cursor-pointer disabled:cursor-not-allowed shrink-0 shadow-md shadow-orange-600/20 active:scale-[0.98]"
                     title="Send Message"
                   >
                     {isSending ? (
@@ -316,7 +316,7 @@ export const DeliveryChatWidget = (props: {
       <div className="fixed bottom-6 right-6 z-40">
         <button
           onClick={() => setIsOpen(true)}
-          className="relative bg-orange-600 hover:bg-orange-700 text-white p-4 rounded-full shadow-xl shadow-orange-600/20 active:scale-95 transition-all flex items-center justify-center cursor-pointer"
+          className="relative bg-orange-600 hover:bg-orange-700 text-white p-4 rounded-full shadow-xl shadow-orange-600/20 active:scale-[0.98] transition-all flex items-center justify-center cursor-pointer"
         >
           <MessageCircle className="w-6 h-6" />
         </button>

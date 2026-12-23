@@ -285,6 +285,8 @@ import {CustomerInstallOffer} from "./components/CustomerInstallOffer";
 import {createMenuInstallInvite} from "./services/menuInstallInvite";
 import {qrShopId, withoutShopLink, createCheckoutReturn, signedInCustomer, checkoutNavigationStack, completedSignInScreen} from "./services/customerEntry";
 import { BottomNavigation } from "./components/BottomNavigation";
+import { ScreenSkeleton } from "./components/ScreenSkeleton";
+import { useScreenScrollMemory } from "./hooks/useScreenScrollMemory";
 import { ActiveOrderMiniTracker } from "./components/ActiveOrderMiniTracker";
 
 import { ShopChatModal } from "./components/ShopChatModal";
@@ -2755,6 +2757,9 @@ export default function App() {
     }
   }, [userProfile, session, favorites]);
 
+  const checkoutBackground=currentScreen==="checkout"?(previousScreen==="store-info"&&selectedStore?"store-info":"home"):currentScreen;
+  useScreenScrollMemory(checkoutBackground);
+
   if (isRestoringSession) {
     // Keep one Home-shaped loading view in place until the persisted account
     // is resolved. Do not flash Splash, Login, or unverified customer data.
@@ -2773,7 +2778,6 @@ export default function App() {
     );
   }
 
-  const checkoutBackground=currentScreen==="checkout"?(previousScreen==="store-info"&&selectedStore?"store-info":"home"):currentScreen;
   return (
     <div className="relative w-full max-w-[100vw] overflow-x-hidden">
 
@@ -2927,7 +2931,7 @@ export default function App() {
                         isOpen: false,
                       })
                     }
-                    className="w-full py-4 bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-2xl shadow-lg shadow-emerald-200 dark:shadow-none transition-all active:scale-95 cursor-pointer"
+                    className="w-full py-4 bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-2xl shadow-lg shadow-emerald-200 dark:shadow-none transition-all active:scale-[0.98] cursor-pointer"
                   >
                     Awesome!
                   </button>
@@ -3098,7 +3102,7 @@ export default function App() {
               )}
               {currentScreen === "notifications" && (
                 <WidgetErrorBoundary fallbackName="Notifications">
-                  <Suspense fallback={<div role="status" className="p-8 text-center text-slate-500">Loading…</div>}>
+                  <Suspense fallback={<ScreenSkeleton label="Loading…" />}>
                 <NotificationsScreen
                   notifications={notifications}
                   pickupOrders={currentPickupHistory?.orders ?? []}
@@ -3115,7 +3119,7 @@ export default function App() {
               )}
               {currentScreen === "order-tracking" && (
                 <WidgetErrorBoundary fallbackName="Order Tracking">
-                  <Suspense fallback={<div role="status" className="p-8 text-center text-slate-500 flex items-center justify-center min-h-screen">Loading pickup status…</div>}>
+                  <Suspense fallback={<ScreenSkeleton label="Loading pickup status…" />}>
                     <PickupTrackingScreen
                       key={historyUserId || "guest"}
                       signedIn={!!historyUserId}
@@ -3250,7 +3254,7 @@ export default function App() {
               ))}
               {currentScreen === "settings" && (
                 <WidgetErrorBoundary fallbackName="Settings">
-                  <Suspense fallback={<div role="status" className="p-8 text-center text-slate-500">Loading…</div>}>
+                  <Suspense fallback={<ScreenSkeleton label="Loading…" />}>
                 <SettingsScreen
                   avatarUid={canManageCustomerProfile(auth.currentUser,session?.user?.id)?historyUserId:undefined}
                   userProfile={userProfile}
@@ -3381,7 +3385,7 @@ export default function App() {
               )}
               {currentScreen === "contact" && (
                 <WidgetErrorBoundary fallbackName="Contact">
-                  <Suspense fallback={<div role="status" className="p-8 text-center text-slate-500">Loading…</div>}>
+                  <Suspense fallback={<ScreenSkeleton label="Loading…" />}>
                 <ContactScreen
                   onBack={() => setCurrentScreen(previousScreen || "profile")}
                   userProfile={userProfile}
@@ -3439,7 +3443,7 @@ export default function App() {
               )}
               {currentScreen === "order-history" && (
                 <WidgetErrorBoundary fallbackName="OrderHistory">
-                  <Suspense fallback={<div role="status" className="p-8 text-center text-slate-500">Loading…</div>}>
+                  <Suspense fallback={<ScreenSkeleton label="Loading…" />}>
                 <OrderHistoryScreen
                   key={historyUserId}
                   signedIn={!!historyUserId}
@@ -4343,7 +4347,7 @@ function HomeScreen({
                           saveRecentSearch(term);
                           triggerHaptic(5);
                         }}
-                        className="px-3 py-1 bg-white dark:bg-slate-800 hover:bg-orange-50 dark:hover:bg-orange-950/40 text-slate-700 dark:text-slate-200 hover:text-orange-600 dark:hover:text-orange-400 rounded-full text-xs font-bold border border-slate-200/80 dark:border-slate-700/80 shadow-2xs shrink-0 cursor-pointer transition-all active:scale-95 flex items-center gap-1"
+                        className="px-3 py-1 bg-white dark:bg-slate-800 hover:bg-orange-50 dark:hover:bg-orange-950/40 text-slate-700 dark:text-slate-200 hover:text-orange-600 dark:hover:text-orange-400 rounded-full text-xs font-bold border border-slate-200/80 dark:border-slate-700/80 shadow-2xs shrink-0 cursor-pointer transition-all active:scale-[0.98] flex items-center gap-1"
                       >
                         <span>{term}</span>
                       </button>
@@ -4761,7 +4765,7 @@ function HomeScreen({
                             description: `From ${shopName}`
                           });
                         }}
-                        className="bg-orange-500 hover:bg-orange-600 text-white p-1 rounded-md transition-all active:scale-90 cursor-pointer flex items-center justify-center shadow-xs"
+                        className="bg-orange-500 hover:bg-orange-600 text-white p-1 rounded-md transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center shadow-xs"
                         title="Add to cart"
                       >
                         <Plus className="w-3 h-3 font-bold" />
@@ -4880,7 +4884,7 @@ function HomeScreen({
               {shops.length === 0 ? (
                 <button
                   onClick={onRetry}
-                  className="w-full px-6 py-3.5 bg-orange-600 hover:bg-orange-700 text-white rounded-2xl font-bold text-xs uppercase tracking-widest shadow-lg shadow-orange-600/25 active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-2"
+                  className="w-full px-6 py-3.5 bg-orange-600 hover:bg-orange-700 text-white rounded-2xl font-bold text-xs uppercase tracking-widest shadow-lg shadow-orange-600/25 active:scale-[0.98] transition-all cursor-pointer flex items-center justify-center gap-2"
                 >
                   <RefreshCw className="w-4 h-4" />
                   Reload Shops & Live Data
@@ -4893,7 +4897,7 @@ function HomeScreen({
                     setSelectedQuickFilter(null);
                     triggerHaptic(5);
                   }}
-                  className="w-full px-6 py-3.5 bg-orange-600 hover:bg-orange-700 text-white rounded-2xl font-bold text-xs uppercase tracking-widest shadow-lg shadow-orange-600/25 active:scale-95 transition-all cursor-pointer"
+                  className="w-full px-6 py-3.5 bg-orange-600 hover:bg-orange-700 text-white rounded-2xl font-bold text-xs uppercase tracking-widest shadow-lg shadow-orange-600/25 active:scale-[0.98] transition-all cursor-pointer"
                 >
                   Reset Filters & Search
                 </button>
@@ -5087,7 +5091,7 @@ function OrderSuccessScreen({
                   {[1, 2, 3, 4, 5].map((i) => (
                     <button
                       key={i}
-                      className="text-orange-500 hover:scale-110 active:scale-95 transition-transform"
+                      className="text-orange-500 hover:scale-110 active:scale-[0.98] transition-transform"
                       onClick={() => triggerHaptic(10)}
                     >
                       <Star className="w-6 h-6 fill-current" />
@@ -5100,7 +5104,7 @@ function OrderSuccessScreen({
                     window.open("https://apps.apple.com", "_blank");
                     setShowRatePrompt(false);
                   }}
-                  className="w-full py-4 bg-white text-black font-black uppercase tracking-widest rounded-2xl shadow-xl active:scale-95 transition-all text-[10px]"
+                  className="w-full py-4 bg-white text-black font-black uppercase tracking-widest rounded-2xl shadow-xl active:scale-[0.98] transition-all text-[10px]"
                 >
                   Confirm & Rate
                 </button>
@@ -5115,7 +5119,7 @@ function OrderSuccessScreen({
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.98 }}
           onClick={onHome}
-          className="w-full max-w-sm py-5 bg-slate-900 dark:bg-orange-600 text-white font-black uppercase tracking-[0.2em] rounded-3xl shadow-xl active:scale-95 transition-all mb-4 flex items-center justify-center gap-3"
+          className="w-full max-w-sm py-5 bg-slate-900 dark:bg-orange-600 text-white font-black uppercase tracking-[0.2em] rounded-3xl shadow-xl active:scale-[0.98] transition-all mb-4 flex items-center justify-center gap-3"
         >
           <Home className="w-5 h-5" />
           Back to Home
@@ -5779,7 +5783,7 @@ function ProfileScreen({
               justSaved
                 ? "bg-emerald-600 text-white shadow-emerald-600/30 scale-[1.02]"
                 : isDirty
-                ? "bg-primary text-white shadow-primary/20 hover:bg-primary/90 active:scale-95"
+                ? "bg-primary text-white shadow-primary/20 hover:bg-primary/90 active:scale-[0.98]"
                 : "bg-slate-900 dark:bg-slate-800 text-white shadow-slate-900/10 hover:bg-slate-800"
             } disabled:opacity-50 disabled:cursor-not-allowed`}
           >
@@ -5981,7 +5985,7 @@ const QuantityModal = ({
                 aria-label="Decrease quantity"
                 disabled={quantity <= 1}
                 onClick={() => setQuantity(previous => Math.max(1, previous - 1))}
-                className="size-16 rounded-3xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-900 dark:text-white active:scale-90 transition-all border border-slate-200 dark:border-slate-700 cursor-pointer"
+                className="size-16 rounded-3xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-900 dark:text-white active:scale-[0.98] transition-all border border-slate-200 dark:border-slate-700 cursor-pointer"
               >
                 <Minus className="w-8 h-8" />
               </button>
@@ -5993,7 +5997,7 @@ const QuantityModal = ({
                 aria-label="Increase quantity"
                 disabled={quantity >= MAX_PICKUP_ITEM_QUANTITY}
                 onClick={() => setQuantity(previous => Math.min(MAX_PICKUP_ITEM_QUANTITY, previous + 1))}
-                className="size-16 rounded-3xl bg-orange-600 flex items-center justify-center text-white shadow-xl shadow-orange-600/20 active:scale-90 transition-all cursor-pointer"
+                className="size-16 rounded-3xl bg-orange-600 flex items-center justify-center text-white shadow-xl shadow-orange-600/20 active:scale-[0.98] transition-all cursor-pointer"
               >
                 <Plus className="w-8 h-8" />
               </button>
@@ -6020,7 +6024,7 @@ const QuantityModal = ({
               onConfirm(quantity, specialInstructions, selectedCustomizations);
             }}
             disabled={shopAway}
-            className={`flex-1 h-16 text-white font-black rounded-3xl shadow-xl active:scale-95 transition-all flex items-center justify-center gap-3 cursor-pointer ${
+            className={`flex-1 h-16 text-white font-black rounded-3xl shadow-xl active:scale-[0.98] transition-all flex items-center justify-center gap-3 cursor-pointer ${
               shopAway
                 ? "bg-slate-300 dark:bg-slate-800 text-slate-500 cursor-not-allowed shadow-none"
                 : "bg-slate-900 dark:bg-orange-600"
@@ -6073,13 +6077,13 @@ const ImageCarousel = ({ images }: { images: string[] }) => {
         <>
           <button
             onClick={prev}
-            className="absolute left-4 top-1/2 -translate-y-1/2 p-2 bg-white/20 hover:bg-white/40 backdrop-blur-md rounded-2xl text-white opacity-0 group-hover:opacity-100 transition-all active:scale-90"
+            className="absolute left-4 top-1/2 -translate-y-1/2 p-2 bg-white/20 hover:bg-white/40 backdrop-blur-md rounded-2xl text-white opacity-0 group-hover:opacity-100 transition-all active:scale-[0.98]"
           >
             <ChevronLeft className="w-6 h-6" />
           </button>
           <button
             onClick={next}
-            className="absolute right-4 top-1/2 -translate-y-1/2 p-2 bg-white/20 hover:bg-white/40 backdrop-blur-md rounded-2xl text-white opacity-0 group-hover:opacity-100 transition-all active:scale-90"
+            className="absolute right-4 top-1/2 -translate-y-1/2 p-2 bg-white/20 hover:bg-white/40 backdrop-blur-md rounded-2xl text-white opacity-0 group-hover:opacity-100 transition-all active:scale-[0.98]"
           >
             <ChevronRight className="w-6 h-6" />
           </button>
@@ -6544,14 +6548,14 @@ function StoreInfoScreen({
         <div className="absolute top-0 left-0 right-0 p-4 flex items-center justify-between z-50">
           <button
             onClick={onBack}
-            className="p-3 bg-black/30 backdrop-blur-md rounded-2xl text-white hover:bg-black/50 transition-all active:scale-90 cursor-pointer"
+            className="p-3 bg-black/30 backdrop-blur-md rounded-2xl text-white hover:bg-black/50 transition-all active:scale-[0.98] cursor-pointer"
           >
             <ChevronLeft className="w-6 h-6" />
           </button>
           <div className="flex gap-2">
             <button
               onClick={onToggleFavorite}
-              className="p-3 bg-black/30 backdrop-blur-md rounded-2xl text-white hover:bg-black/50 transition-all active:scale-90 cursor-pointer"
+              className="p-3 bg-black/30 backdrop-blur-md rounded-2xl text-white hover:bg-black/50 transition-all active:scale-[0.98] cursor-pointer"
               title="Toggle Favorite"
             >
               <Heart
@@ -6603,14 +6607,14 @@ function StoreInfoScreen({
                 const url = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(shop.address)}`;
                 window.open(url, "_blank");
               }}
-              className="flex-grow flex items-center justify-center gap-1.5 md:gap-2 px-3 md:px-6 py-3 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-2xl font-black text-[10px] md:text-xs uppercase tracking-widest shadow-xl active:scale-95 transition-all cursor-pointer"
+              className="flex-grow flex items-center justify-center gap-1.5 md:gap-2 px-3 md:px-6 py-3 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-2xl font-black text-[10px] md:text-xs uppercase tracking-widest shadow-xl active:scale-[0.98] transition-all cursor-pointer"
             >
               <Navigation className="w-4 h-4" />
               Directions
             </button>
             <button
               onClick={() => setIsShopChatOpen(true)}
-              className="flex-grow md:flex-grow-0 px-3 md:px-6 py-3 bg-orange-600 hover:bg-orange-700 text-white rounded-2xl flex items-center justify-center gap-1.5 md:gap-2 font-black text-[10px] md:text-xs uppercase tracking-widest shadow-xl shadow-orange-600/20 active:scale-95 transition-all cursor-pointer"
+              className="flex-grow md:flex-grow-0 px-3 md:px-6 py-3 bg-orange-600 hover:bg-orange-700 text-white rounded-2xl flex items-center justify-center gap-1.5 md:gap-2 font-black text-[10px] md:text-xs uppercase tracking-widest shadow-xl shadow-orange-600/20 active:scale-[0.98] transition-all cursor-pointer"
               title="Automated menu help"
             >
               <MessageCircle className="w-5 h-5" />
@@ -6618,7 +6622,7 @@ function StoreInfoScreen({
             </button>
             <button
               onClick={handleShareMenu}
-              className="flex-grow md:flex-grow-0 px-4 md:px-6 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-orange-500/40 text-slate-800 dark:text-slate-100 rounded-2xl flex items-center justify-center gap-2 font-black text-[10px] md:text-xs uppercase tracking-widest shadow-md active:scale-95 transition-all cursor-pointer"
+              className="flex-grow md:flex-grow-0 px-4 md:px-6 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-orange-500/40 text-slate-800 dark:text-slate-100 rounded-2xl flex items-center justify-center gap-2 font-black text-[10px] md:text-xs uppercase tracking-widest shadow-md active:scale-[0.98] transition-all cursor-pointer"
               title="Share this menu deep link"
             >
               <Share2 className="w-4 h-4 text-orange-600" />
@@ -6748,7 +6752,7 @@ function StoreInfoScreen({
                   </div>
                   <button
                     onClick={onSignUp}
-                    className="px-6 py-3 bg-orange-600 text-white text-[10px] font-black uppercase tracking-widest rounded-xl shadow-lg shadow-orange-600/20 active:scale-95 transition-all"
+                    className="px-6 py-3 bg-orange-600 text-white text-[10px] font-black uppercase tracking-widest rounded-xl shadow-lg shadow-orange-600/20 active:scale-[0.98] transition-all"
                   >
                     Join
                   </button>
@@ -7002,7 +7006,7 @@ function StoreInfoScreen({
                       <button
                         key={star}
                         onClick={() => setNewRating(star)}
-                        className={`transition-transform active:scale-90 ${newRating >= star ? "text-orange-600" : "text-slate-300"}`}
+                        className={`transition-transform active:scale-[0.98] ${newRating >= star ? "text-orange-600" : "text-slate-300"}`}
                       >
                         <Star
                           className={`w-8 h-8 ${newRating >= star ? "fill-current" : ""}`}
@@ -7021,7 +7025,7 @@ function StoreInfoScreen({
                   <button
                     onClick={handleSubmitReview}
                     disabled={isSubmittingReview || !session?.user?.id}
-                    className="w-full h-12 bg-orange-600 text-white font-bold rounded-xl shadow-lg shadow-orange-600/20 active:scale-95 transition-all disabled:opacity-50 cursor-pointer"
+                    className="w-full h-12 bg-orange-600 text-white font-bold rounded-xl shadow-lg shadow-orange-600/20 active:scale-[0.98] transition-all disabled:opacity-50 cursor-pointer"
                   >
                     {isSubmittingReview ? "Submitting..." : "Post Review"}
                   </button>
@@ -7038,7 +7042,7 @@ function StoreInfoScreen({
                   </div>
                   <button
                     onClick={() => setShowReviewForm(true)}
-                    className="px-4 py-2 bg-orange-600 text-white text-[10px] font-black uppercase tracking-widest rounded-lg shadow-md shadow-orange-600/10 active:scale-95 transition-all cursor-pointer"
+                    className="px-4 py-2 bg-orange-600 text-white text-[10px] font-black uppercase tracking-widest rounded-lg shadow-md shadow-orange-600/10 active:scale-[0.98] transition-all cursor-pointer"
                   >
                     Write Review
                   </button>
@@ -7253,7 +7257,7 @@ function StoreInfoScreen({
                       onClick={() =>
                         window.open(`tel:${shop.phone}`)
                       }
-                      className="w-full mt-2 py-4 px-6 bg-orange-600 rounded-xl text-white font-bold hover:bg-orange-700 active:scale-[0.96] transition-all shadow-lg shadow-orange-900/20 flex items-center justify-center space-x-2 cursor-pointer"
+                      className="w-full mt-2 py-4 px-6 bg-orange-600 rounded-xl text-white font-bold hover:bg-orange-700 active:scale-[0.98] transition-all shadow-lg shadow-orange-900/20 flex items-center justify-center space-x-2 cursor-pointer"
                     >
                       <PhoneCall className="w-5 h-5" />
                       <span>Call Store</span>
@@ -7484,7 +7488,7 @@ function ExploreScreen({
                     setLayoutMode("map");
                     triggerHaptic(10);
                   }}
-                  className="p-2 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all select-none active:scale-95 cursor-pointer"
+                  className="p-2 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all select-none active:scale-[0.98] cursor-pointer"
                   title="Switch to Map View"
                 >
                   <MapIcon className="w-4 h-4 text-orange-600 dark:text-orange-400" />
@@ -7498,7 +7502,7 @@ function ExploreScreen({
                 </button>
                 <div className="w-px h-6 bg-slate-200 dark:bg-slate-700 mx-1"></div>
                 <button
-                  className="text-orange-500 active:scale-95 transition-transform p-1.5 hover:bg-orange-50 dark:hover:bg-orange-950/30 rounded-full"
+                  className="text-orange-500 active:scale-[0.98] transition-transform p-1.5 hover:bg-orange-50 dark:hover:bg-orange-950/30 rounded-full"
                   onClick={onRequestLocation}
                 >
                   {userLocation ? (
@@ -7808,7 +7812,7 @@ function ExploreScreen({
                     setShowOnlyOpen(false);
                     triggerHaptic(10);
                   }}
-                  className="mt-6 px-6 py-3 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-2xl font-black text-xs uppercase tracking-widest shadow-md transition-all active:scale-95 cursor-pointer"
+                  className="mt-6 px-6 py-3 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-2xl font-black text-xs uppercase tracking-widest shadow-md transition-all active:scale-[0.98] cursor-pointer"
                 >
                   Discover All Local Spots
                 </button>
@@ -7861,7 +7865,7 @@ function ExploreScreen({
                           toggleFavorite(shop.id);
                           triggerHaptic(10);
                         }}
-                        className="absolute top-4 right-4 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md size-10 rounded-full flex items-center justify-center shadow-md active:scale-90 hover:scale-115 transition-all select-none cursor-pointer border border-slate-50 dark:border-slate-800 text-slate-400 hover:text-rose-500"
+                        className="absolute top-4 right-4 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md size-10 rounded-full flex items-center justify-center shadow-md active:scale-[0.98] hover:scale-115 transition-all select-none cursor-pointer border border-slate-50 dark:border-slate-800 text-slate-400 hover:text-rose-500"
                       >
                         <Heart
                           className={`w-4 h-4 transition-all duration-300 ${isFollowing ? "text-rose-500 fill-rose-500 scale-110" : ""}`}
@@ -7922,7 +7926,7 @@ function ExploreScreen({
                             onStoreInfo(shop.id);
                             triggerHaptic(10);
                           }}
-                          className={`flex-grow py-3 text-white font-black text-xs uppercase tracking-widest rounded-2xl shadow-md transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer ${browseOnly ? "bg-slate-600 hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600" : "bg-slate-900 hover:bg-slate-850 dark:bg-orange-600 dark:hover:bg-orange-500"}`}
+                          className={`flex-grow py-3 text-white font-black text-xs uppercase tracking-widest rounded-2xl shadow-md transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer ${browseOnly ? "bg-slate-600 hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600" : "bg-slate-900 hover:bg-slate-850 dark:bg-orange-600 dark:hover:bg-orange-500"}`}
                         >
                           <BookOpen className="w-4 h-4" />
                           <span>{browseOnly ? "Browse Menu Only" : "Order Menu"}</span>
@@ -7935,7 +7939,7 @@ function ExploreScreen({
                             setLayoutMode("map");
                             triggerHaptic(10);
                           }}
-                          className="px-4 py-3 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-750 dark:text-white rounded-2xl active:scale-95 transition-all text-xs font-bold shrink-0 flex items-center gap-1.5 cursor-pointer"
+                          className="px-4 py-3 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-750 dark:text-white rounded-2xl active:scale-[0.98] transition-all text-xs font-bold shrink-0 flex items-center gap-1.5 cursor-pointer"
                           title="View on Map"
                         >
                           <MapIcon className="w-4 h-4 shrink-0 text-orange-500" />
@@ -7974,14 +7978,14 @@ function ExploreScreen({
                     setLayoutMode("list");
                     triggerHaptic(5);
                   }}
-                  className="px-6 py-3.5 bg-orange-600 hover:bg-orange-700 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-lg flex items-center gap-2 active:scale-95 transition-all cursor-pointer"
+                  className="px-6 py-3.5 bg-orange-600 hover:bg-orange-700 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-lg flex items-center gap-2 active:scale-[0.98] transition-all cursor-pointer"
                 >
                   <List className="w-4 h-4" />
                   Switch to List View
                 </button>
                 <button
                   onClick={onHome}
-                  className="px-6 py-3.5 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl flex items-center gap-2 active:scale-95 transition-all cursor-pointer"
+                  className="px-6 py-3.5 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl flex items-center gap-2 active:scale-[0.98] transition-all cursor-pointer"
                 >
                   <Home className="w-4 h-4" />
                   Return Home
@@ -8025,7 +8029,7 @@ function ExploreScreen({
                   setIsMapFullscreen(!isMapFullscreen);
                   triggerHaptic(10);
                 }}
-                className={`px-3 py-2.5 rounded-2xl border shadow-xl backdrop-blur-md transition-all flex items-center gap-2 font-black text-xs active:scale-95 cursor-pointer ${
+                className={`px-3 py-2.5 rounded-2xl border shadow-xl backdrop-blur-md transition-all flex items-center gap-2 font-black text-xs active:scale-[0.98] cursor-pointer ${
                   isMapFullscreen
                     ? "bg-orange-600 text-white border-orange-500 shadow-orange-500/30 ring-2 ring-orange-400/50"
                     : "bg-white/95 dark:bg-slate-900/95 text-slate-800 dark:text-slate-100 border-slate-200/60 dark:border-slate-800/60 hover:border-orange-500"
@@ -8063,7 +8067,7 @@ function ExploreScreen({
                 setIsMapOverlayMenuOpen(true);
                 triggerHaptic(10);
               }}
-              className="bg-slate-900/95 dark:bg-slate-900/95 text-white backdrop-blur-xl px-4 py-3 rounded-full shadow-xl flex items-center gap-2 border border-slate-700/60 font-black text-xs active:scale-95 transition-all cursor-pointer pointer-events-auto hover:bg-slate-800"
+              className="bg-slate-900/95 dark:bg-slate-900/95 text-white backdrop-blur-xl px-4 py-3 rounded-full shadow-xl flex items-center gap-2 border border-slate-700/60 font-black text-xs active:scale-[0.98] transition-all cursor-pointer pointer-events-auto hover:bg-slate-800"
             >
               <Search className="w-4 h-4 text-orange-400 shrink-0" />
               <span>Search & Filters</span>
@@ -8080,7 +8084,7 @@ function ExploreScreen({
                   setLayoutMode("list");
                   triggerHaptic(10);
                 }}
-                className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md size-11 rounded-full shadow-xl text-slate-700 dark:text-slate-200 hover:text-orange-500 flex items-center justify-center transition-all cursor-pointer active:scale-90 border border-slate-200/60 dark:border-slate-800/60"
+                className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md size-11 rounded-full shadow-xl text-slate-700 dark:text-slate-200 hover:text-orange-500 flex items-center justify-center transition-all cursor-pointer active:scale-[0.98] border border-slate-200/60 dark:border-slate-800/60"
                 title="Switch to List View"
               >
                 <List className="w-4.5 h-4.5 text-orange-600 dark:text-orange-400" />
@@ -8091,7 +8095,7 @@ function ExploreScreen({
                   onRequestLocation();
                   triggerHaptic(10);
                 }}
-                className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md size-11 rounded-full shadow-xl text-slate-700 dark:text-slate-200 hover:text-orange-500 flex items-center justify-center transition-all cursor-pointer active:scale-90 border border-slate-200/60 dark:border-slate-800/60"
+                className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md size-11 rounded-full shadow-xl text-slate-700 dark:text-slate-200 hover:text-orange-500 flex items-center justify-center transition-all cursor-pointer active:scale-[0.98] border border-slate-200/60 dark:border-slate-800/60"
                 title="Center My Location"
               >
                 <LocateFixed className="w-4.5 h-4.5 text-blue-500" />
@@ -8102,7 +8106,7 @@ function ExploreScreen({
                   onHome();
                   triggerHaptic(10);
                 }}
-                className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md size-11 rounded-full shadow-xl text-slate-700 dark:text-slate-200 hover:text-orange-500 flex items-center justify-center transition-all cursor-pointer active:scale-90 border border-slate-200/60 dark:border-slate-800/60"
+                className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md size-11 rounded-full shadow-xl text-slate-700 dark:text-slate-200 hover:text-orange-500 flex items-center justify-center transition-all cursor-pointer active:scale-[0.98] border border-slate-200/60 dark:border-slate-800/60"
                 title="Return Home"
               >
                 <Home className="w-4.5 h-4.5 text-slate-600 dark:text-slate-300" />
@@ -8252,7 +8256,7 @@ function ExploreScreen({
                   <button
                     type="button"
                     onClick={() => setIsMapOverlayMenuOpen(false)}
-                    className="w-full py-3.5 bg-orange-600 hover:bg-orange-500 text-white font-black text-xs uppercase tracking-widest rounded-2xl shadow-lg transition-all active:scale-95 cursor-pointer mt-1"
+                    className="w-full py-3.5 bg-orange-600 hover:bg-orange-500 text-white font-black text-xs uppercase tracking-widest rounded-2xl shadow-lg transition-all active:scale-[0.98] cursor-pointer mt-1"
                   >
                     View Map Results ({filteredShops.length} spots)
                   </button>
@@ -8342,7 +8346,7 @@ function ExploreScreen({
               </div>
               <button
                 onClick={() => toggleFavorite(activeShop.id)}
-                className={`p-2 rounded-full transition-all active:scale-90 cursor-pointer ${favorites.includes(activeShop.id) ? "bg-red-50 dark:bg-red-500/10 text-red-500" : "bg-gray-100 dark:bg-slate-800 text-gray-400 dark:text-slate-500"}`}
+                className={`p-2 rounded-full transition-all active:scale-[0.98] cursor-pointer ${favorites.includes(activeShop.id) ? "bg-red-50 dark:bg-red-500/10 text-red-500" : "bg-gray-100 dark:bg-slate-800 text-gray-400 dark:text-slate-500"}`}
               >
                 <Heart
                   className={`w-5 h-5 ${favorites.includes(activeShop.id) ? "text-red-500 fill-current" : ""}`} />

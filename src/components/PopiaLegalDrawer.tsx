@@ -187,7 +187,7 @@ export function PopiaLegalDrawer({ onConsentChange,enabled=true }: PopiaLegalDra
                   id="popia-accept-btn"
                   type="button"
                   onClick={handleAcknowledge}
-                  className="flex-1 sm:flex-none px-6 py-3 bg-[#c2410c] hover:bg-orange-800 text-white text-[11px] font-black uppercase tracking-wider rounded-2xl transition-all shadow-lg active:scale-95 cursor-pointer text-center"
+                  className="flex-1 sm:flex-none px-6 py-3 bg-[#c2410c] hover:bg-orange-800 text-white text-[11px] font-black uppercase tracking-wider rounded-2xl transition-all shadow-lg active:scale-[0.98] cursor-pointer text-center"
                 >
                   Acknowledge & Accept
                 </button>

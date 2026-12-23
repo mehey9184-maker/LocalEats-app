@@ -94,7 +94,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             </p>
             <button
               onClick={onClose}
-              className="mt-6 px-6 py-3 bg-orange-600 hover:bg-orange-700 text-white rounded-2xl text-xs font-black uppercase tracking-wider shadow-lg shadow-orange-600/25 active:scale-95 transition-all cursor-pointer"
+              className="mt-6 px-6 py-3 bg-orange-600 hover:bg-orange-700 text-white rounded-2xl text-xs font-black uppercase tracking-wider shadow-lg shadow-orange-600/25 active:scale-[0.98] transition-all cursor-pointer"
             >
               Browse menus
             </button>
@@ -208,7 +208,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                                   item.selectedCustomizations
                                 );
                               }}
-                              className="min-h-[44px] min-w-[44px] motion-safe:active:scale-95 disabled:opacity-50 flex items-center justify-center rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-2xs hover:bg-orange-50 hover:text-orange-600 transition-colors cursor-pointer"
+                              className="min-h-[44px] min-w-[44px] motion-safe:active:scale-[0.98] disabled:opacity-50 flex items-center justify-center rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-2xs hover:bg-orange-50 hover:text-orange-600 transition-colors cursor-pointer"
                               aria-label={item.quantity === 1 ? `Remove ${item.name}` : `Decrease quantity of ${item.name}`}
                             >
                               {item.quantity === 1 ? (
@@ -234,7 +234,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                                   item.selectedCustomizations
                                 );
                               }}
-                              className="min-h-[44px] min-w-[44px] motion-safe:active:scale-95 disabled:opacity-50 flex items-center justify-center rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-2xs hover:bg-orange-50 hover:text-orange-600 transition-colors cursor-pointer"
+                              className="min-h-[44px] min-w-[44px] motion-safe:active:scale-[0.98] disabled:opacity-50 flex items-center justify-center rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-2xs hover:bg-orange-50 hover:text-orange-600 transition-colors cursor-pointer"
                               disabled={item.quantity >= MAX_PICKUP_ITEM_QUANTITY}
                               aria-label={`Increase quantity of ${item.name}`}
                             >

@@ -108,7 +108,7 @@ export const MapLegend: React.FC<MapLegendProps> = ({
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-3 py-2 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl hover:shadow-2xl text-slate-800 dark:text-slate-100 transition-all flex items-center gap-2 cursor-pointer active:scale-95 group"
+        className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-3 py-2 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl hover:shadow-2xl text-slate-800 dark:text-slate-100 transition-all flex items-center gap-2 cursor-pointer active:scale-[0.98] group"
         title="Toggle Map Pin Legend"
       >
         <div className="p-1.5 rounded-xl bg-orange-500/10 text-orange-600 dark:text-orange-400 group-hover:scale-110 transition-transform">
