@@ -26,7 +26,7 @@ test('finished notification is historical and does not offer tracking',async()=>
  const html=renderToStaticMarkup(React.createElement(NotificationsScreen,{notifications:[{id:'event',orderId:'old-order',type:'order',title:'Your pickup is ready',message:'Collect now',read:true}],pickupOrders:[{id:'old-order',delivery_type:'collection',status:'collected'}],onTrackPickup:()=>{},onViewOrderHistory:()=>{},onBack:()=>{},onRead:()=>{},onDelete:()=>{}}));
  assert.match(html,/Pickup collected/);
  assert.doesNotMatch(html,/Your pickup is ready|Collect now|Track pickup/);
- assert.match(html,/View order history/);
+ assert.match(html,/View history/);
 });
 test('customer settings is not a second Orders or merchant dashboard',()=>{
  const settings=read('src/screens/SettingsScreen.tsx');

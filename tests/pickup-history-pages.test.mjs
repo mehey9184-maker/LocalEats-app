@@ -46,6 +46,6 @@ test("mixed legacy history keeps older pickups reachable even when recent pickup
       status:"collected",delivery_type:"collection",items:[],total_price:25}));
     const html = renderToStaticMarkup(React.createElement(mod.exports.OrderHistoryScreen,{...props,orders}));
     assert.match(html,/Load older orders/);
-    if(count===0)assert.match(html,/No pickups in recent orders/);
+    if(count===0)assert.match(html,/No recent pickups/);
   }
 });

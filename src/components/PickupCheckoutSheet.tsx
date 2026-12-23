@@ -33,51 +33,51 @@ export function PickupCheckoutSheet(p:Props){
     </div>
     <h2 ref={heading} tabIndex={-1} id={title} className="le-polish-heading font-display text-3xl font-bold outline-none">{success.title}</h2>
     <p className="mt-2 font-medium text-slate-700 dark:text-slate-200">{success.shopName}</p>
-    <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Order #{success.id.slice(0,8)} · Wait for the shop to confirm. Pay when you collect.</p>
+    <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Order #{success.id.slice(0,8)} · Await confirmation. Pay at pickup.</p>
     <button onClick={p.onDone} type="button" className={primary+" mt-7"}>Back to Home <ArrowRight aria-hidden="true" className="size-4"/></button>
   </div>:<>
    <header className="sticky top-0 z-10 bg-white dark:bg-slate-900 le-polish-inset pt-4 pb-3 border-b border-slate-100 dark:border-slate-800">
     <div aria-hidden="true" className="mx-auto mb-3 h-1.5 w-11 bg-slate-300 dark:bg-slate-600 rounded-full"/>
     <div className="flex items-start justify-between gap-2">
-      <div><p className="text-xs font-semibold text-orange-700 dark:text-orange-300">{p.stage==="details"?"Step 2 of 4 · Pickup details":"Step 3 of 4 · Final review"}</p>
-      <h2 ref={heading} tabIndex={-1} id={title} className="le-polish-heading font-display text-xl font-bold leading-tight outline-none">{p.stage==="details"?"Secure Checkout":"Review your order"}</h2></div>
+      <div><p className="text-xs font-semibold text-orange-700 dark:text-orange-300">{p.stage==="details"?"Step 2 of 4":"Step 3 of 4"}</p>
+      <h2 ref={heading} tabIndex={-1} id={title} className="le-polish-heading font-display text-xl font-bold leading-tight outline-none">{p.stage==="details"?"Pickup details":"Review order"}</h2></div>
       <button type="button" aria-label="Close checkout" onClick={p.onClose} disabled={p.busy} className="min-h-[44px] min-w-[44px] grid place-items-center rounded-full text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40"><X aria-hidden="true" className="size-5"/></button>
     </div>{progressBar}
    </header>
    <div className="le-polish-inset pt-5 pb-4 space-y-4" aria-busy={p.busy}>
-     {!p.enabled&&<p role="status" className="text-sm text-orange-800 dark:text-orange-300">Ordering is temporarily disabled. You can review your cart; no order or payment will be submitted.</p>}
-     {p.shopMissing&&<p role="alert" className="text-sm text-orange-800 dark:text-orange-300">Pickup shop details are unavailable. Go back and refresh the shop menu.</p>}
-     {!p.online&&<p role="alert" className="text-sm text-orange-800 dark:text-orange-300">You’re offline. Your cart is saved. Reconnect before ordering.</p>}
+     {!p.enabled&&<p role="status" className="text-sm text-orange-800 dark:text-orange-300">Ordering paused. Browse your cart; no order or payment sent.</p>}
+     {p.shopMissing&&<p role="alert" className="text-sm text-orange-800 dark:text-orange-300">Shop unavailable. Go back and refresh menu.</p>}
+     {!p.online&&<p role="alert" className="text-sm text-orange-800 dark:text-orange-300">Offline. Cart saved. Reconnect to order.</p>}
      <div className="flex items-start gap-3">
        <span className="size-10 rounded-xl bg-orange-50 dark:bg-orange-950/50 grid place-items-center text-orange-700 dark:text-orange-300 shrink-0"><MapPin aria-hidden="true" className="size-5"/></span>
        <div className="min-w-0"><h3 className="font-display font-bold">{p.shopName}</h3><p className="text-sm text-slate-600 dark:text-slate-300 break-words">{p.address || "Pickup at the shop"}</p></div>
      </div>
      {p.stage==="details"?<>
-       <section className="rounded-xl bg-slate-50 dark:bg-slate-800 px-3 py-2 flex items-center justify-between gap-2"><span className="text-sm font-medium">Cart Summary Preview · {p.count} {p.count===1?"item":"items"}</span><span className="font-bold">{money(p.estimate)}</span></section>
+       <section className="rounded-xl bg-slate-50 dark:bg-slate-800 px-3 py-2 flex items-center justify-between gap-2"><span className="text-sm font-medium">Estimated total · {p.count} {p.count===1?"item":"items"}</span><span className="font-bold">{money(p.estimate)}</span></section>
        <div className="space-y-3">
         <label className="block text-sm font-semibold">Pickup name<input ref={p.nameRef} value={p.name} onChange={e=>p.onName(e.target.value)} aria-invalid={!!p.errors.name} aria-describedby={p.errors.name?"pickup-name-error":undefined} className={field+" mt-1"+(p.errors.name?" field-attention":"")} autoComplete="name"/>{p.errors.name&&<span id="pickup-name-error" role="alert" className="text-xs text-red-700 dark:text-red-300">{p.errors.name}</span>}</label>
         <label className="block text-sm font-semibold">Mobile number<input ref={p.phoneRef} type="tel" value={p.phone} onChange={e=>p.onPhone(e.target.value)} aria-invalid={!!p.errors.phone} aria-describedby={p.errors.phone?"pickup-phone-error":undefined} className={field+" mt-1"+(p.errors.phone?" field-attention":"")} autoComplete="tel" inputMode="tel"/>{p.errors.phone&&<span id="pickup-phone-error" role="alert" className="text-xs text-red-700 dark:text-red-300">{p.errors.phone}</span>}</label>
        </div>
        <fieldset className="space-y-2"><legend className="font-semibold text-sm mb-2">Pay at the shop</legend>
        <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
-        <label className={"flex min-h-12 items-center gap-2 rounded-xl border px-3 text-sm font-medium "+(p.payment==="cash"?"border-orange-600 bg-orange-50 dark:bg-orange-950/30":"border-slate-200 dark:border-slate-700")}><input type="radio" name="pickup-sheet-payment" checked={p.payment==="cash"} disabled={p.cashDisabled} onChange={()=>p.onPayment("cash")} className="size-5 accent-orange-600"/>Cash at the shop</label>
-        <label className={"flex min-h-12 items-center gap-2 rounded-xl border px-3 text-sm font-medium "+(p.payment==="card_machine"?"border-orange-600 bg-orange-50 dark:bg-orange-950/30":"border-slate-200 dark:border-slate-700")}><input type="radio" name="pickup-sheet-payment" checked={p.payment==="card_machine"} onChange={()=>p.onPayment("card_machine")} className="size-5 accent-orange-600"/>Card at the shop</label>
+        <label className={"flex min-h-12 items-center gap-2 rounded-xl border px-3 text-sm font-medium "+(p.payment==="cash"?"border-orange-600 bg-orange-50 dark:bg-orange-950/30":"border-slate-200 dark:border-slate-700")}><input type="radio" name="pickup-sheet-payment" checked={p.payment==="cash"} disabled={p.cashDisabled} onChange={()=>p.onPayment("cash")} className="size-5 accent-orange-600"/>Cash</label>
+        <label className={"flex min-h-12 items-center gap-2 rounded-xl border px-3 text-sm font-medium "+(p.payment==="card_machine"?"border-orange-600 bg-orange-50 dark:bg-orange-950/30":"border-slate-200 dark:border-slate-700")}><input type="radio" name="pickup-sheet-payment" checked={p.payment==="card_machine"} onChange={()=>p.onPayment("card_machine")} className="size-5 accent-orange-600"/>Card</label>
        </div></fieldset>
      </>:<>
-       <div className="flex justify-between items-center gap-2 text-sm"><span className="text-slate-600 dark:text-slate-300">Pickup contact · {p.name} · {p.payment==="cash"?"Cash":"Card"} at shop</span><button type="button" disabled={p.busy} onClick={p.onEdit} className="font-semibold text-orange-700 dark:text-orange-300 hover:underline min-h-11">Edit</button></div>
-       {p.quote&&<section className="space-y-2"><h3 className="font-semibold">Your meal</h3><ul className="divide-y divide-slate-200 dark:divide-slate-700">{p.quote.lines.map(line=><li key={line.menu_item_id} className="flex justify-between gap-3 py-2 text-sm"><span>{line.quantity} × {line.name}</span><span className="font-semibold shrink-0">{money(line.line_minor/100)}</span></li>)}</ul><div className="flex justify-between gap-2 text-sm text-slate-600 dark:text-slate-300"><span>Pickup &amp; service fees</span><span>{money((p.quote.service_fee_minor+(p.quote.delivery_fee_minor??0))/100)}</span></div><p className="pt-2 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2 font-bold"><span>Total to pay at shop</span><span className="text-xl tabular-nums">{money(p.quote.total_minor/100)}</span></p></section>}
+       <div className="flex justify-between items-center gap-2 text-sm"><span className="text-slate-600 dark:text-slate-300">{p.name} · {p.payment==="cash"?"Cash":"Card"} at shop</span><button type="button" disabled={p.busy} onClick={p.onEdit} className="font-semibold text-orange-700 dark:text-orange-300 hover:underline min-h-11">Edit</button></div>
+       {p.quote&&<section className="space-y-2"><h3 className="font-semibold">Your meal</h3><ul className="divide-y divide-slate-200 dark:divide-slate-700">{p.quote.lines.map(line=><li key={line.menu_item_id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 py-2 text-sm"><span className="min-w-0 [overflow-wrap:anywhere]">{line.quantity} × {line.name}</span><span className="font-semibold text-right tabular-nums [overflow-wrap:anywhere]">{money(line.line_minor/100)}</span></li>)}</ul><div className="flex justify-between gap-2 text-sm text-slate-600 dark:text-slate-300"><span>Pickup &amp; service fees</span><span>{money((p.quote.service_fee_minor+(p.quote.delivery_fee_minor??0))/100)}</span></div><p className="pt-2 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2 font-bold"><span>Total to pay at shop</span><span className="text-xl tabular-nums">{money(p.quote.total_minor/100)}</span></p></section>}
        {!p.quote&&p.busy&&<div className="py-5 text-center text-sm"><Loader2 aria-hidden="true" className="size-7 mx-auto mb-2 animate-spin motion-reduce:animate-none text-orange-600"/><p role="status">{p.progress}</p><button type="button" className={secondary} onClick={p.onStopQuote}>Stop checking price</button></div>}
-       {p.quote&&!p.canSubmit&&<p role="alert" className="text-sm text-orange-800 dark:text-orange-300">Pickup ordering is unavailable for this quote. Try again later or choose another shop.</p>}
-       {p.canSubmit&&<p className="text-sm text-slate-600 dark:text-slate-300">Wait for the shop to confirm. You pay when you collect.</p>}
+       {p.quote&&!p.canSubmit&&<p role="alert" className="text-sm text-orange-800 dark:text-orange-300">Pickup unavailable. Retry later or choose another shop.</p>}
+       {p.canSubmit&&<p className="text-sm text-slate-600 dark:text-slate-300">Wait for confirmation. Pay at pickup.</p>}
      </>}
      {p.error&&<p role="alert" className="rounded-xl bg-orange-50 dark:bg-orange-950/40 p-3 text-sm text-orange-800 dark:text-orange-200">{p.error}</p>}
-     {p.unresolved&&<p role="alert" className="text-sm text-orange-800 dark:text-orange-300">A previous submission is still unconfirmed. Check it before placing another order.</p>}
+     {p.unresolved&&<p role="alert" className="text-sm text-orange-800 dark:text-orange-300">Previous order unconfirmed. Check it before ordering again.</p>}
    </div>
    <footer className="sticky bottom-0 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 le-polish-inset py-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-2">
-    {p.unresolved&&p.enabled?<button type="button" disabled={p.busy||!p.online} className={primary} onClick={p.onRetryPrevious}>{p.busy?p.progress:"Retry previous submission"}</button>:p.stage==="details"?
-    <button type="button" disabled={p.busy||p.shopMissing||!p.count||!p.online} onClick={p.onReview} className={primary}>Review pickup quote <ArrowRight className="size-4" aria-hidden="true"/></button>:
-    <button type="button" disabled={p.busy||!p.online||(!!p.quote&&!p.canSubmit)} onClick={p.quote?p.onPlace:p.onRetryQuote} className={primary}>{p.busy?<><Loader2 aria-hidden="true" className="size-5 animate-spin motion-reduce:animate-none"/>{p.progress}</>:p.quote?"Place pickup order · "+money(p.quote.total_minor/100):"Check pickup price"}</button>}
-    {p.stage==="review"&&!p.busy&&<button type="button" onClick={p.onEdit} className={secondary+" w-full inline-flex items-center justify-center gap-2"}><ArrowLeft className="size-4" aria-hidden="true"/>Back to pickup details</button>}
+    {p.unresolved&&p.enabled?<button type="button" disabled={p.busy||!p.online} className={primary} onClick={p.onRetryPrevious}>{p.busy?p.progress:"Retry previous order"}</button>:p.stage==="details"?
+    <button type="button" disabled={p.busy||p.shopMissing||!p.count||!p.online} onClick={p.onReview} className={primary}>Review order <ArrowRight className="size-4" aria-hidden="true"/></button>:
+    <button type="button" disabled={p.busy||!p.online||(!!p.quote&&!p.canSubmit)} onClick={p.quote?p.onPlace:p.onRetryQuote} className={primary}>{p.busy?<><Loader2 aria-hidden="true" className="size-5 animate-spin motion-reduce:animate-none"/>{p.progress}</>:p.quote?"Place order · "+money(p.quote.total_minor/100):"Check price"}</button>}
+    {p.stage==="review"&&!p.busy&&<button type="button" onClick={p.onEdit} className={secondary+" w-full inline-flex items-center justify-center gap-2"}><ArrowLeft className="size-4" aria-hidden="true"/>Edit details</button>}
    </footer>
   </>}
  </dialog>;

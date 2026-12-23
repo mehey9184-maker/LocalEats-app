@@ -30,10 +30,10 @@ function PickupReceiptBody({ order, readOrder }: { order: PickupOrder; readOrder
     return () => controller.abort();
   }, [attempt, id, user_id, shop_id, revision, readOrder]);
 
-  if (!result) return <p role="status" className="text-xs">Loading pickup receipt…</p>;
+  if (!result) return <p role="status" className="text-xs">Loading receipt…</p>;
   if ("error" in result) return (
     <>
-      <p role="status" className="text-xs">Couldn’t load the pickup receipt.</p>
+      <p role="status" className="text-xs">Couldn’t load receipt.</p>
       <button type="button" className="min-h-[44px] text-xs font-semibold text-orange-700 dark:text-orange-300"
         onClick={() => { setResult(undefined); setAttempt(previous => previous + 1); }}>
         Retry receipt
@@ -66,7 +66,7 @@ function PickupReceiptBody({ order, readOrder }: { order: PickupOrder; readOrder
         )}
       </dl>
       {!receipt?.payment && (
-        <p className="mt-2 text-xs">Confirmed payment details are unavailable for this pickup.</p>
+        <p className="mt-2 text-xs">Payment details unconfirmed.</p>
       )}
     </>
   );
@@ -78,7 +78,7 @@ function PickupReceiptPanel({ order, readOrder }: { order: PickupOrder; readOrde
     <details className="rounded-2xl border border-slate-200 px-3 dark:border-slate-700"
       onToggle={event => setOpen(event.currentTarget.open)}>
       <summary className="min-h-[44px] cursor-pointer py-3 text-sm font-semibold text-slate-900 dark:text-white">
-        {open ? "Hide pickup receipt" : "View pickup receipt"}
+        {open ? "Hide receipt" : "View receipt"}
       </summary>
       {open && (
         <div className="pb-3 text-slate-700 dark:text-slate-200">
@@ -171,11 +171,11 @@ export function OrderHistoryScreen({
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div>
-            <h1 className="font-display text-[23px] font-bold leading-tight text-slate-900 dark:text-white">
+            <h1 className="le-customer-page-title text-slate-900 dark:text-white">
               Order history
             </h1>
             <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
-              Acknowledged and past pickups
+              Past & acknowledged pickups
             </p>
           </div>
         </div>
@@ -187,7 +187,7 @@ export function OrderHistoryScreen({
         {signedIn && error && (
           <div className="rounded-2xl border border-amber-200 p-4 dark:border-amber-800">
             <p role="status" className="text-sm text-slate-700 dark:text-slate-200">
-              {orders?.length ? "Couldn’t refresh pickup orders. The status below is from the last successful update." : "Couldn’t load pickup orders."}
+              {orders?.length ? "Refresh failed. Showing last known status." : "Couldn’t load orders."}
             </p>
             <button type="button" onClick={onRetry} disabled={refreshing}
               className="mt-2 min-h-[44px] rounded-xl border border-slate-300 px-4 text-sm font-semibold disabled:opacity-50 dark:border-slate-600">
@@ -197,7 +197,7 @@ export function OrderHistoryScreen({
         )}
         {!signedIn ? (
           <div className="py-16 text-center">
-            <h2 className="font-semibold">Sign in to see your pickup orders</h2>
+            <h2 className="font-semibold">Sign in to view orders</h2>
             <button type="button" onClick={onSignIn} className="mt-4 min-h-[44px] rounded-xl bg-orange-600 px-6 text-sm font-bold text-white">
               Sign in
             </button>
@@ -233,14 +233,14 @@ export function OrderHistoryScreen({
               <Receipt className="w-8 h-8 opacity-40" />
             </div>
             <h3 className="text-base font-semibold text-slate-800 dark:text-slate-200 mb-1">
-              {initialBefore ? "No pickups in recent orders" : (orders?.length?"No history yet":"No pickup orders yet")}
+              {initialBefore ? "No recent pickups" : (orders?.length?"No history yet":"No pickup orders yet")}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto mb-6">
-              {initialBefore ? "Load older orders to check your pickup history." : (orders?.length?"Your current pickups are in Tracking. Acknowledged reminders and finished pickups appear here.":"Your pickup orders and their latest status will appear here.")}
+              {initialBefore ? "Load older orders." : (orders?.length?"Active pickups are in Tracking.":"Your past pickups will appear here.")}
             </p>
             <button type="button" onClick={onBrowse}
               className="min-h-[44px] rounded-xl bg-orange-600 px-6 text-xs font-bold text-white">
-              Browse pickup shops
+              Browse shops
             </button>
           </div>
         ) : (
@@ -267,7 +267,7 @@ export function OrderHistoryScreen({
               >
                 <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
                   <div className="min-w-0">
-                    <h3 className="font-display text-[18px] leading-snug font-bold break-words text-slate-900 dark:text-white">
+                    <h3 className="font-display text-[18px] leading-snug font-bold [overflow-wrap:anywhere] text-slate-900 dark:text-white">
                       {shop?.name || `Store #${order.shop_id}`}
                     </h3>
                     <p className="text-[13px] text-slate-600 dark:text-slate-300 flex flex-wrap items-center gap-1 mt-1.5">
@@ -276,8 +276,8 @@ export function OrderHistoryScreen({
                     </p>
                     <p className="mt-1 text-xs font-medium text-slate-600 dark:text-slate-300">Order #{String(order.id).slice(0, 8)}</p>
                   </div>
-                  <div className="text-right max-w-[7rem] break-words">
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Order total</p>
+                  <div className="text-right max-w-[7rem] [overflow-wrap:anywhere]">
+                    <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">Order total</p>
                     <span className="text-[17px] font-bold tabular-nums text-slate-900 dark:text-white">
                       {order.total_price != null && Number.isFinite(Number(order.total_price))
                         ? `R ${Number(order.total_price).toFixed(2)}` : "Total unavailable"}
@@ -288,10 +288,10 @@ export function OrderHistoryScreen({
                   <span className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white"><PackageCheck className="size-4 text-orange-700 dark:text-orange-300" aria-hidden="true"/>{pickupStatus(order)}</span>
                   <span className="pl-6 text-[13px] font-medium text-slate-700 dark:text-slate-300">{payment}</span>
                 </div>
-                {acknowledged&&<p className="text-xs text-slate-600 dark:text-slate-300">Reminder hidden on this device. The shop still needs to confirm collection.</p>}
+                {acknowledged&&<p className="text-xs text-slate-600 dark:text-slate-300">Reminder hidden on this device. Awaiting collection.</p>}
 
                 {order.items && Array.isArray(order.items) && (
-                  <div className="text-[14px] leading-relaxed text-slate-700 dark:text-slate-200">
+                  <div className="text-[14px] [overflow-wrap:anywhere] leading-relaxed text-slate-700 dark:text-slate-200">
                     {order.items.map((it: any, idx: number) => (
                       <span key={idx}>
                         {it.quantity || 1}x {it.name || "Menu item"}
@@ -313,7 +313,7 @@ export function OrderHistoryScreen({
                   {shop && finished && (
                     <button type="button" onClick={() => onStoreInfo(shop.id)}
                       className="ml-auto min-h-[44px] rounded-xl px-3 text-sm font-semibold text-orange-700 dark:text-orange-300">
-                      View current menu
+                      View menu
                     </button>
                   )}
                 </div>

@@ -32,6 +32,7 @@ export const ShopCard = memo(
     triggerHaptic,
     dataSaverEnabled,
     priorityImage = false,
+    locationGuidanceVisible = false,
   }: {
     shop: Shop;
     isFollowed: boolean;
@@ -40,12 +41,14 @@ export const ShopCard = memo(
     dataSaverEnabled?: boolean;
     /** Prioritize the first visible Home image. */
     priorityImage?: boolean;
+    locationGuidanceVisible?: boolean;
   }) => {
     const reduceMotion=useReducedMotion();
     const status = getShopStatus(shop);
     const outsidePickupArea = isOutsidePickupArea(shop);
     const locationUnknown = shop.distance === undefined;
     const browseOnly = outsidePickupArea || locationUnknown;
+    const centralLocation = locationUnknown && locationGuidanceVisible;
     const notAcceptingOrders = status.message === "Away / Not Accepting Orders";
     const trustState=shopCardTrustState({
       outsidePickupArea,locationUnknown,notAcceptingOrders,
@@ -124,7 +127,7 @@ export const ShopCard = memo(
             onStoreInfo(shop.id);
           }
         }}
-        className={`flex flex-col rounded-[28px] overflow-hidden transition-all duration-200 cursor-pointer relative group border w-full h-full active:scale-[0.98] motion-reduce:active:scale-100 motion-reduce:transition-none transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950 ${
+        className={`le-radius-card flex flex-col rounded-[28px] overflow-hidden transition-all duration-200 cursor-pointer relative group border w-full h-full active:scale-[0.98] motion-reduce:active:scale-100 motion-reduce:transition-none transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950 ${
           browseOnly
             ? "bg-slate-50 dark:bg-slate-900/80 border-slate-300 dark:border-slate-700 shadow-none hover:shadow-sm hover:border-slate-400 dark:hover:border-slate-600"
             : `bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-xl hover:border-orange-400 dark:hover:border-orange-500/40 ${!status.isOpen ? "opacity-80" : ""}`
@@ -143,6 +146,7 @@ export const ShopCard = memo(
               src={heroImage}
               alt={shop.name}
               fallbackKind="shop"
+              compactFallback
               priority={priorityImage}
               className={`w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 ${
                 browseOnly ? "grayscale-[0.85] saturate-[0.35] contrast-[0.9]" : !status.isOpen ? "grayscale-[0.35]" : ""
@@ -159,23 +163,23 @@ export const ShopCard = memo(
           )}
 
           {/* Absolute Overlays: Gastro Highlights */}
-          <div className="absolute top-3 left-3 flex flex-col gap-1 z-10">
+          <div className="absolute top-3 left-3 right-[calc(50%+4px)] min-w-0 flex flex-col items-start gap-1 z-10">
             {shop.is_special && !browseOnly ? (
-              <span className="inline-flex items-center gap-1 bg-gradient-to-r from-orange-600 to-amber-500 text-white text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full shadow-md backdrop-blur-md">
+              <span className="inline-flex max-w-full items-center gap-1 bg-gradient-to-r from-orange-600 to-amber-500 text-white text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full shadow-md backdrop-blur-md">
                 <Flame className="w-3 h-3 fill-current" />
                 Township Favourite
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 bg-slate-900/85 text-white text-[10px] font-bold px-2 py-0.5 rounded-full backdrop-blur-md">
-                {priceTier} • {shop.category || "Local Spot"}
+              <span className="inline-flex max-w-full min-w-0 items-center gap-1 bg-slate-900/85 text-white text-[10px] font-bold px-2 py-0.5 rounded-full backdrop-blur-md">
+                <span className="min-w-0 truncate" title={shop.category || "Local Spot"}>{priceTier} • {shop.category || "Local Spot"}</span>
               </span>
             )}
           </div>
 
           {/* Status & ETA Badge */}
-          <div className="absolute top-3 right-3 flex items-center gap-1.5 z-10">
+          <div className="absolute top-3 right-3 left-[calc(50%+4px)] min-w-0 flex flex-wrap justify-end items-start gap-1.5 z-10">
             <span
-              className={`inline-flex items-center gap-1 text-[11px] font-black uppercase tracking-wide px-2.5 py-1.5 rounded-full shadow-md backdrop-blur-md border ${
+              className={`inline-flex max-w-full min-w-0 items-center gap-1 text-[11px] font-bold leading-snug px-2 py-1.5 rounded-full shadow-md backdrop-blur-md border ${
                 browseOnly
                   ? "bg-white text-slate-900 border-slate-400 dark:bg-slate-100 dark:text-slate-900"
                   : status.isOpen && !notAcceptingOrders
@@ -184,7 +188,7 @@ export const ShopCard = memo(
               }`}
             >
               {(browseOnly||notAcceptingOrders) && <MapPinOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
-              {!browseOnly && warning.availability ? warning.availability.title : <>{trustState.badge}</>}
+              <span className="min-w-0 [overflow-wrap:anywhere]">{centralLocation?(warning.availability?.title||"Browse only"):!browseOnly && warning.availability ? warning.availability.title : <>{trustState.badge}</>}</span>
             </span>
 
             {/* Heart indicator for Followed */}
@@ -196,26 +200,26 @@ export const ShopCard = memo(
           </div>
 
           {/* Bottom Floating Pill inside Hero: ETA and Distance */}
-          <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-white text-[11px] font-bold z-10 drop-shadow-sm">
-            <div className="flex items-center gap-1 bg-black/50 backdrop-blur-md px-2 py-0.5 rounded-lg border border-white/10">
+          {!centralLocation&&<div className="absolute bottom-2.5 left-3 right-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2 items-end text-white text-[11px] font-bold z-10 drop-shadow-sm">
+            <div className="flex min-w-0 justify-self-start items-center gap-1 bg-black/50 backdrop-blur-md px-2 py-0.5 rounded-lg border border-white/10">
               {browseOnly
                 ? <BookOpen className="w-3 h-3 text-white" aria-hidden="true" />
                 : <ShoppingBag className="w-3 h-3 text-orange-400" aria-hidden="true" />}
-              <span>{etaStr}</span>
+              <span className="min-w-0 [overflow-wrap:anywhere]" aria-label={etaStr}>{browseOnly?"Browse only":etaStr}</span>
             </div>
-            <div className="flex items-center gap-1 bg-black/50 backdrop-blur-md px-2 py-0.5 rounded-lg border border-white/10">
+            <div className="flex min-w-0 justify-self-end items-center text-right gap-1 bg-black/50 backdrop-blur-md px-2 py-0.5 rounded-lg border border-white/10">
               <MapPin className="w-3 h-3 text-amber-400" />
-              <span>{distanceStr}</span>
+              <span className="min-w-0 [overflow-wrap:anywhere]" aria-label={distanceStr}>{locationUnknown?"Distance unknown":distanceStr}</span>
             </div>
-          </div>
+          </div>}
         </div>
 
         {/* Bottom Half: Merchant Info & Decision Metrics */}
         <div className="p-4 sm:p-5 flex flex-col flex-grow flex-1 gap-2 min-h-[110px] relative overflow-hidden transition-all duration-300">
           <div className="flex justify-between items-start gap-2">
-            <h4 className="text-base font-black text-slate-900 dark:text-white line-clamp-1 break-words group-hover:text-orange-600 transition-colors flex items-center gap-1.5">
-              {shop.name}
-              <div className="bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 p-0.5 rounded-full" title="Shop listing">
+            <h4 className="min-w-0 text-base font-bold text-slate-900 dark:text-white group-hover:text-orange-600 transition-colors flex items-start gap-1.5">
+              <span className="min-w-0 [overflow-wrap:anywhere]">{shop.name}</span>
+              <div className="shrink-0 bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 p-0.5 rounded-full" title="Shop listing">
                 <Store className="w-4 h-4" />
               </div>
             </h4>
@@ -228,15 +232,15 @@ export const ShopCard = memo(
               <span className="font-black">{shopRatingLabel(shop)}</span>
             </div>
 
-            <span className="text-slate-300 dark:text-slate-700">•</span>
+            <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">•</span>
 
-            <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 truncate">
+            <span className="text-[12px] min-w-0 [overflow-wrap:anywhere] font-medium text-slate-600 dark:text-slate-300">
               {shop.address || "Local Kitchen"}
             </span>
           </div>
 
           <div className="flex items-center gap-2 mt-auto pt-1 overflow-hidden flex-wrap">
-            {browseOnly && (
+            {browseOnly && !(locationUnknown && locationGuidanceVisible) && (
               <div className="flex w-full items-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 dark:border-slate-700 dark:bg-slate-800">
                 <MapPinOff className="w-4 h-4 shrink-0 text-slate-700 dark:text-slate-200" aria-hidden="true" />
                 <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
@@ -245,8 +249,8 @@ export const ShopCard = memo(
               </div>
             )}
             {warning.availability && (
-              <p className="w-full text-xs font-semibold text-slate-700 dark:text-slate-300 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2">
-                <span className="font-bold text-slate-900 dark:text-white">{warning.availability.title}</span> · {warning.availability.detail}
+              <p className="w-full [overflow-wrap:anywhere] text-xs font-medium text-slate-700 dark:text-slate-300 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2">
+                {!centralLocation&&<><span className="font-bold text-slate-900 dark:text-white">{warning.availability.title}</span> · </>}{warning.availability.detail}
               </p>
             )}
             {trustState.hoursHint && (
@@ -323,7 +327,7 @@ export const MenuItemCard = memo(
         }}
         whileHover={reduceMotion ? undefined : { scale: 1.01 }}
         whileTap={{ scale: 0.98 }}
-        className="bg-white dark:bg-slate-900/70 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 flex gap-4 group hover:border-orange-500/40 hover:shadow-md transition-all motion-reduce:transition-none cursor-pointer shadow-xs"
+        className="le-radius-card bg-white dark:bg-slate-900/70 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 flex gap-4 group hover:border-orange-500/40 hover:shadow-md transition-all motion-reduce:transition-none cursor-pointer shadow-xs"
         onClick={() => {
           if (outsidePickupArea) {
             showAlert("Outside your pickup area", "This shop is more than 4 km away. You can browse its real menu, but ordering is unavailable from your current location.");
@@ -379,13 +383,13 @@ export const MenuItemCard = memo(
         <div className="flex-1 flex flex-col justify-between py-0.5 min-w-0">
           <div>
             <div className="flex items-start justify-between gap-2">
-              <h4 className="font-black text-sm text-slate-900 dark:text-white uppercase tracking-tight group-hover:text-orange-600 transition-colors truncate">
+              <h4 className="min-w-0 font-bold text-sm text-slate-900 dark:text-white tracking-tight group-hover:text-orange-600 transition-colors [overflow-wrap:anywhere]">
                 {item.name}
               </h4>
             </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-2 leading-relaxed">
-              {item.description || "No item description available."}
-            </p>
+            {item.description&&<p className="text-[12px] text-slate-600 dark:text-slate-300 mt-0.5 line-clamp-2 leading-relaxed">
+              {item.description}
+            </p>}
             {item.dietary_tags && item.dietary_tags.length > 0 && (
               <div className="flex flex-wrap gap-1 mt-1">
                 {item.dietary_tags.map((tag, idx) => (
@@ -407,7 +411,7 @@ export const MenuItemCard = memo(
 
             <button
               type="button"
-              className={`h-9 min-w-0 max-w-full px-3.5 rounded-xl flex items-center justify-center gap-1.5 whitespace-nowrap shadow-sm transition-all text-[11px] font-black uppercase tracking-wider ${
+              className={`min-h-[44px] min-w-0 max-w-full px-3.5 rounded-xl flex items-center justify-center gap-1.5 whitespace-nowrap shadow-sm transition-all text-[12px] font-semibold ${
                 isUnavailable
                   ? "bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500 cursor-not-allowed"
                   : "bg-orange-600 text-white shadow-orange-600/20 group-hover:bg-orange-700 active:scale-95 cursor-pointer"

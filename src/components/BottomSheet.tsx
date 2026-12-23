@@ -131,7 +131,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
                     if (triggerHaptic) triggerHaptic(4);
                     onClose();
                   }}
-                  className="p-2 -mr-1.5 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                  className="min-h-11 min-w-11 grid place-items-center p-2 -mr-1.5 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>

@@ -34,6 +34,7 @@ export const ActiveOrderMiniTracker: React.FC<ActiveOrderMiniTrackerProps> = ({
     "complete-profile",
     "contact",
     "explore",
+    "discover",
     "store-info",
     "checkout",
     "splash",
@@ -86,7 +87,7 @@ export const ActiveOrderMiniTracker: React.FC<ActiveOrderMiniTrackerProps> = ({
     }
     if (s.includes("ready") || s.includes("packed")) {
       return {
-        label: "Order is Ready 📦",
+        label: "Ready for pickup",
         subtext: "Collect your meal at the shop",
         icon: Package,
         color: "text-emerald-500",
@@ -96,7 +97,7 @@ export const ActiveOrderMiniTracker: React.FC<ActiveOrderMiniTrackerProps> = ({
     }
     if (s.includes("cooking") || s.includes("preparing")) {
       return {
-        label: "Freshly Cooking 🔥",
+        label: "Preparing",
         subtext: "Kitchen is preparing your meal",
         icon: Utensils,
         color: "text-orange-500",
@@ -105,7 +106,7 @@ export const ActiveOrderMiniTracker: React.FC<ActiveOrderMiniTrackerProps> = ({
       };
     }
     return {
-      label: "Order In Progress ⏳",
+      label: "Awaiting shop",
       subtext: "Waiting for shop acceptance",
       icon: Clock,
       color: "text-amber-500",
@@ -136,10 +137,10 @@ export const ActiveOrderMiniTracker: React.FC<ActiveOrderMiniTrackerProps> = ({
             className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/90 dark:bg-white/95 text-white dark:text-slate-900 shadow-xl backdrop-blur-md border border-slate-700/60 dark:border-slate-200 text-xs font-bold cursor-pointer"
           >
             <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75"></span>
+
               <span className="relative inline-flex rounded-full h-2 w-2 bg-orange-500"></span>
             </span>
-            <span>Live Order Active</span>
+            <span>Track order</span>
             <ChevronRight className="w-3.5 h-3.5 opacity-60" />
           </motion.button>
         ) : (
@@ -149,7 +150,7 @@ export const ActiveOrderMiniTracker: React.FC<ActiveOrderMiniTrackerProps> = ({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.96 }}
             transition={{ type: "spring", stiffness: 350, damping: 30 }}
-            className="pointer-events-auto w-full max-w-md bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl rounded-2xl p-2.5 sm:p-3 shadow-[0_16px_40px_rgba(0,0,0,0.18)] border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2.5"
+            className="le-radius-card pointer-events-auto w-full max-w-md bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl rounded-2xl p-2.5 sm:p-3 shadow-[0_16px_40px_rgba(0,0,0,0.18)] border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2.5"
           >
             {/* Left side: Icon with pulse */}
             <div
@@ -161,7 +162,7 @@ export const ActiveOrderMiniTracker: React.FC<ActiveOrderMiniTrackerProps> = ({
               >
                 <StatusIcon className={`w-5 h-5 ${statusInfo.color}`} />
                 <span className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75"></span>
+
                   <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-orange-500"></span>
                 </span>
               </div>
@@ -169,15 +170,13 @@ export const ActiveOrderMiniTracker: React.FC<ActiveOrderMiniTrackerProps> = ({
               {/* Middle text */}
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-black text-slate-900 dark:text-white truncate">
+                  <span className="min-w-0 text-xs font-bold text-slate-900 dark:text-white truncate">
                     {shopName}
                   </span>
-                  <span className="text-[10px] font-bold text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-950/50 px-1.5 py-0.2 rounded-md shrink-0">
-                    Live
-                  </span>
+
                 </div>
-                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
-                  {statusInfo.label} · #{String(activeOrder.id).slice(0,8)}
+                <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 [overflow-wrap:anywhere]">
+                  {statusInfo.label} {orders.length>1&&<span>· #{String(activeOrder.id).slice(0,8)}</span>}
                 </p>
               </div>
             </div>

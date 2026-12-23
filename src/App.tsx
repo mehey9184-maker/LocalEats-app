@@ -2935,14 +2935,14 @@ export default function App() {
             )}
           </AnimatePresence>
 
-          <AnimatePresence mode="wait">
+          {/* Navigation responds immediately; only the arriving content moves slightly.
+              Keep checkout's stable background key and never fade a whole route to white. */}
             <motion.div
               key={checkoutBackground}
-              initial={reduceScreenMotion ? false : {opacity:0,y:10,scale:0.995}}
-              animate={{opacity:1,y:0,scale:1}}
-              exit={reduceScreenMotion ? {opacity:1} : {opacity:0,y:-8,scale:0.995}}
-              transition={{duration:reduceScreenMotion?0:0.24,ease:[0.22,1,0.36,1]}}
-              className="h-full w-full"
+              initial={reduceScreenMotion ? false : {opacity:1,y:3}}
+              animate={{opacity:1,y:0}}
+              transition={{duration:reduceScreenMotion?0:0.12,ease:"easeOut"}}
+              className="h-full w-full min-h-[100dvh] bg-slate-50 dark:bg-slate-950"
             >
               {currentScreen === "splash" && (
                 <SplashScreen
@@ -3372,7 +3372,6 @@ export default function App() {
                     });
                   }}
                   userProfile={userProfile}
-                  completedOrdersCount={orders.filter(o => o.status.toLowerCase() === "completed" || o.status.toLowerCase() === "delivered").length}
                   onLogout={logoutCustomer}
                   setNotification={setNotification}
                   triggerHaptic={triggerHaptic}
@@ -3466,7 +3465,6 @@ export default function App() {
                 </WidgetErrorBoundary>
               )}
             </motion.div>
-          </AnimatePresence>
 
           {/* Interactive Floating Cart Button */}
           <FloatingCartButton
@@ -4152,6 +4150,7 @@ function HomeScreen({
             key={shop.id}
             shop={shop}
             priorityImage={offset+index===0}
+            locationGuidanceVisible={!userLocation}
             isFollowed={favorites.includes(shop.id)}
             onStoreInfo={onStoreInfo}
             triggerHaptic={triggerHaptic}
@@ -4167,7 +4166,7 @@ function HomeScreen({
           <section aria-label="Browse shops without location" className="space-y-4 rounded-3xl border border-amber-200 bg-amber-50/60 p-3 sm:p-5 dark:border-amber-800 dark:bg-slate-900/40">
             <div className="space-y-1">
               <h3 className="text-sm font-extrabold text-slate-800 dark:text-slate-100">Browse menus</h3>
-              <p className="text-xs font-medium text-slate-700 dark:text-slate-300">Location is required only when ordering.</p>
+              {userLocation&&<p className="text-sm font-medium text-slate-700 dark:text-slate-300">Location is required only when ordering.</p>}
             </div>
             {cards(noGps,within.length)}
           </section>
@@ -4188,7 +4187,7 @@ function HomeScreen({
         )}
       </div>
     );
-  }, [sortedShops, favorites, onStoreInfo, triggerHaptic, dataSaverEnabled]);
+  }, [sortedShops, favorites, onStoreInfo, triggerHaptic, dataSaverEnabled, userLocation]);
 
   // Use the same Home-shaped shell during initial discovery.
   if (homeSkeletonVisible) {
@@ -4229,19 +4228,11 @@ function HomeScreen({
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <div className={`group relative flex-1 max-w-full flex items-center bg-white dark:bg-slate-900 shadow-xl rounded-xl border transition-all duration-300 transform group-focus-within:scale-[1.015] overflow-hidden ${
-              searchQuery.trim().length > 0 
-                ? 'border-orange-500/80 ring-2 ring-orange-500/50 shadow-[0_0_12px_rgba(249,115,22,0.4)]' 
-                : 'border-slate-200 dark:border-slate-700'
-            } focus-within:border-orange-500/50 focus-within:ring-2 focus-within:ring-orange-500/50 focus-within:shadow-[0_0_8px_rgba(249,115,22,0.4)] dark:focus-within:border-orange-500/50 dark:focus-within:ring-orange-400/50`}>
-              <Search className={`w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none transition-all duration-300 ${
-                searchQuery.trim().length > 0 
-                  ? 'text-orange-500 scale-110'
-                  : 'text-slate-400 group-focus-within:text-orange-500 group-focus-within:scale-110'
-              }`} />
+            <div className="le-search-shell group relative flex-1 max-w-full flex items-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+              <Search aria-hidden="true" className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-500 group-focus-within:text-orange-600 transition-colors" />
               <input
                 id="header-search-input"
-                className="w-full bg-transparent border-none outline-none py-2.5 pl-9 pr-9 text-xs sm:text-sm font-semibold dark:text-white transition-all duration-300 transform focus:scale-[1.01] focus:ring-2 focus:ring-orange-500/50 focus:border-orange-500/50 focus:shadow-[0_0_8px_rgba(249,115,22,0.4)] rounded-lg"
+                aria-label="Search local kitchens" className="w-full min-h-12 bg-transparent border-none outline-none py-2.5 pl-10 pr-12 text-sm font-medium dark:text-white"
                 placeholder="Search local kitchens..."
                 value={searchQuery}
                 onBlur={() => {
@@ -4274,17 +4265,13 @@ function HomeScreen({
                       setShowSuggestions(true);
                       document.getElementById("header-search-input")?.focus();
                     }}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-white rounded-full cursor-pointer transition-colors"
+                    className="le-search-clear absolute right-0.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 dark:hover:text-white cursor-pointer transition-colors"
                     aria-label="Clear search text"
                   >
                     <X className="w-4 h-4" />
                   </motion.button>
                 )}
               </AnimatePresence>
-              {/* Bottom Glowing Accent Line */}
-              <div className={`absolute bottom-0 inset-x-0 h-0.5 bg-gradient-to-r from-orange-500 via-amber-400 to-orange-500 transition-opacity duration-300 ${
-                searchQuery.trim().length > 0 ? 'opacity-100 animate-pulse' : 'opacity-0 group-focus-within:opacity-100'
-              }`} />
             </div>
           </div>
 
@@ -4644,7 +4631,8 @@ function HomeScreen({
                       return (
                         <motion.button
                           key={chip.id}
-                          whileTap={{ scale: 0.94 }}
+                          type="button" aria-pressed={isSelected}
+                          whileTap={reduceHomeMotion ? undefined : { scale: 0.98 }}
                           onClick={() => {
                             triggerHaptic(4);
                             if (chip.type === "category") {
@@ -4654,7 +4642,7 @@ function HomeScreen({
                               setSelectedQuickFilter((prev) => (prev === chip.value ? null : chip.value));
                             }
                           }}
-                          className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap cursor-pointer border flex items-center gap-1.5 shrink-0 select-none ${
+                          className={`le-filter-chip px-3 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap cursor-pointer border flex items-center gap-1.5 shrink-0 select-none ${
                             isSelected
                               ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white shadow-xs"
                               : "bg-slate-100/90 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 border-slate-200/60 dark:border-slate-700/60 hover:bg-slate-200 dark:hover:bg-slate-700"
@@ -4678,9 +4666,9 @@ function HomeScreen({
         {/* Compact Persistent Delivery Status Widget (Removed to prevent duplication with global persistent tracker) */}
 
         <motion.div
-          initial={reduceHomeMotion ? false : {opacity:0,y:12}}
+          initial={reduceHomeMotion ? false : {opacity:1,y:3}}
           animate={{opacity:1,y:0}}
-          transition={{duration:reduceHomeMotion?0:0.44,ease:[0.22,1,0.36,1]}}
+          transition={{duration:reduceHomeMotion?0:0.15,ease:[0.22,1,0.36,1]}}
           className="mb-6 px-1 pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2 flex-wrap">
@@ -4688,7 +4676,7 @@ function HomeScreen({
               {session && <span className="select-none" aria-hidden="true">👋</span>}
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1 font-medium">
-              Find a nearby kitchen and order for pickup.
+              {userLocation?"Find a nearby kitchen and order for pickup.":"Explore local menus and check pickup availability."}
             </p>
           </div>
           <div className="flex items-center shrink-0">
@@ -5414,7 +5402,6 @@ function ProfileScreen({
   onSave,
   onUpdateProfile,
   userProfile,
-  completedOrdersCount = 0,
   onLogout,
   setNotification,
   triggerHaptic,
@@ -5426,7 +5413,6 @@ function ProfileScreen({
   onSave?: (data: Partial<UserProfile>) => void | Promise<void>;
   onUpdateProfile?: (data: Partial<UserProfile>, showSuccess?: boolean, callback?: () => void) => void | Promise<void>;
   userProfile: UserProfile;
-  completedOrdersCount?: number;
   onLogout: () => void;
   setNotification: (n: NotificationState) => void;
   triggerHaptic: (pattern?: number | number[]) => void;
@@ -5534,14 +5520,13 @@ function ProfileScreen({
         >
           <ArrowLeft className="w-6 h-6" />
         </button>
-        <h2 className="text-xl font-bold flex-1 text-center">
+        <h2 className="le-customer-page-title flex-1 text-left min-w-0">
           {t("edit_profile")}
-          <span className="block text-xs font-medium text-slate-500 dark:text-slate-400 mt-1">Your account and personal details</span>
         </h2>
         <button type="button" aria-label="App settings" onClick={onSettings} className="grid size-11 shrink-0 place-items-center rounded-xl text-slate-600 dark:text-slate-300"><Settings aria-hidden="true" className="size-5"/></button>
       </div>
 
-      <main className="flex-1 overflow-y-auto p-6 space-y-8">
+      <main className="flex-1 overflow-y-auto px-5 pt-5 pb-32 space-y-6">
         <div className="flex flex-col items-center gap-3">
           <LocalAvatarPicker uid={avatarUid} name={fullName}/>
           <div className="text-center">
@@ -5549,67 +5534,7 @@ function ProfileScreen({
             <p className="text-xs text-slate-500 dark:text-slate-300">{userProfile.email}</p>
           </div>
 
-          {/* Loyalty Tier Badge */}
-          <div className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800/80 rounded-2xl p-4 flex flex-col items-center gap-3 shadow-sm mt-1">
-            {completedOrdersCount >= 10 ? (
-              // Gold Tier VIP
-              <div className="flex flex-col items-center w-full">
-                <div className="relative w-full max-w-[100vw] overflow-x-hidden">
-                  <div className="absolute inset-0 bg-amber-500/10 rounded-full blur-xl animate-pulse"></div>
-                  <div className="w-14 h-14 bg-gradient-to-tr from-amber-600 via-yellow-400 to-amber-300 rounded-2xl flex items-center justify-center border border-amber-400 shadow-lg relative z-10">
-                    <Award className="w-8 h-8 text-white drop-shadow-md" />
-                  </div>
-                </div>
-                <div className="mt-2.5 text-center">
-                  <span className="text-[10px] bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 px-3 py-1 rounded-full font-black uppercase tracking-widest border border-amber-200 dark:border-amber-900/40">
-                    🏆 Gold VIP Tier
-                  </span>
-                  <p className="text-xs font-bold text-slate-500 dark:text-slate-400 mt-2">
-                    {completedOrdersCount} orders completed • Ultimate Local Eater!
-                  </p>
-                </div>
-                <div className="w-full bg-slate-200 dark:bg-slate-800 h-2 rounded-full overflow-hidden mt-3">
-                  <div className="bg-amber-500 h-full rounded-full w-full"></div>
-                </div>
-              </div>
-            ) : completedOrdersCount >= 5 ? (
-              // Silver Tier
-              <div className="flex flex-col items-center w-full">
-                <div className="w-14 h-14 bg-gradient-to-tr from-slate-400 via-slate-100 to-slate-300 rounded-2xl flex items-center justify-center border border-slate-200 shadow-md">
-                  <Award className="w-8 h-8 text-slate-600 drop-shadow-sm" />
-                </div>
-                <div className="mt-2.5 text-center">
-                  <span className="text-[10px] bg-slate-100 dark:bg-slate-800/50 text-slate-600 dark:text-slate-300 px-3 py-1 rounded-full font-black uppercase tracking-widest border border-slate-200 dark:border-slate-700">
-                    ⭐ Silver Tier
-                  </span>
-                  <p className="text-xs font-bold text-slate-500 dark:text-slate-400 mt-2">
-                    {completedOrdersCount} orders completed • {10 - completedOrdersCount} more to Gold
-                  </p>
-                </div>
-                <div className="w-full bg-slate-200 dark:bg-slate-800 h-2 rounded-full overflow-hidden mt-3">
-                  <div className="bg-slate-400 h-full rounded-full" style={{ width: `${(completedOrdersCount / 10) * 100}%` }}></div>
-                </div>
-              </div>
-            ) : (
-              // Bronze Tier
-              <div className="flex flex-col items-center w-full">
-                <div className="w-14 h-14 bg-gradient-to-tr from-amber-700 via-orange-500 to-amber-600 rounded-2xl flex items-center justify-center border border-orange-400 shadow-sm">
-                  <Award className="w-8 h-8 text-amber-100" />
-                </div>
-                <div className="mt-2.5 text-center">
-                  <span className="text-[10px] bg-orange-100 dark:bg-orange-950/50 text-orange-700 dark:text-orange-400 px-3 py-1 rounded-full font-black uppercase tracking-widest border border-orange-200 dark:border-orange-900/30">
-                    🥉 Bronze Tier
-                  </span>
-                  <p className="text-xs font-bold text-slate-500 dark:text-slate-400 mt-2">
-                    {completedOrdersCount} orders completed • {5 - completedOrdersCount} more to Silver
-                  </p>
-                </div>
-                <div className="w-full bg-slate-200 dark:bg-slate-800 h-2 rounded-full overflow-hidden mt-3">
-                  <div className="bg-orange-500 h-full rounded-full" style={{ width: `${(completedOrdersCount / 5) * 100}%` }}></div>
-                </div>
-              </div>
-            )}
-          </div>
+          <p className="text-xs font-medium text-slate-600 dark:text-slate-300 text-center">Rewards are not active yet.</p>
         </div>
 
         {/* Form Fields */}
@@ -5620,25 +5545,25 @@ function ProfileScreen({
               {justSaved ? (
                 <motion.div
                   key="saved"
-                  initial={{ opacity: 0, scale: 0.96 }}
+                  initial={false}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.96 }}
                   className="bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/80 rounded-2xl p-3.5 flex items-center gap-3 shadow-md shadow-emerald-500/10"
                 >
-                  <div className="w-9 h-9 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-sm animate-bounce">
+                  <div className="w-9 h-9 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-sm motion-safe:animate-none">
                     <Check className="w-5 h-5 stroke-[3]" />
                   </div>
                   <div className="flex-1">
                     <div className="flex items-center justify-between">
                       <p className="text-xs font-black text-emerald-900 dark:text-emerald-200 uppercase tracking-wider">
-                        Profile Saved & Synchronized
+                        Profile saved
                       </p>
                       <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-900/80 px-2 py-0.5 rounded-full">
-                        WhatsApp Style ✓
+                        Confirmed ✓
                       </span>
                     </div>
                     <p className="text-[11px] text-emerald-700 dark:text-emerald-300 font-medium mt-0.5">
-                      Your changes are saved locally and synced with your account.
+                      Your changes were saved to your account.
                     </p>
                   </div>
                 </motion.div>
@@ -5652,7 +5577,7 @@ function ProfileScreen({
                 >
                   <div className="flex items-center gap-3">
                     <div className="relative flex items-center justify-center">
-                      <span className="size-3 rounded-full bg-amber-500 animate-ping absolute" />
+                      <span className="size-3 rounded-full bg-amber-500 absolute" />
                       <span className="size-2.5 rounded-full bg-amber-500 relative" />
                     </div>
                     <div>
@@ -5681,8 +5606,8 @@ function ProfileScreen({
                       {justSaved ? "Profile save confirmed" : "No unsaved changes"}
                     </p>
                   </div>
-                  <span className="text-[10px] font-mono text-slate-400 font-medium">
-                    {justSaved ? "Server confirmed" : "Save profile to verify"}
+                  <span className="text-xs text-slate-600 dark:text-slate-300 font-medium">
+                    {justSaved ? "Server confirmed" : ""}
                   </span>
                 </motion.div>
               )}
@@ -5691,14 +5616,16 @@ function ProfileScreen({
 
           {/* Full Name */}
           <div className="space-y-2">
-            <label className="text-xs font-bold text-primary uppercase tracking-widest ml-1 flex items-center justify-between">
-              <span>Full Name</span>
-              <span className="text-[10px] font-normal text-slate-400">Required</span>
+            <label htmlFor="profile-full-name" className="text-sm font-semibold text-slate-800 dark:text-slate-200 ml-1 flex items-center justify-between">
+              <span>Full name</span>
+              <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Required</span>
             </label>
             <div className="relative group">
               <User className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 group-focus-within:text-primary transition-colors" />
               <input
                 ref={fullNameRef}
+                id="profile-full-name"
+                autoComplete="name"
                 type="text"
                 value={fullName}
                 onChange={(e) => { setFullName(e.target.value); setFormErrors(prev => ({...prev, fullName: undefined})); }}
@@ -5710,7 +5637,7 @@ function ProfileScreen({
               <div className="absolute right-3.5 top-1/2 -translate-y-1/2 flex items-center gap-1 pointer-events-none">
                 {isFullNameDirty ? (
                   <span className="text-[10px] font-black text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/80 border border-amber-300/60 px-2 py-0.5 rounded-md flex items-center gap-1">
-                    <Pencil className="w-3 h-3 text-amber-600 animate-pulse" /> Edit
+                    <Pencil className="w-3 h-3 text-amber-700" /> Edit
                   </span>
                 ) : fullName.trim() ? (
                   <span className="text-[10px] font-black text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950/80 border border-emerald-300/60 px-2 py-0.5 rounded-md flex items-center gap-1">
@@ -5719,31 +5646,33 @@ function ProfileScreen({
                 ) : null}
               </div>
             </div>
-            <p className="text-[11px] text-slate-400 ml-1">
+            <p className="text-xs font-medium text-slate-600 dark:text-slate-300 ml-1">
               Visible to the merchant on active orders.
             </p>
           </div>
 
           {/* Phone Number */}
           <div className="space-y-2">
-            <label className="text-xs font-bold text-primary uppercase tracking-widest ml-1 flex items-center justify-between">
-              <span>Phone Number</span>
-              <span className="text-[10px] font-normal text-slate-400">SA format (+27 / 07X)</span>
+            <label htmlFor="profile-phone" className="text-sm font-semibold text-slate-800 dark:text-slate-200 ml-1 flex items-center justify-between">
+              <span>Phone number</span>
+              <span className="text-xs font-medium text-slate-600 dark:text-slate-300">SA format (+27 / 07X)</span>
             </label>
             <div className="relative group">
               <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 group-focus-within:text-primary transition-colors" />
               <input
                 type="tel"
+                id="profile-phone"
+                autoComplete="tel"
                 value={phone}
                 onChange={(e) => setPhone(formatSAPhone(e.target.value))}
-                placeholder="e.g. 071 234 5678 or +27 71 234 5678"
+                placeholder="071 234 5678"
                 disabled={isSaving}
                 className="w-full pl-12 pr-28 py-4 bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all font-mono disabled:opacity-50"
               />
               <div className="absolute right-3.5 top-1/2 -translate-y-1/2 flex items-center gap-1 pointer-events-none">
                 {isPhoneDirty ? (
                   <span className="text-[10px] font-black text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/80 border border-amber-300/60 px-2 py-0.5 rounded-md flex items-center gap-1">
-                    <Pencil className="w-3 h-3 text-amber-600 animate-pulse" /> Edit
+                    <Pencil className="w-3 h-3 text-amber-700" /> Edit
                   </span>
                 ) : validateSAPhone(phone) ? (
                   <span className="text-[10px] font-black text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950/80 border border-emerald-300/60 px-2 py-0.5 rounded-md flex items-center gap-1">
@@ -5752,7 +5681,7 @@ function ProfileScreen({
                 ) : null}
               </div>
             </div>
-            <p className="text-[11px] text-slate-400 ml-1">
+            <p className="text-xs font-medium text-slate-600 dark:text-slate-300 ml-1">
               Optional in your profile. Required when you place a pickup order.
             </p>
           </div>
@@ -5794,13 +5723,13 @@ function ProfileScreen({
                 />
               </Suspense>
             </WidgetErrorBoundary>
-            <p className="text-[11px] text-slate-400 ml-1">
+            <p className="text-xs font-medium text-slate-600 dark:text-slate-300 ml-1">
               Not needed for pickup. Pickup eligibility uses your actual device location.
             </p>
           </div>
 
           {/* City */}
-          <div className="space-y-2 opacity-60">
+          <div className="space-y-2">
             <label className="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">
               City (Current Service Zone)
             </label>
@@ -5818,20 +5747,21 @@ function ProfileScreen({
 
           </>)}
           {/* Email (Readonly) */}
-          <div className="space-y-2 opacity-60">
-            <label className="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">
-              Email Address (Primary)
+          <div className="space-y-2">
+            <label htmlFor="profile-email" className="text-sm font-semibold text-slate-800 dark:text-slate-200 ml-1">
+              Email address
             </label>
             <div className="relative w-full max-w-[100vw] overflow-x-hidden">
               <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
               <input
+                id="profile-email"
                 type="email"
                 value={userProfile.email}
                 readOnly
                 className="w-full pl-12 pr-4 py-4 bg-slate-100 dark:bg-slate-800 border border-transparent rounded-2xl text-sm cursor-not-allowed outline-none"
               />
             </div>
-            <p className="text-[10px] text-slate-400 ml-1">
+            <p className="text-xs font-medium text-slate-600 dark:text-slate-300 ml-1">
               Email is linked to your account and cannot be changed.
             </p>
           </div>
@@ -6735,12 +6665,12 @@ function StoreInfoScreen({
                     placeholder={`Search dishes at ${shop.name}...`}
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-10 md:pl-12 pr-10 py-3 md:py-4 bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl text-[10px] md:text-xs font-bold outline-none transition-all focus:ring-2 focus:ring-orange-600/20"
+                    aria-label="Search dishes" className="le-search-field w-full pl-10 md:pl-12 pr-12 py-3 md:py-4 bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl text-[10px] md:text-xs font-bold outline-none transition-all focus:ring-2 focus:ring-orange-600/20"
                   />
                   {searchQuery && (
                     <button
                       onClick={() => setSearchQuery("")}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                      aria-label="Clear search" className="le-search-clear absolute right-0.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -7536,11 +7466,11 @@ function ExploreScreen({
       {layoutMode === "list" && (
         <div className="absolute top-6 left-4 right-4 z-[1000] flex flex-col gap-3">
           <div className="max-w-lg md:mx-auto w-full">
-            <div className="bg-white dark:bg-slate-900/95 backdrop-blur-xl rounded-[28px] shadow-xl flex items-center px-5 py-4 border border-white/20 dark:border-slate-800 transition-all focus-within:ring-2 focus-within:ring-orange-500/50">
+            <div className="le-search-shell bg-white dark:bg-slate-900/95 flex items-center px-4 py-2 border border-slate-200 dark:border-slate-800">
               <Search className="w-5 h-5 text-orange-500 mr-3 shrink-0" />
               <input
                 type="text"
-                placeholder="Filter by name, food, or street..."
+                aria-label="Search map" placeholder="Search food or shops"
                 className="flex-grow outline-none text-sm font-bold bg-transparent dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -7579,7 +7509,7 @@ function ExploreScreen({
 
             {/* Quick Filter Chips & Distance Radius Toggles */}
             <div className="flex gap-2 overflow-x-auto no-scrollbar py-1 mt-2 px-1 items-center">
-              <button
+              <button type="button" aria-pressed={sortPriority === "distance"}
                 onClick={() => {
                   if (!userLocation) {
                     onRequestLocation();
@@ -7587,7 +7517,7 @@ function ExploreScreen({
                   setSortPriority("distance");
                   triggerHaptic(10);
                 }}
-                className={`flex shrink-0 items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold transition-all border shadow-sm ${
+                className={`le-filter-chip flex shrink-0 items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold transition-all border shadow-sm ${
                   sortPriority === "distance"
                     ? "bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-900 dark:border-slate-100"
                     : "bg-white/90 dark:bg-slate-900/90 backdrop-blur-md text-slate-600 dark:text-slate-300 border-slate-200/50 dark:border-slate-800/50"
@@ -7605,6 +7535,7 @@ function ExploreScreen({
                 return (
                   <button
                     key={dist === null ? "radius-all" : `radius-${dist}`}
+                    type="button" aria-pressed={isActive}
                     onClick={() => {
                       if (dist !== null && !userLocation) {
                         toast.info("Allow location first, then choose a radius.");
@@ -7614,7 +7545,7 @@ function ExploreScreen({
                       setMaxDistance(dist);
                       triggerHaptic(10);
                     }}
-                    className={`flex shrink-0 items-center gap-1 px-3 py-1.5 rounded-full text-xs font-black transition-all border shadow-sm ${
+                    className={`le-filter-chip flex shrink-0 items-center gap-1 px-3 py-1.5 rounded-full text-xs font-black transition-all border shadow-sm ${
                       isActive
                         ? "bg-orange-600 text-white border-orange-500 shadow-orange-500/20"
                         : "bg-white/90 dark:bg-slate-900/90 backdrop-blur-md text-slate-600 dark:text-slate-300 border-slate-200/50 dark:border-slate-800/50 hover:border-orange-300"
@@ -7645,11 +7576,12 @@ function ExploreScreen({
                     {categories.map((cat) => (
                       <button
                         key={cat}
+                        type="button" aria-pressed={selectedCategory === cat}
                         onClick={() => {
                           setSelectedCategory(cat);
                           triggerHaptic(10);
                         }}
-                        className={`px-5 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all border-2 ${
+                        className={`le-filter-chip px-5 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all border-2 ${
                           selectedCategory === cat
                             ? "bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-900 dark:border-slate-100 shadow-xl"
                             : "bg-white dark:bg-slate-900/50 text-slate-500 dark:text-slate-400 border-slate-100 dark:border-slate-800 hover:border-slate-200"
@@ -7667,12 +7599,12 @@ function ExploreScreen({
                     Sort Results By
                   </p>
                   <div className="grid grid-cols-3 gap-2">
-                    <button
+                    <button type="button" aria-pressed={sortPriority === "rating"}
                       onClick={() => {
                         setSortPriority("rating");
                         triggerHaptic(10);
                       }}
-                      className={`px-3 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all border-2 text-center ${
+                      className={`le-filter-chip px-3 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all border-2 text-center ${
                         sortPriority === "rating"
                           ? "bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-900 dark:border-slate-100 shadow-md"
                           : "bg-white dark:bg-slate-900/50 text-slate-500 dark:text-slate-400 border-slate-100 dark:border-slate-800 hover:border-slate-200"
@@ -7680,7 +7612,7 @@ function ExploreScreen({
                     >
                       ★ Rating
                     </button>
-                    <button
+                    <button type="button" aria-pressed={sortPriority === "distance"}
                       onClick={() => {
                         if (!userLocation) {
                           onRequestLocation();
@@ -7688,7 +7620,7 @@ function ExploreScreen({
                         setSortPriority("distance");
                         triggerHaptic(10);
                       }}
-                      className={`px-3 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all border-2 text-center relative ${
+                      className={`le-filter-chip px-3 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all border-2 text-center relative ${
                         sortPriority === "distance"
                           ? "bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-900 dark:border-slate-100 shadow-md"
                           : "bg-white dark:bg-slate-900/50 text-slate-500 dark:text-slate-400 border-slate-100 dark:border-slate-800 hover:border-slate-200"
@@ -7702,12 +7634,12 @@ function ExploreScreen({
                       )}
                       📍 Distance
                     </button>
-                    <button
+                    <button type="button" aria-pressed={sortPriority === "name"}
                       onClick={() => {
                         setSortPriority("name");
                         triggerHaptic(10);
                       }}
-                      className={`px-3 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all border-2 text-center ${
+                      className={`le-filter-chip px-3 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all border-2 text-center ${
                         sortPriority === "name"
                           ? "bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-900 dark:border-slate-100 shadow-md"
                           : "bg-white dark:bg-slate-900/50 text-slate-500 dark:text-slate-400 border-slate-100 dark:border-slate-800 hover:border-slate-200"
@@ -7727,6 +7659,7 @@ function ExploreScreen({
                     {([null, 1, 2, 4] as (number | null)[]).map((dist) => (
                       <button
                         key={dist === null ? "any" : dist}
+                        type="button" aria-pressed={maxDistance === dist}
                         onClick={() => {
                           if (dist !== null && !userLocation) {
                             toast.info("Allow location first, then choose a radius.");
@@ -7736,7 +7669,7 @@ function ExploreScreen({
                           setMaxDistance(dist);
                           triggerHaptic(10);
                         }}
-                        className={`px-2 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all border-2 text-center ${
+                        className={`le-filter-chip px-2 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all border-2 text-center ${
                           maxDistance === dist
                             ? "bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-900 dark:border-slate-100 shadow-md"
                             : "bg-white dark:bg-slate-900/50 text-slate-500 dark:text-slate-400 border-slate-100 dark:border-slate-800 hover:border-slate-200"
@@ -7755,11 +7688,11 @@ function ExploreScreen({
                   </p>
                   <div className="grid grid-cols-2 gap-3">
                     <button
-                      onClick={() => {
+                      aria-pressed={showOnlyOpen} onClick={() => {
                         setShowOnlyOpen(!showOnlyOpen);
                         triggerHaptic(10);
                       }}
-                      className={`flex items-center justify-center gap-3 p-4 rounded-2xl border-2 transition-all ${
+                      className={`le-filter-chip flex items-center justify-center gap-3 p-4 rounded-2xl border-2 transition-all ${
                         showOnlyOpen
                           ? "bg-green-500/10 text-green-600 border-green-500/30 shadow-inner"
                           : "bg-slate-50 dark:bg-slate-800/30 text-slate-400 border-slate-100 dark:border-slate-800"
@@ -7768,16 +7701,16 @@ function ExploreScreen({
                       <Clock
                         className={`w-5 h-5 ${showOnlyOpen ? "fill-current" : ""}`}
                       />
-                      <span className="text-[10px] font-black uppercase tracking-widest">
+                      <span>
                         Open Now
                       </span>
                     </button>
                     <button
-                      onClick={() => {
+                      aria-pressed={minRating > 0} onClick={() => {
                         setMinRating(minRating > 0 ? 0 : 4);
                         triggerHaptic(10);
                       }}
-                      className={`flex items-center justify-center gap-3 p-4 rounded-2xl border-2 transition-all ${
+                      className={`le-filter-chip flex items-center justify-center gap-3 p-4 rounded-2xl border-2 transition-all ${
                         minRating > 0
                           ? "bg-yellow-500/10 text-yellow-600 border-yellow-500/30 shadow-inner"
                           : "bg-slate-50 dark:bg-slate-800/30 text-slate-400 border-slate-100 dark:border-slate-800"
@@ -7786,7 +7719,7 @@ function ExploreScreen({
                       <Star
                         className={`w-5 h-5 ${minRating > 0 ? "fill-current" : ""}`}
                       />
-                      <span className="text-[10px] font-black uppercase tracking-widest">
+                      <span>
                         4+ Stars
                       </span>
                     </button>
@@ -8201,11 +8134,11 @@ function ExploreScreen({
                   </div>
 
                   {/* Search Input */}
-                  <div className="bg-slate-100 dark:bg-slate-800/80 rounded-2xl flex items-center px-4 py-3 border border-slate-200/60 dark:border-slate-700/60">
+                  <div className="le-search-shell bg-slate-100 dark:bg-slate-800/80 flex items-center px-4 py-2 border border-slate-200/60 dark:border-slate-700/60">
                     <Search className="w-4 h-4 text-orange-500 mr-2.5 shrink-0" />
                     <input
                       type="text"
-                      placeholder="Search food, street, or spot name..."
+                      aria-label="Search map" placeholder="Search food or shops"
                       className="w-full bg-transparent outline-none text-xs font-bold dark:text-white placeholder:text-slate-400"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
@@ -8230,12 +8163,12 @@ function ExploreScreen({
                       {categories.map((cat) => (
                         <button
                           key={cat}
-                          type="button"
+                          type="button" aria-pressed={selectedCategory === cat}
                           onClick={() => {
                             setSelectedCategory(cat);
                             triggerHaptic(10);
                           }}
-                          className={`px-3.5 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all border ${
+                          className={`le-filter-chip px-3.5 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all border ${
                             selectedCategory === cat
                               ? "bg-orange-600 text-white border-orange-500 shadow-md"
                               : "bg-slate-50 dark:bg-slate-800/50 text-slate-600 dark:text-slate-300 border-slate-200/60 dark:border-slate-700/60"
@@ -8256,7 +8189,7 @@ function ExploreScreen({
                       {([null, 1, 2, 4] as (number | null)[]).map((dist) => (
                         <button
                           key={dist === null ? "rad-any" : `rad-${dist}`}
-                          type="button"
+                          type="button" aria-pressed={maxDistance === dist}
                           onClick={() => {
                             if (dist !== null && !userLocation) {
                               toast.info("Allow location first, then choose a radius.");
@@ -8266,7 +8199,7 @@ function ExploreScreen({
                             setMaxDistance(dist);
                             triggerHaptic(10);
                           }}
-                          className={`py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all border text-center ${
+                          className={`le-filter-chip py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all border text-center ${
                             maxDistance === dist
                               ? "bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-900"
                               : "bg-slate-50 dark:bg-slate-800/50 text-slate-600 dark:text-slate-300 border-slate-200/60 dark:border-slate-700/60"
@@ -8282,11 +8215,11 @@ function ExploreScreen({
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
-                      onClick={() => {
+                      aria-pressed={showOnlyOpen} onClick={() => {
                         setShowOnlyOpen(!showOnlyOpen);
                         triggerHaptic(10);
                       }}
-                      className={`py-2.5 px-3 rounded-xl border text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all ${
+                      className={`le-filter-chip py-2.5 px-3 rounded-xl border text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all ${
                         showOnlyOpen
                           ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/30"
                           : "bg-slate-50 dark:bg-slate-800/40 text-slate-400 border-slate-200/60 dark:border-slate-800"
@@ -8297,11 +8230,11 @@ function ExploreScreen({
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
+                      aria-pressed={minRating > 0} onClick={() => {
                         setMinRating(minRating > 0 ? 0 : 4);
                         triggerHaptic(10);
                       }}
-                      className={`py-2.5 px-3 rounded-xl border text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all ${
+                      className={`le-filter-chip py-2.5 px-3 rounded-xl border text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all ${
                         minRating > 0
                           ? "bg-amber-500/10 text-amber-600 border-amber-500/30"
                           : "bg-slate-50 dark:bg-slate-800/40 text-slate-400 border-slate-200/60 dark:border-slate-800"
