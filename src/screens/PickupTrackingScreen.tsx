@@ -51,21 +51,21 @@ export function PickupTrackingScreen(props:Props){
   finally{locked.current=false;setBusy(null);onRetry();}
  };
  return <div className="min-h-[100dvh] bg-slate-50 dark:bg-slate-900 pb-32">
-  <header className="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 pt-3 pb-3">
-   <div className="mx-auto flex max-w-2xl items-center gap-2 mb-3">
+  <header className="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 pt-2 pb-2">
+   <div className="mx-auto flex max-w-2xl items-center gap-2 mb-2">
    <button type="button" onClick={onBack} aria-label="Back" className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl"><ArrowLeft className="w-5 h-5"/></button>
    <div className="min-w-0 flex-1 text-left"><h1 className="le-customer-page-title text-slate-900 dark:text-white">Track pickup</h1></div>
    <button type="button" onClick={onRetry} disabled={!signedIn||refreshing} aria-label="Refresh pickup status" className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl disabled:opacity-50"><RefreshCw className={`w-5 h-5 ${refreshing?'motion-safe:animate-spin':''}`}/></button>
    </div><PickupOrderTabs active="tracking" onTracking={()=>{}} onHistory={onHistory}/>
   </header>
-  <main className="max-w-2xl mx-auto px-4 py-5 sm:px-6 space-y-5">
+  <main className="max-w-2xl mx-auto px-4 py-3 sm:px-6 space-y-4">
    {justMovedId&&<p ref={movedNotice} tabIndex={-1} role="status" aria-live="polite" className="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 p-3 text-sm text-emerald-900 dark:text-emerald-200">Reminder moved to History. Collect and pay if unpaid.</p>}
    {notice&&<p role="status" className="rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-900">{notice}</p>}
    {actionError&&<p role="alert" className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">{actionError}</p>}
    {signedIn&&error&&<div className="rounded-2xl border border-amber-200 p-4"><p role="status" className="text-sm">{orders?.length?'Refresh failed. Showing last known status.':'Couldn’t load orders.'}</p><button type="button" onClick={onRetry} disabled={refreshing} className="mt-2 min-h-[44px] px-4 rounded-xl border border-slate-300 disabled:opacity-50">{refreshing?'Retrying…':'Retry'}</button></div>}
-   {!signedIn?<section className="py-16 text-center"><h2 className="font-bold">Sign in to track your pickup</h2><button type="button" onClick={onSignIn} className="mt-4 min-h-[44px] px-6 rounded-xl bg-orange-600 text-white font-bold">Sign in</button></section>
+   {!signedIn?<section className="py-8 text-center"><h2 className="font-bold">Sign in to track your pickup</h2><button type="button" onClick={onSignIn} className="mt-4 min-h-[44px] px-6 rounded-xl bg-orange-600 text-white font-bold">Sign in</button></section>
    :orders===null&&!error?<div role="status" aria-label="Loading pickup orders" className="space-y-4">{[1,2].map(n=><div key={n} className="h-64 rounded-3xl border border-slate-200 bg-white dark:bg-slate-800 motion-safe:animate-pulse"/>)}</div>
-   :!error&&active.length===0?<section className="py-16 text-center"><ShoppingBag className="w-12 h-12 mx-auto text-orange-500"/><h2 className="mt-4 font-bold">{hasHiddenReady?"No new pickup actions":"No active pickups"}</h2>{hasHiddenReady&&<p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Awaiting collection. See History.</p>}<button type="button" onClick={onBrowse} className="mt-4 min-h-[44px] px-6 rounded-xl bg-orange-600 text-white font-bold">Browse shops</button></section>
+   :!error&&active.length===0?<section className="py-8 text-center"><ShoppingBag className="w-12 h-12 mx-auto text-orange-500"/><h2 className="mt-4 font-bold">{hasHiddenReady?"No new pickup actions":"No active pickups"}</h2>{hasHiddenReady&&<p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Awaiting collection. See History.</p>}<button type="button" onClick={onBrowse} className="mt-4 min-h-[44px] px-6 rounded-xl bg-orange-600 text-white font-bold">Browse shops</button></section>
    :active.map(order=>{
     const shop=shops.find(s=>s.id===order.shop_id),index=stages.findIndex(s=>s.status===order.status);
     const pending=props.hasPendingCancellation(order),canCancel=order.status==='pending'||pending;

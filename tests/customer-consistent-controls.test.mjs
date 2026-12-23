@@ -43,8 +43,8 @@ test('customer section header type shared across actual screens, with proper bac
  assert.match(read('src/screens/ContactScreen.tsx'),/aria-label="Back"/);
 });
 test('corner hierarchy distinguishes bar/search capsules from cards and controls',()=>{
- assert.match(global,/--le-nav-radius: 999px/);
- assert.match(global,/--le-search-radius: 999px/);
+ assert.match(global,/--le-nav-radius: 9999px/);
+ assert.match(global,/--le-search-radius: 9999px/);
  assert.match(global,/--le-card-radius: 20px/);
  assert.match(global,/--le-control-radius: 14px/);
  assert.match(css,/#persistent-bottom-navigation\{[^}]*border-radius:var\(--le-nav-radius\)/);
@@ -54,4 +54,38 @@ test('corner hierarchy distinguishes bar/search capsules from cards and controls
  assert.match(app,/le-search-shell group relative flex-1/);
  assert.match(read('src/screens/DiscoverMealsScreen.tsx'),/le-search-field/);
  assert.doesNotMatch(app.slice(app.indexOf('id="header-search-input"'),app.indexOf('Right Action Icons Grouped')),/animate-pulse|focus:scale/);
+});
+
+test('product surfaces have concentric inset corners and true nav capsules',()=>{
+ assert.match(global,/--le-nav-item-radius: 9999px/);
+ assert.match(global,/--le-product-radius: 24px/);
+ assert.match(global,/--le-product-inset: 12px/);
+ assert.match(global,/--le-product-inner-radius: calc\(var\(--le-product-radius\) - var\(--le-product-inset\) - var\(--le-product-border\)\)/);
+ assert.match(global,/\.le-product-photo, \.le-product-action[\s\S]*border-radius: max\(0px, var\(--le-product-inner-radius\)\)/);
+ const menu=read('src/components/ShopCard.tsx').split('export const MenuItemCard')[1];
+ assert.match(menu,/le-product-card le-menu-product/);
+ assert.match(menu,/le-product-photo size-20/);
+ assert.match(menu,/le-product-action min-h-\[44px\]/);
+ assert.match(menu,/whileTap=\{reduceMotion \? undefined/);
+ assert.match(read('src/screens/DiscoverMealsScreen.tsx'),/le-product-bleed aspect-/);
+});
+
+test('compact chips retain actual 44px targets and box-contained visual paint',()=>{
+ assert.match(global,/\.le-filter-chip\.le-compact-chip\[aria-pressed\]\{[\s\S]*min-height:44px;min-width:44px/);
+ assert.match(global,/\.le-filter-chip\.le-compact-chip\[aria-pressed\]::before\{[\s\S]*inset:8px 1px;z-index:-1;pointer-events:none/);
+ assert.match(global,/\.dark \.le-filter-chip\.le-compact-chip\[aria-pressed=true\]/);
+ assert.match(read('src/screens/DiscoverMealsScreen.tsx'),/le-filter-chip le-compact-chip/);
+ assert.match(read('src/components/StorePriceSort.tsx'),/aria-pressed=\{value===option\}/);
+ assert.match(app,/<StorePriceSort value=\{priceSort\}/);
+});
+
+
+test('context notices fit content and navigation keeps five comfortable capsule targets',()=>{
+ assert.match(css,/#persistent-bottom-navigation\{[^}]*max-width:440px/);
+ assert.match(global,/\.le-context-action-card\{[\s\S]*padding:10px 12px;border-radius:16px/);
+ assert.match(global,/\.le-context-action-card\{width:fit-content;max-width:min\(100%,640px\)/);
+ assert.match(global,/\.le-context-actions button\{min-height:44px;min-width:44px/);
+ assert.match(read('src/components/CustomerActionCards.tsx'),/le-context-action-card/);
+ assert.match(read('src/components/CustomerActionCards.tsx'),/le-context-actions flex flex-wrap/);
+ assert.match(app,/mx-4 mt-4 le-context-message/);
 });

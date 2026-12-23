@@ -160,8 +160,8 @@ export function OrderHistoryScreen({
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 pb-28">
       {/* Header */}
-      <div className="sticky top-0 z-30 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 pt-3 pb-3">
-        <div className="mx-auto max-w-2xl flex items-center gap-2 mb-3">
+      <div className="sticky top-0 z-30 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 pt-2 pb-2">
+        <div className="mx-auto max-w-2xl flex items-center gap-2 mb-2">
           <button
             type="button"
             aria-label="Back"
@@ -183,7 +183,7 @@ export function OrderHistoryScreen({
         {onTracking&&<PickupOrderTabs active="history" onTracking={onTracking} onHistory={()=>{}}/>}
       </div>
 
-      <div className="max-w-2xl mx-auto px-4 py-5 sm:px-6 space-y-5">
+      <div className="max-w-2xl mx-auto px-4 py-3 sm:px-6 space-y-4">
         {signedIn && error && (
           <div className="rounded-2xl border border-amber-200 p-4 dark:border-amber-800">
             <p role="status" className="text-sm text-slate-700 dark:text-slate-200">
@@ -196,7 +196,7 @@ export function OrderHistoryScreen({
           </div>
         )}
         {!signedIn ? (
-          <div className="py-16 text-center">
+          <div className="py-8 text-center">
             <h2 className="font-semibold">Sign in to view orders</h2>
             <button type="button" onClick={onSignIn} className="mt-4 min-h-[44px] rounded-xl bg-orange-600 px-6 text-sm font-bold text-white">
               Sign in
@@ -228,7 +228,7 @@ export function OrderHistoryScreen({
             ))}
           </div>
         ) : error && !orders?.length ? null : displayedHistory.length === 0 ? (
-          <div className="text-center py-16 px-4">
+          <div className="text-center py-8 px-4">
             <div className="w-16 h-16 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-4 text-slate-400">
               <Receipt className="w-8 h-8 opacity-40" />
             </div>

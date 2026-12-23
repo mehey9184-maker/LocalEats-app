@@ -1,3 +1,5 @@
+import {StorePriceSort} from "./components/StorePriceSort";
+import { StoreMenuActions } from "./components/StoreMenuActions";
 import "./components/homePolish.css";
 import {usePickupMealReview} from "./hooks/usePickupMealReview";
 import {LocationActionCard,OrderAlertActionCard,CatalogRecoveryActionCard,AppUpdateActionCard,isLocationRecoveryMessage} from "./components/CustomerActionCards";
@@ -4648,7 +4650,7 @@ function HomeScreen({
                               setSelectedQuickFilter((prev) => (prev === chip.value ? null : chip.value));
                             }
                           }}
-                          className={`le-filter-chip px-3 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap cursor-pointer border flex items-center gap-1.5 shrink-0 select-none ${
+                          className={`le-filter-chip le-compact-chip px-3 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap cursor-pointer border flex items-center gap-1.5 shrink-0 select-none ${
                             isSelected
                               ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white shadow-xs"
                               : "bg-slate-100/90 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 border-slate-200/60 dark:border-slate-700/60 hover:bg-slate-200 dark:hover:bg-slate-700"
@@ -4687,7 +4689,7 @@ function HomeScreen({
             </p>
           </div>
           <div className="flex items-center shrink-0">
-            <span id="tour-pickup-details" className="inline-flex items-center gap-1.5 bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300 px-3 py-1.5 rounded-full text-xs font-bold border border-orange-200 dark:border-orange-800/60 shadow-xs">
+            <span id="tour-pickup-details" className="inline-flex items-center gap-1.5 bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300 px-2.5 py-0.5 min-h-6 rounded-full text-xs font-bold border border-orange-200 dark:border-orange-800/60 shadow-xs">
               Pickup · Pay at the shop
             </span>
           </div>
@@ -4696,7 +4698,7 @@ function HomeScreen({
         {!userLocation && <LocationActionCard onCheck={onRequestLocation} issue={isLocationRecoveryMessage(fetchError)?fetchError:null}/>}
 
         {/* Optional permission remains an explicit user action; no automatic prompt. */}
-        {notificationPermissionStatus !== "granted" && notificationPermissionStatus !== "unsupported" && !notificationBannerDismissed && (
+        {session && pickupAttentionCount > 0 && notificationPermissionStatus !== "granted" && notificationPermissionStatus !== "unsupported" && !notificationBannerDismissed && (
           <OrderAlertActionCard activeCount={pickupAttentionCount} permission={notificationPermissionStatus}
             onEnable={()=>void handleRequestNotifications()} onDismiss={handleDismissNotificationBanner}/>
         )}
@@ -4827,6 +4829,12 @@ function HomeScreen({
           )}
           {renderedShopList}
         </section>
+        {/* Optional alerts belong below browsing; an active pickup keeps recovery above. */}
+        {session && pickupAttentionCount === 0 && notificationPermissionStatus !== "granted" && notificationPermissionStatus !== "unsupported" && !notificationBannerDismissed && (
+          <OrderAlertActionCard activeCount={0} permission={notificationPermissionStatus}
+            onEnable={()=>void handleRequestNotifications()} onDismiss={handleDismissNotificationBanner}/>
+        )}
+
 
         {sortedShops.length === 0 && !loadingShops && (
           <motion.section
@@ -5298,7 +5306,7 @@ function ShopCardSkeleton() {
 }
 
 function DiscoverScreen(props: Parameters<typeof DiscoverMeals>[0]) {
-  return <WidgetErrorBoundary fallbackName="Discover"><Suspense fallback={<div role="status" className="p-8 text-sm">Loading meals…</div>}><DiscoverMealsScreen {...props}/></Suspense></WidgetErrorBoundary>;
+  return <WidgetErrorBoundary fallbackName="Discover"><Suspense fallback={<ScreenSkeleton label="Loading meals…" />}><DiscoverMealsScreen {...props}/></Suspense></WidgetErrorBoundary>;
 }
 
 function AddressPicker({
@@ -6510,35 +6518,35 @@ function StoreInfoScreen({
     <div className="bg-white dark:bg-slate-950 text-[#221610] dark:text-white antialiased min-h-screen flex flex-col relative shadow-xl overflow-x-hidden">
       <RestaurantSchema shop={shop} />
       {(outsidePickupArea || locationUnknown) && (
-        <div role="status" className="mx-4 mt-4 rounded-2xl border border-slate-200 bg-slate-50 dark:bg-slate-900 dark:border-slate-700 px-4 py-3">
+        <div role="status" className="mx-4 mt-4 le-context-message border border-slate-200 bg-slate-50 dark:bg-slate-900 dark:border-slate-700">
           <p className="font-bold text-slate-900 dark:text-white">
             {locationUnknown ? "Location needed to order" : "Outside your pickup area"}
           </p>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
             {locationUnknown
-              ? "Allow location in your device or browser settings, return to Home and tap Check location. You can still browse this menu. No ordering without a verified location."
+              ? "Allow location in device or browser settings, then check location on Home. No ordering without a verified location."
               : `This shop is ${shop.distance?.toFixed(1)} km away. Choose a shop within 4 km, or browse this menu for later.`}
           </p>
         </div>
       )}
       {storeStatus.warning && (
-        <div role="status" className="mx-4 mt-4 rounded-2xl border border-slate-200 bg-slate-50 dark:bg-slate-900 dark:border-slate-700 px-4 py-3">
+        <div role="status" className="mx-4 mt-4 le-context-message border border-slate-200 bg-slate-50 dark:bg-slate-900 dark:border-slate-700">
           <p className="font-bold text-slate-900 dark:text-white">{storeStatus.warning.title}</p>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{storeStatus.warning.detail}</p>
         </div>
       )}
 
       {/* Immersive Header with Carousel */}
-      <div className="relative h-56 md:h-80 w-full group overflow-hidden shrink-0">
+      <div className="relative h-48 md:h-64 w-full group overflow-hidden shrink-0">
         {shop.images && shop.images.length > 0 ? (
           <ImageCarousel images={shop.images} />
         ) : (
           <div className="w-full h-full relative">
             <BlurUpImage
               src={shop.logo} fallbackKind="shop"
+              compactFallback
               alt={shop.name}
-              className="w-full h-full object-cover"
-              blurHash={`https://picsum.photos/seed/${shop.id}/10/10?blur=10`}
+              className="w-full h-full object-cover [&>div[role=img]]:flex-row [&>div[role=img]]:items-start [&>div[role=img]]:justify-center [&>div[role=img]]:pt-6 [&>div[role=img]>svg]:h-6 [&>div[role=img]>span]:mt-1.5"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#221610] via-black/20 to-transparent"></div>
           </div>
@@ -6548,6 +6556,7 @@ function StoreInfoScreen({
         <div className="absolute top-0 left-0 right-0 p-4 flex items-center justify-between z-50">
           <button
             onClick={onBack}
+            aria-label="Back"
             className="p-3 bg-black/30 backdrop-blur-md rounded-2xl text-white hover:bg-black/50 transition-all active:scale-[0.98] cursor-pointer"
           >
             <ChevronLeft className="w-6 h-6" />
@@ -6565,7 +6574,7 @@ function StoreInfoScreen({
           </div>
         </div>
 
-        <div className="absolute bottom-6 left-6 right-6 z-10">
+        <div className="absolute bottom-4 left-4 right-4 z-10 sm:left-6 sm:right-6">
           <div className="flex flex-col gap-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="bg-orange-600 text-white text-[10px] font-black px-2 py-0.5 rounded-md uppercase tracking-widest shadow-lg">
@@ -6595,52 +6604,19 @@ function StoreInfoScreen({
         </div>
       </div>
 
-      <main className="flex-grow flex flex-col px-4 max-w-screen-xl mx-auto w-full">
-        {/* Immersive Header Spacer */}
-        <div className="h-4"></div>
-
+      <main className="flex-grow flex flex-col px-4 pb-32 max-w-screen-xl mx-auto w-full">
         {/* Immersive Action Tabs & Buttons */}
-        <div className="bg-white/95 dark:bg-slate-950/95 border-b border-gray-100 dark:border-slate-800 -mx-4 px-4 pt-4">
-          <div className="flex flex-wrap gap-3 mb-4">
-            <button
-              onClick={() => {
-                const url = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(shop.address)}`;
-                window.open(url, "_blank");
-              }}
-              className="flex-grow flex items-center justify-center gap-1.5 md:gap-2 px-3 md:px-6 py-3 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-2xl font-black text-[10px] md:text-xs uppercase tracking-widest shadow-xl active:scale-[0.98] transition-all cursor-pointer"
-            >
-              <Navigation className="w-4 h-4" />
-              Directions
-            </button>
-            <button
-              onClick={() => setIsShopChatOpen(true)}
-              className="flex-grow md:flex-grow-0 px-3 md:px-6 py-3 bg-orange-600 hover:bg-orange-700 text-white rounded-2xl flex items-center justify-center gap-1.5 md:gap-2 font-black text-[10px] md:text-xs uppercase tracking-widest shadow-xl shadow-orange-600/20 active:scale-[0.98] transition-all cursor-pointer"
-              title="Automated menu help"
-            >
-              <MessageCircle className="w-5 h-5" />
-              <span>Menu help</span>
-            </button>
-            <button
-              onClick={handleShareMenu}
-              className="flex-grow md:flex-grow-0 px-4 md:px-6 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-orange-500/40 text-slate-800 dark:text-slate-100 rounded-2xl flex items-center justify-center gap-2 font-black text-[10px] md:text-xs uppercase tracking-widest shadow-md active:scale-[0.98] transition-all cursor-pointer"
-              title="Share this menu deep link"
-            >
-              <Share2 className="w-4 h-4 text-orange-600" />
-              <span>{copiedMenuLink ? "Link Copied! ✓" : "Share Menu"}</span>
-            </button>
-          </div>
+        <div className="bg-white/95 dark:bg-slate-950/95 border-b border-gray-100 dark:border-slate-800 -mx-4 px-4 pt-3">
+          <StoreMenuActions onDirections={() => window.open(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(shop.address)}`, "_blank")} onHelp={()=>setIsShopChatOpen(true)} onShare={handleShareMenu} copied={copiedMenuLink} />
         </div>
 
-        {/* Spacer */}
-        <div className="h-8"></div>
-
         {/* Tab Navigation Buttons */}
-        <div className="flex space-x-1 py-1 mb-8 overflow-x-auto no-scrollbar scroll-smooth border-b border-gray-100 dark:border-slate-800">
+        <div className="flex space-x-1 py-1 mb-3 overflow-x-auto no-scrollbar scroll-smooth border-b border-gray-100 dark:border-slate-800">
           {(["menu", "reviews", "info"] as const).map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
-              className={`relative px-4 sm:px-8 py-3 rounded-xl text-[10px] sm:text-xs font-black uppercase tracking-widest transition-all cursor-pointer whitespace-nowrap ${
+              className={`relative min-h-11 px-4 sm:px-6 py-2 rounded-xl text-[10px] sm:text-xs font-black uppercase tracking-widest transition-all cursor-pointer whitespace-nowrap ${
                 activeTab === tab
                   ? "text-orange-600"
                   : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
@@ -6660,9 +6636,8 @@ function StoreInfoScreen({
         {/* Tab Content */}
         <div className="flex-grow">
           {activeTab === "menu" && (
-            <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+            <div className="space-y-3 animate-in fade-in slide-in-from-bottom-4 duration-500">
               {!session && <p className="text-sm text-slate-600 dark:text-slate-300">Browsing as guest · Sign in at checkout. Your cart stays here.</p>}
-              {installOffer}
               {/* Search & Price Sort Bar */}
               <div id="store-menu-search" className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
                 <div className="relative flex-1 group">
@@ -6685,79 +6660,11 @@ function StoreInfoScreen({
                 </div>
 
                 {/* Sort by Price Controls */}
-                <div className="flex items-center justify-between sm:justify-start gap-1 bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 p-1.5 rounded-2xl shrink-0">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 px-2 hidden sm:inline-flex items-center gap-1">
-                    <ArrowUpDown className="w-3.5 h-3.5 text-orange-600" /> Price:
-                  </span>
-                  <button
-                    onClick={() => {
-                      setPriceSort("default");
-                      if ("vibrate" in navigator) navigator.vibrate(5);
-                    }}
-                    className={`px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
-                      priceSort === "default"
-                        ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm border border-slate-200/60 dark:border-slate-700 font-black"
-                        : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-                    }`}
-                  >
-                    All
-                  </button>
-                  <button
-                    onClick={() => {
-                      setPriceSort("low-to-high");
-                      if ("vibrate" in navigator) navigator.vibrate(5);
-                    }}
-                    className={`px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1 ${
-                      priceSort === "low-to-high"
-                        ? "bg-orange-600 text-white shadow-md shadow-orange-600/20 font-black"
-                        : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-                    }`}
-                    title="Sort by Price: Low to High"
-                  >
-                    <TrendingUp className="w-3.5 h-3.5" />
-                    <span>Low → High</span>
-                  </button>
-                  <button
-                    onClick={() => {
-                      setPriceSort("high-to-low");
-                      if ("vibrate" in navigator) navigator.vibrate(5);
-                    }}
-                    className={`px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1 ${
-                      priceSort === "high-to-low"
-                        ? "bg-orange-600 text-white shadow-md shadow-orange-600/20 font-black"
-                        : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-                    }`}
-                    title="Sort by Price: High to Low"
-                  >
-                    <TrendingDown className="w-3.5 h-3.5" />
-                    <span>High → Low</span>
-                  </button>
-                </div>
+                <StorePriceSort value={priceSort} onChange={value=>{
+                  setPriceSort(value);
+                  if ("vibrate" in navigator) navigator.vibrate(5);
+                }}/>
               </div>
-
-              {(!session && !userProfile?.id && !localStorage.getItem("localeats_session") && !localStorage.getItem("remember_me_secure_token")) && (
-                <div className="mb-8 p-5 bg-orange-50 dark:bg-orange-950/20 rounded-3xl border border-orange-100 dark:border-orange-900/30 flex items-center justify-between shadow-sm">
-                  <div className="flex items-center gap-4">
-                    <div className="size-12 bg-white dark:bg-slate-900 rounded-2xl flex items-center justify-center text-orange-600 shadow-sm">
-                      <UserPlus className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <p className="text-[10px] font-black uppercase tracking-widest text-orange-600">
-                        New Guest
-                      </p>
-                      <p className="text-sm font-bold dark:text-white">
-                        Sign up for rewards
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    onClick={onSignUp}
-                    className="px-6 py-3 bg-orange-600 text-white text-[10px] font-black uppercase tracking-widest rounded-xl shadow-lg shadow-orange-600/20 active:scale-[0.98] transition-all"
-                  >
-                    Join
-                  </button>
-                </div>
-              )}
 
               {/* Dynamic Categorized Horizontal Tab Navigation Bar */}
               {visibleCategories.length > 2 && (
@@ -6768,8 +6675,9 @@ function StoreInfoScreen({
                       <button
                         key={category}
                         id={`cat-btn-${category.replace(/\s+/g, "-")}`}
+                        type="button" aria-pressed={isSelected}
                         onClick={() => handleCategoryClick(category)}
-                        className={`rounded-full px-4 py-2 transition-all hover:scale-102 duration-200 text-xs md:text-sm font-label whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
+                        className={`le-filter-chip le-compact-chip shrink-0 rounded-full px-4 py-2 transition-all duration-200 text-xs md:text-sm font-label whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
                           isSelected
                             ? "bg-orange-600 text-white font-bold shadow-md shadow-orange-600/20"
                             : "bg-slate-100 dark:bg-slate-900 text-slate-500 dark:text-slate-400 border border-slate-200/50 dark:border-slate-800 hover:text-slate-700 dark:hover:text-slate-200 font-medium"
@@ -6898,6 +6806,31 @@ function StoreInfoScreen({
                   </div>
                 )}
               </div>
+              {(!session && !userProfile?.id && !localStorage.getItem("localeats_session") && !localStorage.getItem("remember_me_secure_token")) && (
+                <div className="p-3 bg-orange-50 dark:bg-orange-950/20 rounded-3xl border border-orange-100 dark:border-orange-900/30 flex items-center justify-between shadow-sm">
+                  <div className="flex items-center gap-4">
+                    <div className="size-12 bg-white dark:bg-slate-900 rounded-2xl flex items-center justify-center text-orange-600 shadow-sm">
+                      <UserPlus className="w-6 h-6" />
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-black uppercase tracking-widest text-orange-600">
+                        New Guest
+                      </p>
+                      <p className="text-sm font-bold dark:text-white">
+                        Create an account
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={onSignUp}
+                    className="px-6 py-3 bg-orange-600 text-white text-[10px] font-black uppercase tracking-widest rounded-xl shadow-lg shadow-orange-600/20 active:scale-[0.98] transition-all"
+                  >
+                    Join
+                  </button>
+                </div>
+              )}
+
+              {installOffer}
             </div>
           )}
 
@@ -7166,41 +7099,7 @@ function StoreInfoScreen({
                       </p>
                     </div>
                   </div>
-                  <div className="flex gap-3 mt-2">
-                    <button
-                      onClick={() =>
-                        window.open(
-                          `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(shop.address)}`,
-                          "_blank",
-                        )
-                      }
-                      className="flex-1 py-4 px-6 bg-gray-100 dark:bg-slate-800 rounded-xl text-gray-900 dark:text-white font-bold hover:bg-gray-200 dark:hover:bg-slate-700 active:scale-[0.98] transition-all flex items-center justify-center space-x-2 cursor-pointer"
-                    >
-                      <Navigation className="w-5 h-5" />
-                      <span>Get Directions</span>
-                    </button>
-                    {shop.phone && (
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() =>
-                            window.open(`tel:${shop.phone}`, "_blank")
-                          }
-                          className="p-4 bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white rounded-xl shadow-sm hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-[0.98] transition-all flex items-center justify-center cursor-pointer"
-                          title="Call Shop"
-                        >
-                          <Phone className="w-6 h-6" />
-                        </button>
-                        <button
-                          onClick={() => setIsShopChatOpen(true)}
-                          className="px-5 py-4 bg-orange-600 text-white rounded-xl shadow-lg shadow-orange-600/20 hover:bg-orange-700 active:scale-[0.98] transition-all flex items-center justify-center gap-2 font-bold text-xs uppercase tracking-wider cursor-pointer"
-                          title="In-App Shop Chat"
-                        >
-                          <MessageCircle className="w-5 h-5" />
-                          <span>Chat</span>
-                        </button>
-                      </div>
-                    )}
-                  </div>
+
                 </div>
 
                 {/* Hours & Contact */}
@@ -7268,8 +7167,6 @@ function StoreInfoScreen({
             </div>
           )}
         </div>
-        {/* Bottom Spacer for floating action buttons */}
-        <div className="h-32 w-full shrink-0"></div>
       </main>
 
       <QuantityModal
@@ -7524,7 +7421,7 @@ function ExploreScreen({
                   setSortPriority("distance");
                   triggerHaptic(10);
                 }}
-                className={`le-filter-chip flex shrink-0 items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold transition-all border shadow-sm ${
+                className={`le-filter-chip le-compact-chip flex shrink-0 items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold transition-all border shadow-sm ${
                   sortPriority === "distance"
                     ? "bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-900 dark:border-slate-100"
                     : "bg-white/90 dark:bg-slate-900/90 backdrop-blur-md text-slate-600 dark:text-slate-300 border-slate-200/50 dark:border-slate-800/50"
@@ -7552,7 +7449,7 @@ function ExploreScreen({
                       setMaxDistance(dist);
                       triggerHaptic(10);
                     }}
-                    className={`le-filter-chip flex shrink-0 items-center gap-1 px-3 py-1.5 rounded-full text-xs font-black transition-all border shadow-sm ${
+                    className={`le-filter-chip le-compact-chip flex shrink-0 items-center gap-1 px-3 py-1.5 rounded-full text-xs font-black transition-all border shadow-sm ${
                       isActive
                         ? "bg-orange-600 text-white border-orange-500 shadow-orange-500/20"
                         : "bg-white/90 dark:bg-slate-900/90 backdrop-blur-md text-slate-600 dark:text-slate-300 border-slate-200/50 dark:border-slate-800/50 hover:border-orange-300"

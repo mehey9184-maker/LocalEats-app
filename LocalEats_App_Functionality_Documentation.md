@@ -1,3 +1,28 @@
+## Context warning and navigation containment (2026-12-23; isolated candidate)
+- Shared location, notification, catalog and update action cards fit their context: 16px rounded rectangle, compact icon, 10×12px padding, concise existing guidance, content-fit button(s) with at least 44px height/width. On wide screens the warning uses fit-content and a 640px cap rather than spanning the page; narrower phones retain available width. Store status/location recovery banners share the bounded warning geometry.
+- Bottom navigation retains five real buttons, unchanged safe mobile width, accessibility states, selected motion and true capsule. The desktop shell cap is 440px instead of 560px. Primary actions, search and product cards remain unchanged. Existing compact cart/tracker widths are not reduced.
+- References: Apple adaptive navigation and LocalEats shape hierarchy; visual size is independent of touch target size.
+
+## Compact accessory chips (2026-12-23; isolated candidate)
+- Home and Discover filters, map shortcut chips, store category navigation and price-sort controls paint a compact 28px capsule within a real 44×44px minimum button. Transparent area remains clickable, buttons do not overlap, long labels grow or scroll without text collisions. Selected color stays truthful, including dark mode; aria-pressed and reduced-motion behavior preserved.
+- Store price-sort controls share StorePriceSort component. Sorting logic and haptics remain unchanged. Pickup/availability badges are compact content-fit labels, not oversized tap targets. Main product Add actions, checkout, search, bottom navigation and large structured filter controls remain unchanged.
+- Reference: W3C WCAG 2.2 technique C42 and Material design visual vs target distinction. LocalEats retains 44px minimum target.
+
+## Shape and touch refinement (2026-12-23; isolated candidate)
+- Food product surfaces use 24px outer radius to allow comfortable 12px internal spacing. The 1px border and inset produce an 11px nested thumbnail/action corner; full-bleed Discover photo follows the outer top corners at 23px. Standard 20px cards, 14px controls and 28px sheets remain unchanged. True capsules on navigation, selected item, search and filters use browser half-height geometry.
+- Menu prices retain exact amounts with aligned tabular digits, a stronger brand color, and a visible neutral state for unavailable actions. The single card press animates smoothly toward 0.98 scale and is disabled in reduced-motion mode. Add/Customise and location/stock/open restrictions remain unchanged.
+- References: Uber Base 2.0 corner-radius guidance (https://base.uber.com/6d2425e9f/p/4420d2-corner-radius-20) on nesting proportionally and even inset; LocalEats uses its own shape scale.
+
+## Shared pattern review (2026-12-23; isolated candidate)
+- Shared neutral loading skeleton on Discover prevents a misleading zero-meal count while data loads.
+- Optional permission prompts follow useful shop content; an active pickup retains visible alert recovery. No permission changes or automatic prompts.
+- Menu actions use the same compact neutral controls in each tab; duplicated Info direction/menu-help/call links are removed. Validated Contact call remains.
+- Guide remains available in route footer, with reserved navigation clearance and a separate active-tracker clearance; map retains floating guide. Guide explains pickup within 4 km, pay at shop, and truthful order states. No delivery promise or unsupported audio claims.
+- No provider, payment, location eligibility, cart, or order lifecycle changes. All runtime fixtures use synthetic data only.
+
+## First-visit spacing review (2026-12-23; local candidate only)
+Keep the original storefront, menu list, order actions, navigation and colors. New guest Home no longer displays the optional order-alert permission card before sign-in. Directions, Menu help and Share Menu use compact aligned 44px-minimum buttons; double spacer blocks and excessive tab margins are removed, while the existing meal cards' inner padding is unchanged. Guest account and optional installation invitations remain available after the dishes, without an unsupported rewards promise. The shop image fallback does not duplicate the heading. Discover uses smaller between-section gaps and Orders empty/sign-in states shorten unused top padding. The checkout, GPS, pricing, and submission gates are unchanged. Isolated browser rehearsals mock the account/catalog/quote, block other network calls and never submit a real order. No production deployment or merge is implied.
+
 ## Pickup meal review (2026-12-22; gated release source)
 A merchant still confirms payment and actual food handover, then marks Collected. Customer Got it only dismisses a reminder. A restaurant-specific optional meal review may appear in Home 20 minutes after the verified collection event. Later waits at least one hour; reopening the app resumes eligibility. Skip and a server-confirmed review are terminal for that order. The review opens as one centered focus dialog with visible margins, all five stars and an optional comment immediately visible. Submit requires a chosen star only; Skip is direct and Escape acts as Later. No rider rating or prefilled stars. The former automatic review route and direct legacy writes are removed from this candidate. The new API and SQL are separate, gated OFF by default; the server verifies the exact authenticated customer's paid collected order, restaurant, eligibility and unique final choice. No real database migration, public rating aggregation or production activation during the Cloudflare simulation. The owner approved merging the tested source; live review migration and flag activation are not part of that approval.
 

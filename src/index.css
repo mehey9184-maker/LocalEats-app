@@ -406,10 +406,14 @@ body {
  --le-action: #c2410c;
  --le-action-hover: #9a3412;
  --le-card-radius: 20px;
- --le-nav-radius: 999px;
- --le-nav-item-radius: 24px;
- --le-search-radius: 999px;
- --le-filter-radius: 999px;
+ --le-product-radius: 24px;
+ --le-product-inset: 12px;
+ --le-product-border: 1px;
+ --le-product-inner-radius: calc(var(--le-product-radius) - var(--le-product-inset) - var(--le-product-border));
+ --le-nav-radius: 9999px;
+ --le-nav-item-radius: 9999px;
+ --le-search-radius: 9999px;
+ --le-filter-radius: 9999px;
  --le-control-radius: 14px;
  --le-inset-radius: 12px;
  --le-dialog-radius: 28px;
@@ -491,7 +495,7 @@ body {
 .le-customer-page-title{font-family:Outfit,Inter,sans-serif;font-size:23px;font-weight:700;line-height:1.25;letter-spacing:-.015em;min-width:0;overflow-wrap:anywhere}
 
 /* Filter selections across Home, Discover and Map: same shape, semantics and touch feedback. */
-.le-filter-chip[aria-pressed]{min-height:44px;border:1px solid #d9e0e8;border-radius:var(--le-filter-radius);background:#fff;color:#475569;font-size:13px;font-weight:600;line-height:1.25;letter-spacing:0;text-transform:none;box-shadow:none;transition:background-color 160ms var(--le-ease),transform 160ms var(--le-ease);overflow-wrap:anywhere}
+.le-filter-chip[aria-pressed]{min-height:44px;min-width:44px;border:1px solid #d9e0e8;border-radius:var(--le-filter-radius);background:#fff;color:#475569;font-size:13px;font-weight:600;line-height:1.25;letter-spacing:0;text-transform:none;box-shadow:none;transition:background-color 160ms var(--le-ease),transform 160ms var(--le-ease);overflow-wrap:anywhere}
 .le-filter-chip[aria-pressed=true]{background:#fff3e9;color:#9a3412;border-color:#fdba74;font-weight:700}
 .dark .le-filter-chip[aria-pressed]{background:#1e293b;color:#cbd5e1;border-color:#334155}
 .dark .le-filter-chip[aria-pressed=true]{background:#431407;color:#fed7aa;border-color:#9a3412}
@@ -517,3 +521,65 @@ body {
 .le-update-progress-fill{display:block;width:100%;height:100%;background:linear-gradient(90deg,#c2410c,#f97316);border-radius:999px;transform-origin:left center;transition:transform 360ms linear}
 .dark .le-update-progress{background:#334155}
 @media(prefers-reduced-motion:reduce){.le-update-progress-fill{transition:none}}
+
+
+/* Shape roles: 20px standard cards, 24px food surfaces, 28px sheets, true capsules.
+   Food card edge + 12px padding leaves an 11px concentric inner radius. */
+.le-product-card {
+  border-radius: var(--le-product-radius);
+  border-width: var(--le-product-border);
+  overflow: hidden;
+}
+.le-menu-product { padding: var(--le-product-inset); gap: 12px; }
+.le-product-body { padding: var(--le-product-inset); }
+.le-product-photo, .le-product-action {
+  border-radius: max(0px, var(--le-product-inner-radius));
+}
+.le-product-photo { overflow: hidden; }
+.le-product-bleed { border-radius: calc(var(--le-product-radius) - var(--le-product-border)) calc(var(--le-product-radius) - var(--le-product-border)) 0 0; }
+.le-product-action { min-height:44px; transition: background-color 180ms var(--le-ease), transform 180ms var(--le-ease); }
+.le-product-action:focus-visible { outline:2px solid #c2410c; outline-offset:2px; }
+.dark .le-product-action:focus-visible { outline-color:#fdba74; }
+@media(prefers-reduced-motion:reduce){.le-product-action{transition:none;transform:none}}
+
+
+/* Ancillary single-line chips paint a 28px pill inside a real 44px hit region.
+   Wrapping labels can grow the hit box and pill; never compress or clip their text.
+   Main actions, search, navigation and larger advanced filter controls stay unchanged. */
+.le-filter-chip.le-compact-chip[aria-pressed]{
+ position:relative;isolation:isolate;box-sizing:border-box;display:inline-flex;
+ align-items:center;justify-content:center;min-height:44px;min-width:44px;
+ padding:7px 10px;border:0;background:transparent;box-shadow:none;
+ --le-chip-bg:#fff;--le-chip-border:#d9e0e8;
+}
+.le-filter-chip.le-compact-chip[aria-pressed=true]{background:transparent;--le-chip-bg:#fff3e9;--le-chip-border:#fdba74;}
+.dark .le-filter-chip.le-compact-chip[aria-pressed]{background:transparent;--le-chip-bg:#1e293b;--le-chip-border:#334155;}
+.dark .le-filter-chip.le-compact-chip[aria-pressed=true]{background:transparent;--le-chip-bg:#431407;--le-chip-border:#9a3412;}
+.le-filter-chip.le-compact-chip[aria-pressed]::before{
+ content:"";position:absolute;inset:8px 1px;z-index:-1;pointer-events:none;
+ border:1px solid var(--le-chip-border);border-radius:var(--le-filter-radius);
+ background:var(--le-chip-bg);
+ transition:background-color 160ms var(--le-ease),border-color 160ms var(--le-ease);
+}
+@media(prefers-reduced-motion:reduce){.le-filter-chip.le-compact-chip[aria-pressed]::before{transition:none;}}
+
+
+/* Context notices carry actionable guidance, not a full-screen or pill-sized promotional panel.
+   Fit content on roomy screens while preserving full-width, legible narrow phone flow. */
+.le-context-action-card{
+ width:100%;max-width:640px;align-self:flex-start;box-sizing:border-box;
+ padding:10px 12px;border-radius:16px;
+ box-shadow:0 2px 7px rgba(15,23,42,.045);
+}
+.le-context-actions button{min-height:44px;min-width:44px;white-space:normal;overflow-wrap:anywhere;}
+@media(min-width:640px){
+ .le-context-action-card{width:fit-content;max-width:min(100%,640px);}
+ .le-context-action-layout{gap:12px;flex-wrap:wrap;}
+ .le-context-action-layout>div:first-child{flex:1 1 220px;}
+}
+.le-context-message{
+ width:auto;max-width:calc(100% - 32px);align-self:flex-start;
+ padding:10px 12px;border-radius:16px;
+}
+@media(min-width:640px){.le-context-message{width:fit-content;max-width:min(640px,calc(100% - 32px));}}
+@media(min-width:1280px){.le-context-message{margin-inline-start:calc((100% - 1280px)/2 + 16px);}}
