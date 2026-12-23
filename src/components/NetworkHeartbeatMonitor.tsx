@@ -69,7 +69,7 @@ export const NetworkHeartbeatMonitor: React.FC<NetworkHeartbeatMonitorProps> = (
         <button
           onClick={() => onRunPing()}
           disabled={isPinging}
-          className="px-3 py-1.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-extrabold text-[10px] uppercase tracking-wider rounded-xl transition-all cursor-pointer border-0 shadow-md active:scale-95 disabled:opacity-50 flex items-center gap-1.5 shrink-0"
+          className="px-3 py-1.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-extrabold text-[10px] uppercase tracking-wider rounded-xl transition-all cursor-pointer border-0 shadow-md active:scale-[0.98] disabled:opacity-50 flex items-center gap-1.5 shrink-0"
         >
           <RefreshCw className={`w-3 h-3 ${isPinging ? 'animate-spin' : ''}`} />
           <span>{isPinging ? 'Pinging...' : 'Ping Now'}</span>

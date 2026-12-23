@@ -96,7 +96,7 @@ class ErrorBoundary extends React.Component<Props, State> {
               <button
                 type="button"
                 onClick={this.handleSoftRecover}
-                className="w-full py-4 bg-orange-600 hover:bg-orange-700 text-white font-black text-[10px] uppercase tracking-widest rounded-2xl shadow-lg shadow-orange-600/10 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full py-4 bg-orange-600 hover:bg-orange-700 text-white font-black text-[10px] uppercase tracking-widest rounded-2xl shadow-lg shadow-orange-600/10 active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Wrench className="w-3.5 h-3.5" />
                 Soft Recover (Keep Login)
@@ -105,7 +105,7 @@ class ErrorBoundary extends React.Component<Props, State> {
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="w-full py-3.5 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/40 dark:hover:bg-slate-800/80 text-slate-800 dark:text-slate-300 font-extrabold text-[10px] uppercase tracking-widest rounded-xl border border-slate-200/50 dark:border-slate-800 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full py-3.5 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/40 dark:hover:bg-slate-800/80 text-slate-800 dark:text-slate-300 font-extrabold text-[10px] uppercase tracking-widest rounded-xl border border-slate-200/50 dark:border-slate-800 active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 Quick Refresh
@@ -114,7 +114,7 @@ class ErrorBoundary extends React.Component<Props, State> {
               <button
                 type="button"
                 onClick={this.handleDeepReset}
-                className="w-full py-3.5 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/40 dark:hover:bg-slate-800/80 text-slate-800 dark:text-slate-300 font-extrabold text-[10px] uppercase tracking-widest rounded-xl border border-slate-200/50 dark:border-slate-800 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full py-3.5 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/40 dark:hover:bg-slate-800/80 text-slate-800 dark:text-slate-300 font-extrabold text-[10px] uppercase tracking-widest rounded-xl border border-slate-200/50 dark:border-slate-800 active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5 text-rose-500" />
                 Hard Reset & Clear All

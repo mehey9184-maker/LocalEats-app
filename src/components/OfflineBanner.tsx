@@ -44,7 +44,7 @@ export const OfflineBanner: React.FC<OfflineBannerProps> = ({
                 type="button"
                 onClick={() => onManualSync()}
                 disabled={isSyncing}
-                className="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 active:scale-95 text-slate-950 font-black text-[10px] uppercase tracking-wider rounded-lg flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                className="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 active:scale-[0.98] text-slate-950 font-black text-[10px] uppercase tracking-wider rounded-lg flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
               >
                 <RefreshCw className={`w-3 h-3 ${isSyncing ? "animate-spin" : ""}`} />
                 <span>{isSyncing ? "Reconnecting..." : "Reconnect"}</span>

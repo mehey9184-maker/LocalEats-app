@@ -53,7 +53,7 @@ export function AppHelp({
                 exit={{ scale: 0, opacity: 0, y: 15 }}
                 transition={{ type: "spring", stiffness: 280, damping: 22 }}
                 onClick={() => setIsOpen(true)}
-                className="fixed bottom-[92px] right-4 md:right-6 md:bottom-6 z-[90] w-11 h-11 md:w-14 md:h-14 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-2 border-slate-200 dark:border-slate-700 rounded-full shadow-lg hover:shadow-xl hover:border-orange-500 hover:text-orange-500 dark:hover:border-orange-500 flex items-center justify-center active:scale-95 group cursor-pointer"
+                className="fixed bottom-[92px] right-4 md:right-6 md:bottom-6 z-[90] w-11 h-11 md:w-14 md:h-14 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-2 border-slate-200 dark:border-slate-700 rounded-full shadow-lg hover:shadow-xl hover:border-orange-500 hover:text-orange-500 dark:hover:border-orange-500 flex items-center justify-center active:scale-[0.98] group cursor-pointer"
                 title="App Guide"
               >
                 <HelpCircle className="w-5 h-5 md:w-6 md:h-6 group-hover:scale-110 transition-transform" />
@@ -85,7 +85,7 @@ export function AppHelp({
                 </div>
                 <button
                   onClick={() => setIsOpen(false)}
-                  className="w-10 h-10 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-full flex items-center justify-center text-slate-500 transition-colors active:scale-95"
+                  className="w-10 h-10 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-full flex items-center justify-center text-slate-500 transition-colors active:scale-[0.98]"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -174,7 +174,7 @@ export function AppHelp({
                         key={sound.id}
                         type="button"
                         onClick={() => audioHelper.play(sound.id)}
-                        className="p-2.5 bg-white dark:bg-slate-900 hover:border-orange-500/50 dark:hover:border-orange-500/40 border border-slate-100 dark:border-slate-800 rounded-xl text-left transition-all hover:scale-[1.02] active:scale-95 group cursor-pointer"
+                        className="p-2.5 bg-white dark:bg-slate-900 hover:border-orange-500/50 dark:hover:border-orange-500/40 border border-slate-100 dark:border-slate-800 rounded-xl text-left transition-all hover:scale-[1.02] active:scale-[0.98] group cursor-pointer"
                       >
                         <div className="flex items-center justify-between gap-1">
                           <span className="text-[11px] font-extrabold text-slate-800 dark:text-slate-200 uppercase tracking-tight">{sound.label}</span>
@@ -194,7 +194,7 @@ export function AppHelp({
                         window.dispatchEvent(new CustomEvent('localeats_start_interactive_tour'));
                       }, 250);
                     }}
-                    className="w-full py-4 bg-orange-600 hover:bg-orange-700 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl shadow-orange-600/15 transition-all active:scale-95 text-center flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full py-4 bg-orange-600 hover:bg-orange-700 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl shadow-orange-600/15 transition-all active:scale-[0.98] text-center flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <Sparkles className="w-4 h-4 animate-bounce" />
                     Interactive Live Screen Guide
@@ -208,7 +208,7 @@ export function AppHelp({
                         window.dispatchEvent(new CustomEvent('localeats_restart_tour'));
                       }, 250);
                     }}
-                    className="w-full py-3.5 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-95 text-center flex items-center justify-center gap-2 border border-slate-100 dark:border-slate-700 cursor-pointer"
+                    className="w-full py-3.5 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-[0.98] text-center flex items-center justify-center gap-2 border border-slate-100 dark:border-slate-700 cursor-pointer"
                   >
                     <ChevronRight className="w-4 h-4" />
                     Classic Onboarding Slideshow

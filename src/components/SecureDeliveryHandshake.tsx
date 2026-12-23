@@ -116,7 +116,7 @@ export function SecureDeliveryHandshakeCard({
           <button
             type="button"
             onClick={handleCopy}
-            className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 hover:text-orange-600 dark:hover:text-orange-400 transition-colors py-1 px-2.5 rounded-lg active:scale-95 cursor-pointer"
+            className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 hover:text-orange-600 dark:hover:text-orange-400 transition-colors py-1 px-2.5 rounded-lg active:scale-[0.98] cursor-pointer"
           >
             {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
             <span>{copied ? "PIN Copied!" : "Copy 4-digit PIN"}</span>
@@ -309,7 +309,7 @@ export function RiderHandshakeInstructionPrompt({
               type="button"
               onClick={handleQuickScan}
               disabled={isScanning}
-              className="py-3 px-4 bg-orange-600 hover:bg-orange-700 active:scale-95 text-white font-bold text-xs uppercase tracking-wider rounded-2xl shadow-md shadow-orange-600/20 flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 shrink-0"
+              className="py-3 px-4 bg-orange-600 hover:bg-orange-700 active:scale-[0.98] text-white font-bold text-xs uppercase tracking-wider rounded-2xl shadow-md shadow-orange-600/20 flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 shrink-0"
               title="Scan Customer QR Code"
             >
               <QrCode className={`w-4 h-4 ${isScanning ? "animate-spin" : ""}`} />

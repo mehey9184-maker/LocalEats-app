@@ -117,7 +117,7 @@ export const CookieConsentBanner = ({enabled=true,onDismiss}:{enabled?:boolean;o
             <button
               type="button"
               onClick={handleAcceptAll}
-              className="le-polish-primary min-h-[44px] bg-[#c2410c] text-white font-semibold text-[13px] px-2 rounded-xl shadow-md transition-all active:scale-95 cursor-pointer text-center"
+              className="le-polish-primary min-h-[44px] bg-[#c2410c] text-white font-semibold text-[13px] px-2 rounded-xl shadow-md transition-all active:scale-[0.98] cursor-pointer text-center"
             >
               Accept All
             </button>

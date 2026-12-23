@@ -186,7 +186,7 @@ export const ActiveOrderMiniTracker: React.FC<ActiveOrderMiniTrackerProps> = ({
               <button
                 type="button"
                 onClick={handleClick}
-                className="min-h-11 px-3 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-[11px] font-bold shadow-md shadow-orange-600/20 active:scale-95 transition-all flex items-center gap-1 cursor-pointer"
+                className="min-h-11 px-3 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-[11px] font-bold shadow-md shadow-orange-600/20 active:scale-[0.98] transition-all flex items-center gap-1 cursor-pointer"
               >
                 <span>Track</span>
                 <ChevronRight className="w-3.5 h-3.5" />

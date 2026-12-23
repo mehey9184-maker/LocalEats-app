@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef } from "react";
-import { motion, AnimatePresence, useReducedMotion } from "motion/react";
+import { motion, AnimatePresence, useReducedMotion, useDragControls } from "motion/react";
 import { X } from "lucide-react";
 
 interface BottomSheetProps {
@@ -29,6 +29,9 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   const titleId = useId();
   const subtitleId = useId();
   const reduceMotion = useReducedMotion();
+  const dragControls = useDragControls();
+  // A drag that springs back must not also count as a tap on the handle.
+  const dragged = useRef(false);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
 
@@ -91,6 +94,15 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
             aria-labelledby={title ? titleId : undefined}
             aria-describedby={subtitle ? subtitleId : undefined}
             tabIndex={-1}
+            drag="y"
+            dragControls={dragControls}
+            dragListener={false}
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={{ top: 0, bottom: 0.6 }}
+            onDragStart={() => { dragged.current = true; }}
+            onDragEnd={(_event, info) => {
+              if (info.offset.y > 100 || info.velocity.y > 500) onClose();
+            }}
             initial={reduceMotion ? {opacity:1,y:0} : { y: "100%", opacity: 0.9 }}
             animate={{ y: 0, opacity: 1 }}
             exit={reduceMotion ? {opacity:1,y:0} : { y: "100%", opacity: 0 }}
@@ -102,8 +114,9 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
               <button
                 type="button"
                 aria-label="Close sheet"
-                className="w-full pt-3 pb-1 flex justify-center cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-orange-500 focus-visible:outline-offset-[-2px]"
-                onClick={onClose}
+                className="w-full pt-3 pb-1 flex justify-center cursor-grab active:cursor-grabbing touch-none shrink-0 focus-visible:outline-2 focus-visible:outline-orange-500 focus-visible:outline-offset-[-2px]"
+                onPointerDown={(event) => { dragged.current = false; dragControls.start(event); }}
+                onClick={() => { if (!dragged.current) onClose(); dragged.current = false; }}
               >
                 <span aria-hidden="true" className="w-12 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full" />
               </button>

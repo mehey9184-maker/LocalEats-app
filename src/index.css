@@ -33,11 +33,18 @@
 
   button, a {
     -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
   }
 
-  button:active, a:active {
-    transform: scale(0.98);
-    transition: transform 0.1s cubic-bezier(0.4, 0, 0.2, 1);
+  /* Uses `scale`, like Tailwind's active:scale-* utilities, so a utility
+     replaces this value instead of shrinking the button a second time. */
+  button:not(:disabled):active, a:active {
+    scale: 0.98;
+    transition: scale 0.1s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    button:not(:disabled):active, a:active { scale: 1; }
   }
 }
 

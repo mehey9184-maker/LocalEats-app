@@ -133,7 +133,7 @@ export const QuickReorderWidget: React.FC<QuickReorderWidgetProps> = ({
                       quantity: 1,
                       shop_id: item.shop_id,
                     })}
-                    className="w-full mt-2.5 py-2 px-3 bg-orange-600 hover:bg-orange-700 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-all shadow-xs cursor-pointer"
+                    className="w-full mt-2.5 py-2 px-3 bg-orange-600 hover:bg-orange-700 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all shadow-xs cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     <span>Reorder in 1 Tap</span>
@@ -172,7 +172,7 @@ export const QuickReorderWidget: React.FC<QuickReorderWidgetProps> = ({
               <button
                 key={shop.id}
                 onClick={() => onSelectShop(shop)}
-                className="shrink-0 flex items-center gap-2.5 px-3 py-2 bg-slate-50 dark:bg-slate-800/80 hover:bg-orange-50 dark:hover:bg-orange-950/30 border border-slate-200 dark:border-slate-700/60 rounded-xl text-left transition-all active:scale-95 group cursor-pointer"
+                className="shrink-0 flex items-center gap-2.5 px-3 py-2 bg-slate-50 dark:bg-slate-800/80 hover:bg-orange-50 dark:hover:bg-orange-950/30 border border-slate-200 dark:border-slate-700/60 rounded-xl text-left transition-all active:scale-[0.98] group cursor-pointer"
               >
                 <div className="w-8 h-8 rounded-lg overflow-hidden bg-slate-200 dark:bg-slate-700 shrink-0">
                   <BlurUpImage

@@ -861,7 +861,7 @@ export function LoginScreen({
                       });
                     }
                   }}
-                  className="w-full flex items-center justify-center gap-3 h-14 border border-slate-200 dark:border-slate-800 rounded-2xl bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-850 hover:shadow-md transition-all active:scale-95 cursor-pointer text-slate-900 dark:text-white font-bold"
+                  className="w-full flex items-center justify-center gap-3 h-14 border border-slate-200 dark:border-slate-800 rounded-2xl bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-850 hover:shadow-md transition-all active:scale-[0.98] cursor-pointer text-slate-900 dark:text-white font-bold"
                 >
                   <img
                     alt="Google Logo"
