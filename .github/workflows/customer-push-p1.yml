@@ -7,6 +7,10 @@ on:
       - 'src/App.tsx'
       - 'public/firebase-messaging-sw.js'
       - 'tests/customer-push-p1.test.mjs'
+      - 'tests/notification-branding.test.mjs'
+      - 'public/pwa-icon-*.png'
+      - 'public/notification-badge.png'
+      - 'src/services/notificationDataSaver.ts'
       - '.github/workflows/customer-push-p1.yml'
   workflow_dispatch:
 permissions:
@@ -26,7 +30,7 @@ jobs:
           node-version: '22'
           cache: npm
       - name: Test isolated push worker, token and reconnect contracts
-        run: node --test tests/customer-push-p1.test.mjs
+        run: node --test tests/customer-push-p1.test.mjs tests/notification-branding.test.mjs
       - name: Validate Customer types and Production-safe build
         run: |
           npm ci --no-audit --no-fund

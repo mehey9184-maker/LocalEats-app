@@ -37,13 +37,46 @@ self.addEventListener('push', event => {
   if (payload.data?.type !== 'pickup_ready') return;
   const eventId=payload.data.event_id;
   if (typeof eventId !== 'string' || !eventId.trim()) return;
-  event.waitUntil(showPickupReady(eventId));
+  event.waitUntil(showPickupReady(eventId,payload.data));
 });
-function showPickupReady(eventId) {
-  return self.registration.showNotification('Your kota is ready for collection', {
-    body:'Open LocalEats to check your order. Pay at the shop before collection.',
-    icon:'/logo.png',badge:'/logo.png',
+function showPickupReady(eventId,data) {
+  const shop=shopPushName(data?.shop_name);
+  return showBrandedShopPush('LocalEats · Ready for pickup', {
+    body:shop?shop+' · Pay at the shop. Tap to view.':'Pay at the shop. Tap to view your order.',
+    icon:'/pwa-icon-192.png',badge:'/notification-badge.png',
     tag:'localeats-pickup-'+eventId.slice(0,80),renotify:false,
     data:{type:'pickup_ready'},
-  });
+  },data);
+}
+
+// Only an approved, versioned image in LocalEats' own media account.
+// Missing/unsupported photos leave a clear text notification, not a broken card.
+function shopPushName(value) {
+  if(typeof value!=='string'||/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u.test(value))return '';
+  const name=value.trim();
+  return name && [...name].length<=48 ? name : '';
+}
+function shopPushCover(value) {
+  if(self.navigator?.connection?.saveData===true||typeof value!=='string'||value.length>320)return undefined;
+  return /^https:\/\/res\.cloudinary\.com\/qar6mljr\/image\/upload\/w_400,q_auto,f_auto\/v[0-9]{1,14}\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(?:jpg|jpeg|png|webp|avif)$/i.test(value)?value:undefined;
+}
+async function notificationDataSaver(){
+  if(self.navigator?.connection?.saveData===true)return true;
+  if(!self.caches)return false;
+  const read=async()=>{try{
+    const setting=await self.caches.match(new URL('/__localeats-notification-data-saver',self.location.origin),{cacheName:'localeats-notification-settings-v1'});
+    return setting?await setting.text()==='true':false;
+  }catch{return true}};
+  // Cache failures/slow devices fall back to text, not delayed order alerts.
+  if(typeof self.setTimeout!=='function')return read();
+  let timer;try{return await Promise.race([read(),new Promise(resolve=>{timer=self.setTimeout(()=>resolve(true),250)})])}
+  finally{if(timer!==undefined)self.clearTimeout(timer)}
+}
+async function showBrandedShopPush(title,options,data) {
+  const image=shopPushCover(data?.shop_cover_url);
+  if(image && !(await notificationDataSaver())){
+    try { await self.registration.showNotification(title,{...options,image});return; }
+    catch { /* The system may not support expanded image notifications. */ }
+  }
+  return self.registration.showNotification(title,options);
 }

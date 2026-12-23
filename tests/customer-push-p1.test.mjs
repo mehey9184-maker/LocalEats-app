@@ -28,7 +28,7 @@ test("customer FCM worker uses complete matching PUBLIC Firebase config and data
  }
  const push=async (payload,sender=cfg.messagingSenderId)=>{const pending=[];seen.push({data:{json:()=>({from:sender,...payload})},waitUntil:p=>pending.push(p)});await Promise.all(pending);};
  await push({data:{type:"pickup_ready",event_id:"event-1",order_id:"secret-order"}});
- assert.equal(seen.notification.title,"Your kota is ready for collection");
+ assert.equal(seen.notification.title,"LocalEats · Ready for pickup");
  assert.equal(seen.notification.options.tag,"localeats-pickup-event-1");
  assert.ok(!JSON.stringify(seen.notification).includes("secret-order"));
  seen.notification=null;
@@ -71,7 +71,7 @@ test("Customer Settings has a real notification preference, not a diagnostic tes
  assert.doesNotMatch(settings,/Notification\.requestPermission\(\)/);
 });
 test("background Ready notification returns a display promise and browser-only click is not an order hint",()=>{
- assert.match(sw,/return self\.registration\.showNotification\('Your kota is ready for collection'/);
+ assert.match(sw,/return showBrandedShopPush\('LocalEats · Ready for pickup'/);
  assert.match(sw,/event\.notification\.data\?\.type === 'pickup_ready'/);
  assert.match(sw,/if \(payload\.notification\) return;/);
  assert.match(sw,/if \(payload\.data\?\.type !== 'pickup_ready'\) return;/);
