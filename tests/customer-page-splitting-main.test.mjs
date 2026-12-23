@@ -45,7 +45,7 @@ test("pickup remains review-only and map discovery plus QR and cropper lazy path
   // The MapContainer stays in the deferred map module instead of forcing Leaflet
   // into the initial Home/Discover JavaScript bundle.
   const optionalMaps=readFileSync(new URL("../src/components/OptionalMapCanvases.tsx",import.meta.url),"utf8");
-  assert.match(app,/const DiscoverMapCanvas = lazy\(/);
+  assert.match(app,/const DiscoverMealsScreen = lazy\(/);
   assert.match(app,/const ExploreMapCanvas = lazy\(/);
   assert.match(optionalMaps,/<MapContainer/);
 });

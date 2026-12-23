@@ -95,7 +95,7 @@ export function ContactScreen({
               <MapPin className="w-5 h-5" />
             </div>
             <h4 className="text-xs font-bold text-slate-900 dark:text-white">Service area</h4>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Gauteng, South Africa</p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Ivory Park pickup pilot</p>
           </div>
         </div>
 

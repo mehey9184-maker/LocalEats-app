@@ -270,10 +270,12 @@ import {
   TownshipConfig,
 } from "./lib/townshipHelper";
 import { BlurUpImage } from "./components/BlurUpImage";
+import type { DiscoverMealsScreen as DiscoverMeals } from "./screens/DiscoverMealsScreen";
+import { resolveMenuFlyer } from "./services/customerDiscovery";
 // Photo editing is optional; do not parse the cropper on Home/Discover startup.
 const DeferredProfileCropper = lazy(() => import("react-easy-crop"));
 // Preserve the original map interface while deferring Leaflet until a map is shown.
-const DiscoverMapCanvas = lazy(() => import("./components/OptionalMapCanvases").then(({DiscoverMapCanvas}) => ({default:DiscoverMapCanvas})));
+const DiscoverMealsScreen = lazy(() => import("./screens/DiscoverMealsScreen").then(({DiscoverMealsScreen})=>({default:DiscoverMealsScreen})));
 const AddressPickerMapCanvas = lazy(() => import("./components/OptionalMapCanvases").then(({AddressPickerMapCanvas}) => ({default:AddressPickerMapCanvas})));
 const ExploreMapCanvas = lazy(() => import("./components/OptionalMapCanvases").then(({ExploreMapCanvas}) => ({default:ExploreMapCanvas})));
 import { TrustBadge } from "./components/TrustBadge";
@@ -1036,58 +1038,16 @@ export default function App() {
   }, [hapticEnabled, hapticButtonPress, hapticOrderUpdate, hapticCartAnimation]);
 
   const handleQRScanSuccess = useCallback((text: string) => {
-    if (!text) return;
-    
-    const upperText = text.trim().toUpperCase();
-    const isPromoCode = 
-      upperText === "LOCALEATS10" || 
-      upperText.includes("LOCALEATS") || 
-      upperText.includes("PROMO") || 
-      upperText.includes("WINTER") || 
-      upperText.includes("DISCOUNT") || 
-      upperText.includes("OFF");
-
-    if (isPromoCode) {
-      triggerHaptic([15, 15], "button_press");
+    const id=resolveMenuFlyer(text, visibleShops);
+    if(id){
+      triggerHaptic([15,15],"button_press");
+      setSelectedStoreId(id);setPreviousScreen(currentScreen);setCurrentScreen("store-info");setShowQRScanner(false);
+      toast.success("Menu found");
+    }else{
       setShowQRScanner(false);
-      try {
-        navigator.clipboard.writeText(upperText);
-      } catch {}
-      toast.success(`Scanned Promo Code: ${upperText}! 🎁`, {
-        description: "Code copied to clipboard! You can apply it at checkout.",
-      });
-      return;
+      toast.error("Menu code not found",{description:"Scan a LocalEats shop flyer or enter its exact shop code. Pickup discounts are not available yet."});
     }
-
-    // Find matching shop
-    const foundShop = shops.find((s) => {
-      const sId = String(s.id).toLowerCase();
-      const sName = String(s.name).toLowerCase();
-      const scannedLower = text.toLowerCase();
-      return (
-        scannedLower === sId ||
-        scannedLower.includes(sId) ||
-        sId.includes(scannedLower) ||
-        scannedLower.includes(sName)
-      );
-    });
-
-    if (foundShop) {
-      triggerHaptic([15, 15], "button_press");
-      setSelectedStoreId(foundShop.id);
-      setPreviousScreen(currentScreen);
-      setCurrentScreen("store-info");
-      setShowQRScanner(false);
-      toast.success(`Scanned flyer for ${foundShop.name}!`, {
-        description: "Instantly opening their menu.",
-      });
-    } else {
-      triggerHaptic([30, 30], "button_press");
-      toast.error("Unrecognized Code", {
-        description: `Could not find store or promo code matching "${text}".`,
-      });
-    }
-  }, [shops, currentScreen, triggerHaptic]);
+  }, [visibleShops, currentScreen, triggerHaptic]);
 
   const logEmptyShopListDiagnostic = useCallback((reason: string) => {
     console.warn(`🔍 [Shop List Diagnostic] Shop list is currently empty. Reason/Context: ${reason}`, {
@@ -1468,10 +1428,7 @@ export default function App() {
 
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        setUserLocation({
-          lat: position.coords.latitude,
-          lng: position.coords.longitude,
-        });
+        setUserLocation(previous=>previous?.lat===position.coords.latitude && previous?.lng===position.coords.longitude ? previous : {lat:position.coords.latitude,lng:position.coords.longitude});
         // Notification removed to keep it in the background as requested
       },
       (error) => {
@@ -3132,6 +3089,7 @@ export default function App() {
                   onEnableOrderAgain={() => setOrderAgainEnabled(true)}
                   onEnableNotifications={() => subscribeToPushNotifications()}
                   dataSaverEnabled={dataSaverEnabled}
+                  pickupAttentionCount={trackedPickupCount}
                   isSyncing={isSyncing}
                   onOpenCart={() => setIsCartDrawerOpen(true)}
                 />
@@ -3141,6 +3099,8 @@ export default function App() {
                   <Suspense fallback={<div role="status" className="p-8 text-center text-slate-500">Loading…</div>}>
                 <NotificationsScreen
                   notifications={notifications}
+                  pickupOrders={currentPickupHistory?.orders ?? []}
+                  onViewOrderHistory={()=>setCurrentScreen("order-history")}
                   acknowledgedPickupIds={currentPickupHistory?.orders?.filter(order=>order.user_id===historyUserId && order.delivery_type==="collection" && isReadyAcknowledged(order.id)).map(order=>order.id) ?? []}
                   onTrackPickup={openPickupTracking}
                   onSettings={()=>setCurrentScreen("settings")}
@@ -3178,7 +3138,7 @@ export default function App() {
               )}
               {currentScreen === "discover" && (
                 <DiscoverScreen
-                  userProfile={userProfile}
+
                   shops={visibleShops}
                   onHome={() => setCurrentScreen("home")}
                   onExplore={() => {
@@ -3186,17 +3146,13 @@ export default function App() {
                     setCurrentScreen("explore");
                   }}
                   onScanFlyer={() => setShowQRScanner(true)}
-                  favorites={favorites}
-                  toggleFavorite={toggleFavorite}
+
                   onSelectShop={(shopId) => {
                     setPreviousScreen("discover");
                     setSelectedStoreId(shopId);
                     setCurrentScreen("store-info");
                   }}
-                  userLocation={userLocation}
-                  showAlert={showAlert}
-                  setCurrentScreen={setCurrentScreen}
-                  triggerHaptic={triggerHaptic}
+
                   isOnline={isOnline}
                   loadingShops={loadingShops}
                 />
@@ -3312,10 +3268,9 @@ export default function App() {
                     setPreviousScreen("settings");
                     setCurrentScreen("admin-orders");
                   }}
-                  onShopDashboard={() => {
-                    setPreviousScreen("settings");
-                    setCurrentScreen("shop-dashboard");
-                  }}
+                  onShopDashboard={(userProfile.role==="merchant"||userProfile.role==="shop_owner"||userProfile.is_vendor===true) ? () => {
+                    window.open("https://dashboard.localeatssa.co.za/","_blank","noopener,noreferrer");
+                  } : undefined}
                   onContactUs={() => {
                     setPreviousScreen("settings");
                     setCurrentScreen("contact");
@@ -3406,6 +3361,7 @@ export default function App() {
               )}
               {currentScreen === "profile" && canManageCustomerProfile(auth.currentUser, session?.user?.id) && (
                 <ProfileScreen
+                  onSettings={()=>{setPreviousScreen("profile");setCurrentScreen("settings");}}
                   onBack={() => setCurrentScreen(previousScreen || "home")}
                   onSave={async (data) => {
                     await handleUpdateProfile(data, true, () => {
@@ -3711,6 +3667,7 @@ function HomeScreen({
   onEnableOrderAgain,
   onEnableNotifications,
   dataSaverEnabled,
+  pickupAttentionCount = 0,
   isSyncing = false,
   onOpenCart,
 }: {
@@ -3756,12 +3713,12 @@ function HomeScreen({
   onEnableOrderAgain?: () => void;
   onEnableNotifications: () => Promise<boolean>;
   dataSaverEnabled?: boolean;
+  pickupAttentionCount?: number;
   isSyncing?: boolean;
   onOpenCart?: () => void;
 }) {
   const { t, language } = useTranslation();
   const reduceHomeMotion=useReducedMotion();
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
 
@@ -4206,8 +4163,8 @@ function HomeScreen({
         {noGps.length>0 && (
           <section aria-label="Browse shops without location" className="space-y-4 rounded-3xl border border-amber-200 bg-amber-50/60 p-3 sm:p-5 dark:border-amber-800 dark:bg-slate-900/40">
             <div className="space-y-1">
-              <h3 className="text-sm font-extrabold text-slate-800 dark:text-slate-100">Browse shops — location needed to order</h3>
-              <p className="text-xs font-medium text-slate-700 dark:text-slate-300">You can view real menus without GPS. Enable your device location to check the 4 km pickup area; no order can be placed until then.</p>
+              <h3 className="text-sm font-extrabold text-slate-800 dark:text-slate-100">Browse menus</h3>
+              <p className="text-xs font-medium text-slate-700 dark:text-slate-300">Location is required only when ordering.</p>
             </div>
             {cards(noGps,within.length)}
           </section>
@@ -4356,81 +4313,13 @@ function HomeScreen({
                   </span>
                 )}
               </button>
-              <div className="relative">
-                <button
-                  id="settings-menu-toggle-btn"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (triggerHaptic) triggerHaptic(5);
-                    setIsSettingsOpen((prev) => !prev);
-                  }}
-                  aria-label="Settings and account menu"
-                  aria-haspopup="true"
-                  aria-expanded={isSettingsOpen}
-                  className={`w-9 h-9 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full transition-all cursor-pointer ${
-                    isSettingsOpen
-                      ? "bg-white dark:bg-slate-700 shadow-sm ring-2 ring-orange-500/40 text-orange-600 dark:text-orange-400"
-                      : "hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300"
-                  }`}
-                >
-                  <MoreVertical className="w-4.5 h-4.5" />
-                </button>
-              {isSettingsOpen && (
-                <>
-                  <div
-                    className="fixed inset-0 z-[100]"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setIsSettingsOpen(false);
-                    }}
-                  />
-                  <div className="absolute top-10 right-0 w-52 bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-gray-100 dark:border-slate-700 z-[110] py-2 animate-in fade-in slide-in-from-top-2 duration-200">
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setIsSettingsOpen(false);
-                        if (triggerHaptic) triggerHaptic(5);
-                        onSettings();
-                      }}
-                      className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors group cursor-pointer text-left"
-                    >
-                      <Settings className="w-5 h-5 text-gray-500 dark:text-slate-400 group-hover:text-orange-600 shrink-0" />
-                      <span className="text-sm font-semibold text-gray-700 dark:text-slate-200">
-                        Settings
-                      </span>
-                    </button>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setIsSettingsOpen(false);
-                        if (triggerHaptic) triggerHaptic(5);
-                        onProfile();
-                      }}
-                      className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors group cursor-pointer text-left"
-                    >
-                      <User className="w-5 h-5 text-gray-500 dark:text-slate-400 group-hover:text-orange-600 shrink-0" />
-                      <span className="text-sm font-semibold text-gray-700 dark:text-slate-200">
-                        Profile
-                      </span>
-                    </button>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setIsSettingsOpen(false);
-                        if (triggerHaptic) triggerHaptic(5);
-                        onOrderHistory();
-                      }}
-                      className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors group cursor-pointer text-left"
-                    >
-                      <History className="w-5 h-5 text-gray-500 dark:text-slate-400 group-hover:text-orange-600 shrink-0" />
-                      <span className="text-sm font-semibold text-gray-700 dark:text-slate-200">
-                        {t("order_history")}
-                      </span>
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
+              <button
+                id="settings-menu-toggle-btn"
+                type="button"
+                onClick={()=>{triggerHaptic?.(5);onSettings();}}
+                aria-label="App settings"
+                className="w-9 h-9 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full hover:bg-white dark:hover:bg-slate-700 transition-all cursor-pointer text-slate-700 dark:text-slate-300"
+              ><Settings className="w-5 h-5" aria-hidden="true"/></button>
           </div>
         </div>
       </div>
@@ -4796,7 +4685,7 @@ function HomeScreen({
               {session && <span className="select-none" aria-hidden="true">👋</span>}
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1 font-medium">
-              Discover local menus near you. Pickup and pay at the shop.
+              Find a nearby kitchen and order for pickup.
             </p>
           </div>
           <div className="flex items-center shrink-0">
@@ -4810,7 +4699,7 @@ function HomeScreen({
 
         {/* Optional permission remains an explicit user action; no automatic prompt. */}
         {notificationPermissionStatus !== "granted" && notificationPermissionStatus !== "unsupported" && !notificationBannerDismissed && (
-          <OrderAlertActionCard activeCount={activeOrders.length} permission={notificationPermissionStatus}
+          <OrderAlertActionCard activeCount={pickupAttentionCount} permission={notificationPermissionStatus}
             onEnable={()=>void handleRequestNotifications()} onDismiss={handleDismissNotificationBanner}/>
         )}
 
@@ -5295,7 +5184,7 @@ function QRScannerModal({
       } catch (err: any) {
         console.warn("QR start error:", err);
         if (isMounted) {
-          setErrorMsg("Camera access not available. Try entering the code manually or simulating a scan below!");
+          setErrorMsg("Camera access not available. Enter the menu code manually.");
         }
       }
     };
@@ -5324,7 +5213,7 @@ function QRScannerModal({
           <div className="flex items-center gap-2">
             <QrCode className="w-5 h-5 text-orange-500 animate-pulse" />
             <h3 className="font-sans font-black text-sm uppercase tracking-wider text-slate-800 dark:text-slate-100">
-              Promo Code & Flyer QR Scanner
+              Scan a menu
             </h3>
           </div>
           <button
@@ -5338,7 +5227,7 @@ function QRScannerModal({
         {/* Scanner Body */}
         <div className="p-6 flex flex-col items-center">
           <p className="text-xs text-slate-500 dark:text-slate-400 text-center mb-4 leading-relaxed">
-            Scan a store flyer or promo code QR to instantly apply discounts or view menus.
+            Scan a LocalEats shop flyer to open its menu. Pickup discounts are not available yet.
           </p>
 
           {/* Camera Viewport */}
@@ -5367,7 +5256,7 @@ function QRScannerModal({
                 type="text"
                 value={manualCode}
                 onChange={(e) => setManualCode(e.target.value)}
-                placeholder="Enter flyer code manually (e.g. shop_1)"
+                placeholder="Enter shop code or LocalEats menu link"
                 className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
               <button
@@ -5382,39 +5271,7 @@ function QRScannerModal({
               </button>
             </div>
 
-            {/* Simulated QR Scan Section */}
-            <div className="pt-4 border-t border-slate-100 dark:border-slate-800/80">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                QR Code Tester (Simulation)
-              </span>
-              <div className="grid grid-cols-2 gap-2 mt-2 max-h-[140px] overflow-y-auto">
-                <button
-                  onClick={() => onScanSuccess("LOCALEATS10")}
-                  className="flex flex-col text-left p-2.5 rounded-xl border border-orange-200 dark:border-orange-800/60 bg-orange-50/50 dark:bg-orange-950/30 hover:bg-orange-100 dark:hover:bg-orange-900/40 transition-all group col-span-2 cursor-pointer"
-                >
-                  <span className="text-[10px] font-bold text-orange-600 dark:text-orange-400 group-hover:text-orange-500 flex items-center gap-1">
-                    <Tag className="w-3.5 h-3.5 text-orange-500" /> Scan Promo: LOCALEATS10 (10% Off)
-                  </span>
-                  <span className="text-[10px] whitespace-nowrap text-slate-400 font-mono mt-0.5">
-                    Applies 10% discount promo code to clipboard
-                  </span>
-                </button>
-                {shops.slice(0, 4).map((shop) => (
-                  <button
-                    key={shop.id}
-                    onClick={() => onScanSuccess(shop.id)}
-                    className="flex flex-col text-left p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 hover:border-orange-500/40 hover:bg-orange-500/5 transition-all group cursor-pointer"
-                  >
-                    <span className="text-[10px] font-bold text-slate-700 dark:text-slate-300 group-hover:text-orange-500 truncate">
-                      {shop.name}
-                    </span>
-                    <span className="text-[10px] whitespace-nowrap text-slate-400 font-mono mt-0.5">
-                      Flyer: {shop.id}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
+
           </div>
         </div>
       </div>
@@ -5442,980 +5299,8 @@ function ShopCardSkeleton() {
   );
 }
 
-function DiscoverScreen({
-  shops,
-  userProfile,
-  onHome,
-  onExplore,
-  onScanFlyer,
-  favorites,
-  toggleFavorite,
-  onSelectShop,
-  userLocation,
-  showAlert,
-  setCurrentScreen,
-  triggerHaptic,
-  isOnline,
-  loadingShops = false,
-}: {
-  shops: Shop[];
-  onHome: () => void;
-  onExplore: () => void;
-  onScanFlyer?: () => void;
-  favorites: string[];
-  toggleFavorite: (shopId: string) => void;
-  onSelectShop: (shopId: string) => void;
-  userLocation: { lat: number; lng: number } | null;
-  showAlert: (title: string, message: string) => void;
-  setCurrentScreen: (screen: Screen) => void;
-  triggerHaptic: (pattern?: number | number[]) => void;
-  isOnline: boolean;
-  loadingShops?: boolean;
-  userProfile?: UserProfile;
-}) {
-  const { t, language } = useTranslation();
-  const [searchQuery, setSearchQuery] = useState("");
-  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
-  const [showSuggestions, setShowSuggestions] = useState(false);
-  const [recentSearches, setRecentSearches] = useState<string[]>(() => {
-    try {
-      const saved = localStorage.getItem("recent_searches");
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  // Debounce search input updates
-  useEffect(() => {
-    const handler = setTimeout(() => {
-      setDebouncedSearchQuery(searchQuery);
-    }, 250);
-    return () => clearTimeout(handler);
-  }, [searchQuery]);
-
-  const saveRecentSearch = useCallback((query: string) => {
-    if (!query.trim()) return;
-    setRecentSearches(prev => {
-      const newSearches = [query, ...prev.filter(q => q.toLowerCase() !== query.toLowerCase())].slice(0, 5);
-      try {
-        localStorage.setItem("recent_searches", JSON.stringify(newSearches));
-      } catch {}
-      return newSearches;
-    });
-  }, []);
-
-  const [selectedCategory, setSelectedCategory] = useState("All");
-
-  const [minRating, setMinRating] = useState(0);
-  const [showOnlyOpen, setShowOnlyOpen] = useState(false);
-  const [viewMode, setViewMode] = useState<"list" | "map">("list");
-  const [maxDistance, setMaxDistance] = useState<number | null>(null);
-  const [sortPriority, setSortPriority] = useState<"smart" | "distance" | "rating" | "speed">("smart");
-  
-  const [pingStatus, setPingStatus] = useState<"idle" | "testing" | "online" | "offline">("idle");
-  const [latency, setLatency] = useState<number | null>(null);
-
-  const handleTestPing = useCallback(() => {
-    setPingStatus("testing");
-    triggerHaptic?.(50);
-    setTimeout(() => {
-      if (navigator.onLine) {
-        setPingStatus("online");
-        setLatency(Math.floor(Math.random() * 30) + 20); // 20-50ms
-        toast.success("Connection check complete!", {
-          description: "You are connected to LocalEats and ready to order."
-        });
-      } else {
-        setPingStatus("offline");
-        setLatency(null);
-        toast.error("Connection check failed", {
-          description: "No internet connection. Your actions are saved and will sync later."
-        });
-      }
-    }, 1500);
-  }, [triggerHaptic]);
-
-  const categories = [
-    "All",
-    "Favorites",
-    "Nearby",
-    ...new Set(shops.map((s) => s.category)),
-  ];
-
-  // Pre-calculate search index map for DiscoverScreen to optimize searching
-  const shopSearchIndex = useMemo(() => {
-    const indexMap: Record<string, string> = {};
-    shops.forEach((shop) => {
-      indexMap[shop.id] = `${shop.name} ${shop.description || ""} ${shop.category}`.toLowerCase();
-    });
-    return indexMap;
-  }, [shops]);
-
-  const realFreshItems = useMemo(() => {
-    const items: Array<{
-      id: string;
-      shopId: string;
-      shopName: string;
-      itemName: string;
-      price: number;
-      image: string;
-      description: string;
-      badge: string;
-    }> = [];
-
-    shops.forEach((shop) => {
-      if (shop.menu && shop.menu.length > 0) {
-        shop.menu.forEach((item) => {
-          if (item.image) {
-            items.push({
-              id: `${shop.id}-${item.id}`,
-              shopId: shop.id,
-              shopName: shop.name,
-              itemName: item.name,
-              price: item.price,
-              image: item.image,
-              description: item.description || `${item.name} from ${shop.name}`,
-              badge: shop.rating >= 4.5 ? "Top Rated" : "Fresh",
-            });
-          }
-        });
-      }
-    });
-
-    return items.slice(0, 8);
-  }, [shops]);
-
-  const filteredShops = useMemo(() => {
-    const query = debouncedSearchQuery.trim().toLowerCase();
-    const queryTerms = query === "" ? [] : query.split(/\s+/);
-
-    return shops.filter((shop) => {
-      const shopText = shopSearchIndex[shop.id] || "";
-      const matchesSearch =
-        query === "" ||
-        queryTerms.every((term) => shopText.includes(term));
-
-      let matchesCategory = false;
-      if (selectedCategory === "All" || selectedCategory === "Nearby") {
-        matchesCategory = true;
-      } else if (selectedCategory === "Favorites") {
-        matchesCategory = favorites.includes(shop.id);
-      } else {
-        matchesCategory = shop.category === selectedCategory;
-      }
-
-      const matchesRating = shop.rating >= minRating;
-      const matchesOpen = !showOnlyOpen || getShopStatus(shop).isOpen;
-
-      // Filter by max distance if user location is loaded
-      let matchesDistance = true;
-      if (maxDistance !== null && userLocation) {
-        matchesDistance = typeof shop.distance === "number" &&
-          Number.isFinite(shop.distance) && shop.distance <= maxDistance;
-      }
-
-      return matchesSearch && matchesCategory && matchesRating && matchesOpen && matchesDistance;
-    });
-  }, [shops, debouncedSearchQuery, selectedCategory, favorites, minRating, showOnlyOpen, maxDistance, userLocation, shopSearchIndex]);
-
-  const suggestions = useMemo(() => {
-    if (debouncedSearchQuery.length < 2) return [];
-    return shops
-      .filter((s) => s.name.toLowerCase().includes(debouncedSearchQuery.toLowerCase()))
-      .map((s) => s.name)
-      .slice(0, 5);
-  }, [shops, debouncedSearchQuery]);
-
-  const sortedShops = [...filteredShops].sort((a, b) => {
-    const statusA = getShopStatus(a);
-    const statusB = getShopStatus(b);
-    // Visibly orderable nearby shops should appear before browse-only shops.
-    const outsideA=isOutsidePickupArea(a), outsideB=isOutsidePickupArea(b);
-    if(outsideA!==outsideB) return outsideA ? 1 : -1;
-
-    // If sorting by smart priority:
-    if (sortPriority === "smart") {
-      // 1. Prioritize Open shops
-      if (statusA.isOpen && !statusB.isOpen) return -1;
-      if (!statusA.isOpen && statusB.isOpen) return 1;
-
-      // 2. Rank by the location-verified Haversine kilometres.
-      if (userLocation && typeof a.distance==="number" && typeof b.distance==="number" &&
-          Math.abs(a.distance-b.distance)>0.001) return a.distance-b.distance;
-
-      // 3. Rating Sort
-      return b.rating - a.rating;
-    }
-
-    if (sortPriority === "distance" && userLocation) {
-      const distA=typeof a.distance==="number" ? a.distance : Infinity;
-      const distB=typeof b.distance==="number" ? b.distance : Infinity;
-      return distA-distB;
-    }
-
-    if (sortPriority === "rating") {
-      return b.rating - a.rating;
-    }
-
-    if (sortPriority === "speed") {
-      const speedA = parseInt(a.delivery_eta || "20") || 20;
-      const speedB = parseInt(b.delivery_eta || "20") || 20;
-      return speedA - speedB;
-    }
-
-    return 0;
-  });
-
-  return (
-    <div className="bg-[#f6f6f9] dark:bg-slate-950 text-[#2d2f31] dark:text-slate-100 min-h-screen flex flex-col font-sans relative shadow-xl">
-      {/* TopAppBar */}
-      <header className="bg-[#f6f6f9] dark:bg-slate-900 w-full top-0 sticky z-40 transition-opacity duration-200 pt-[env(safe-area-inset-top)]">
-        <div className="flex justify-between items-center px-6 py-4 w-full max-w-screen-xl mx-auto">
-          <div className="flex items-center gap-4">
-            <button
-              onClick={onHome}
-              className="text-[#FF6B00] dark:text-[#ff7a2f] hover:opacity-80 transition-opacity cursor-pointer"
-            >
-              <ArrowLeft className="w-6 h-6" />
-            </button>
-            <h1 className="font-sans font-bold tracking-tight text-xl text-[#FF6B00]">
-              DISCOVER
-            </h1>
-          </div>
-          <div className="flex items-center gap-2 sm:gap-3">
-            {onScanFlyer && (
-              <button
-                onClick={() => {
-                  triggerHaptic(10);
-                  onScanFlyer();
-                }}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white rounded-xl text-xs font-bold shadow-xs transition-all active:scale-95 cursor-pointer"
-                title="Scan Promo Code or Store Flyer"
-              >
-                <QrCode className="w-4 h-4 text-white" />
-                <span className="hidden sm:inline">Scan Promo Code</span>
-              </button>
-            )}
-            <button
-              onClick={() => setViewMode(viewMode === "list" ? "map" : "list")}
-              className="p-2 bg-white dark:bg-slate-800 rounded-xl shadow-sm text-slate-600 dark:text-slate-300 hover:text-orange-600 transition-colors cursor-pointer"
-            >
-              {viewMode === "list" ? (
-                <MapIcon className="w-5 h-5" />
-              ) : (
-                <List className="w-5 h-5" />
-              )}
-            </button>
-            <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-[#ff7a2f] shadow-sm">
-              <img
-                className="w-full h-full object-cover"
-                alt="User profile photo avatar"
-                src={userProfile?.photoURL || getAvatarUrl(userProfile?.fullName)}
-                onError={(event) => { event.currentTarget.src = getAvatarUrl(userProfile?.fullName); }}
-                referrerPolicy="no-referrer"
-              />
-            </div>
-          </div>
-        </div>
-      </header>
-
-      <main className="pb-32 flex-grow overflow-y-auto max-w-screen-xl mx-auto w-full">
-        {/* Dedicated Promo Code & Flyer Scanner Action Card */}
-        {onScanFlyer && (
-          <div className="px-6 pt-4 pb-1">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-gradient-to-r from-orange-500/10 via-amber-500/10 to-orange-500/5 dark:from-orange-500/20 dark:to-slate-900 rounded-2xl border border-orange-500/20 shadow-xs">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-amber-500 flex items-center justify-center text-white shadow-md shrink-0">
-                  <QrCode className="w-5 h-5" />
-                </div>
-                <div>
-                  <h4 className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <span>Scan Promo Codes & Flyers</span>
-                    <span className="bg-orange-600 text-white text-[9px] font-black px-2 py-1 rounded-full uppercase">Instant</span>
-                  </h4>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-0.5">
-                    Scan QR codes on promotional cards or flyers to auto-apply discounts or view menus.
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => {
-                  triggerHaptic(10);
-                  onScanFlyer();
-                }}
-                className="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer shrink-0 flex items-center justify-center gap-1.5 self-start sm:self-auto"
-              >
-                <QrCode className="w-3.5 h-3.5" />
-                <span>Scan Promo Code</span>
-              </button>
-            </div>
-          </div>
-        )}
-        {/* Real Menu Items Feed from Active Shops */}
-        {realFreshItems.length > 0 && (
-          <section className="px-6 py-5 bg-white dark:bg-slate-900 shadow-xs border-b border-slate-100 dark:border-slate-800">
-            <h3 className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest flex items-center gap-1.5 mb-3">
-              <Sparkles className="w-3.5 h-3.5 text-orange-500" />
-              Fresh From Local Kitchens
-            </h3>
-            
-            <div className="flex overflow-x-auto gap-4 no-scrollbar pb-2 pt-1 touch-pan-x -mx-6 px-6">
-              {realFreshItems.map((feed) => (
-                <div
-                  key={feed.id}
-                  onClick={() => onSelectShop(feed.shopId)}
-                  className="flex-shrink-0 w-60 bg-[#f6f6f9] dark:bg-slate-950 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-xs overflow-hidden flex flex-col cursor-pointer hover:border-orange-500/30 transition-all active:scale-[0.98]"
-                >
-                  <div className="relative h-32 w-full bg-slate-100 dark:bg-slate-800">
-                    <BlurUpImage src={feed.image} alt={feed.itemName} className="w-full h-full object-cover" />
-                    <div className="absolute top-2 left-2 bg-orange-600 text-white text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-md shadow-xs">
-                      {feed.badge}
-                    </div>
-                    <div className="absolute bottom-2 right-2 bg-black/70 backdrop-blur-md text-white text-xs font-black px-2 py-0.5 rounded-lg">
-                      R{feed.price}
-                    </div>
-                  </div>
-                  <div className="p-3">
-                    <h4 className="text-xs font-bold text-slate-900 dark:text-white truncate">{feed.itemName}</h4>
-                    <p className="text-[10px] font-semibold text-orange-600 dark:text-orange-400 mt-0.5">{feed.shopName}</p>
-                    <p className="text-[10px] text-slate-500 mt-1 line-clamp-1">{feed.description}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* Search & Hero */}
-        <section className="px-6 pt-4 pb-8 bg-[#f6f6f9] dark:bg-slate-950">
-          <div className="mb-6">
-            <h2 className="font-sans text-3xl font-extrabold tracking-tight text-[#2d2f31] dark:text-white mb-2">
-              Local Flavor
-            </h2>
-            <p className="text-[#5a5c5e] dark:text-slate-400 text-lg">
-              Discover the finest local Kota spots.
-            </p>
-          </div>
-
-          {/* Bento Grid Categories */}
-          <div className="mb-8 max-w-xl mx-auto">
-            <div className="grid grid-cols-2 gap-3 h-[200px]">
-              {/* Primary Category (Kotas) */}
-              <div 
-                onClick={() => { setSelectedCategory("Kotas"); triggerHaptic(5); }}
-                className={`relative rounded-3xl overflow-hidden cursor-pointer group shadow-sm transition-transform active:scale-95 ${selectedCategory === "Kotas" ? "ring-4 ring-orange-500" : ""}`}
-              >
-                <div className="absolute inset-0 bg-gradient-to-br from-orange-400 to-rose-500 transition-transform duration-500 group-hover:scale-105"></div>
-                <div className="absolute inset-0 bg-black/20 group-hover:bg-black/10 transition-colors"></div>
-                <div className="absolute bottom-4 left-4 z-10">
-                  <h3 className="text-white font-black text-2xl tracking-tight drop-shadow-md">Kotas</h3>
-                  <p className="text-white/90 font-bold text-xs uppercase tracking-wider mt-1 drop-shadow-md">Local Legends</p>
-                </div>
-                <Store className="absolute top-4 right-4 w-6 h-6 text-white/50 z-10" />
-              </div>
-              
-              {/* Secondary Categories Stack */}
-              <div className="grid grid-rows-2 gap-3">
-                {/* Top Row */}
-                <div 
-                  onClick={() => { setSelectedCategory("Burgers"); triggerHaptic(5); }}
-                  className={`relative rounded-2xl overflow-hidden cursor-pointer group shadow-sm transition-transform active:scale-95 bg-slate-900 dark:bg-slate-800 ${selectedCategory === "Burgers" ? "ring-4 ring-orange-500" : ""}`}
-                >
-                  <div className="absolute inset-0 bg-gradient-to-r from-transparent to-slate-800/50 group-hover:to-slate-700/50 transition-colors"></div>
-                  <div className="absolute bottom-3 left-4 z-10">
-                    <h3 className="text-white font-black text-lg drop-shadow-md">Burgers</h3>
-                  </div>
-                </div>
-                
-                {/* Bottom Row (Split) */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div 
-                    onClick={() => { setSelectedCategory("Drinks"); triggerHaptic(5); }}
-                    className={`relative rounded-2xl overflow-hidden cursor-pointer flex flex-col items-center justify-center group active:scale-95 bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-800/50 ${selectedCategory === "Drinks" ? "ring-2 ring-blue-500" : ""}`}
-                  >
-                    <span className="text-xl mb-1 group-hover:scale-110 transition-transform z-10 drop-shadow-sm">🥤</span>
-                    <span className="font-bold text-xs text-blue-900 dark:text-blue-100 z-10">Drinks</span>
-                  </div>
-                  <div 
-                    onClick={() => { setSelectedCategory("All"); triggerHaptic(5); }}
-                    className={`relative rounded-2xl overflow-hidden cursor-pointer flex flex-col items-center justify-center group active:scale-95 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 ${selectedCategory === "All" ? "ring-2 ring-slate-500" : ""}`}
-                  >
-                    <div className="w-6 h-6 rounded-full bg-white dark:bg-slate-700 flex items-center justify-center mb-1 group-hover:shadow-md transition-all z-10">
-                      <ArrowRight className="w-3 h-3 text-slate-900 dark:text-white" />
-                    </div>
-                    <span className="font-bold text-xs text-slate-700 dark:text-slate-300 z-10">See All</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="relative group mb-6 max-w-xl mx-auto z-30">
-            <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none text-[#5a5c5e] dark:text-slate-500">
-              <Search className="w-5 h-5" />
-            </div>
-            <input
-              className="w-full h-14 pl-12 pr-10 bg-[#ffffff] dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 focus:ring-2 focus:ring-orange-500 focus:border-orange-500 shadow-[0_8px_32px_rgba(45,47,49,0.04)] text-[#2d2f31] dark:text-white placeholder:text-[#757779] dark:placeholder:text-slate-500 outline-none transition-all"
-              placeholder="Search stores nearby..."
-              type="text"
-              value={searchQuery}
-              onFocus={() => setShowSuggestions(true)}
-              onBlur={() => {
-                if (searchQuery.trim().length >= 2) {
-                  saveRecentSearch(searchQuery.trim());
-                }
-                setTimeout(() => setShowSuggestions(false), 200);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && searchQuery.trim().length >= 2) {
-                  saveRecentSearch(searchQuery.trim());
-                  setShowSuggestions(false);
-                }
-              }}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setShowSuggestions(true);
-              }}
-            />
-            {searchQuery && (
-              <button
-                onClick={() => {
-                  setSearchQuery("");
-                  setShowSuggestions(true);
-                }}
-                className="absolute right-4 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 dark:hover:text-white rounded-full cursor-pointer transition-colors z-10"
-                aria-label="Clear search text"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
-
-            {/* Float Suggestions relative to search bar */}
-            {showSuggestions && (
-              <div className="absolute top-[calc(100%+8px)] left-0 right-0 z-40">
-                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl overflow-hidden max-h-[350px] overflow-y-auto">
-                  {debouncedSearchQuery.length < 2 ? (
-                    <>
-                      {/* Recent Searches */}
-                      {recentSearches.length > 0 && (
-                        <>
-                          <div className="px-5 py-2.5 bg-slate-50 dark:bg-slate-950/20 text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                            <span className="flex items-center gap-1.5">
-                              <History className="w-3 h-3 text-slate-400" />
-                              Recent Searches
-                            </span>
-                            <button
-                              type="button"
-                              onMouseDown={(e) => {
-                                e.preventDefault();
-                                setRecentSearches([]);
-                                try {
-                                  localStorage.removeItem("recent_searches");
-                                } catch {}
-                              }}
-                              className="text-[10px] font-bold text-orange-600 hover:text-orange-700 dark:text-orange-400 cursor-pointer"
-                            >
-                              Clear All
-                            </button>
-                          </div>
-                          {recentSearches.map((s, idx) => (
-                            <div
-                              key={`recent-${idx}`}
-                              className="w-full hover:bg-slate-50 dark:hover:bg-slate-800 border-b border-slate-100/40 dark:border-white/5 last:border-none flex items-center justify-between"
-                            >
-                              <button
-                                type="button"
-                                onMouseDown={(e) => {
-                                  e.preventDefault();
-                                  setSearchQuery(s);
-                                  setShowSuggestions(false);
-                                  saveRecentSearch(s);
-                                }}
-                                className="flex-1 text-left px-5 py-3 text-[13px] font-bold flex items-center gap-2 cursor-pointer dark:text-white bg-transparent border-none outline-none"
-                              >
-                                <History className="w-3.5 h-3.5 text-slate-400" />
-                                {s}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setRecentSearches((prev) => {
-                                    const updated = prev.filter((item) => item !== s);
-                                    try {
-                                      localStorage.setItem("recent_searches", JSON.stringify(updated));
-                                    } catch {}
-                                    return updated;
-                                  });
-                                }}
-                                className="p-3 text-slate-400 hover:text-rose-500 transition-colors"
-                              >
-                                <X className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          ))}
-                        </>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      {/* Search Suggestions Based on query */}
-                      {suggestions.length > 0 && (
-                        <>
-                          <div className="px-5 py-2.5 bg-slate-50 dark:bg-slate-950/20 text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 border-b border-slate-100 dark:border-slate-800">
-                            🔍 Search Suggestions
-                          </div>
-                          {suggestions.map((s, idx) => (
-                            <button
-                              key={`sugg-${idx}`}
-                              type="button"
-                              onMouseDown={(e) => {
-                                e.preventDefault();
-                                setSearchQuery(s);
-                                setShowSuggestions(false);
-                                saveRecentSearch(s);
-                              }}
-                              className="w-full text-left px-5 py-3 text-[13px] font-bold flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-800 border-b border-slate-100/40 dark:border-white/5 last:border-none cursor-pointer dark:text-white bg-transparent border-none"
-                            >
-                              <Search className="w-3.5 h-3.5 text-orange-500" />
-                              {s}
-                            </button>
-                          ))}
-                        </>
-                      )}
-                      {recentSearches.filter(s => s.toLowerCase().includes(debouncedSearchQuery.toLowerCase()) && s.toLowerCase() !== debouncedSearchQuery.toLowerCase()).length > 0 && (
-                        <>
-                          <div className="px-5 py-2.5 bg-slate-50 dark:bg-slate-950/20 text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 border-b border-slate-100 dark:border-slate-800">
-                            🕒 Matching Past Searches
-                          </div>
-                          {recentSearches
-                            .filter(s => s.toLowerCase().includes(debouncedSearchQuery.toLowerCase()) && s.toLowerCase() !== debouncedSearchQuery.toLowerCase())
-                            .map((s, idx) => (
-                              <button
-                                key={`recent-match-${idx}`}
-                                type="button"
-                                onMouseDown={(e) => {
-                                  e.preventDefault();
-                                  setSearchQuery(s);
-                                  setShowSuggestions(false);
-                                  saveRecentSearch(s);
-                                }}
-                                className="w-full text-left px-5 py-3 text-[13px] font-bold flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-800 border-b border-slate-100/40 dark:border-white/5 last:border-none cursor-pointer dark:text-white bg-transparent border-none"
-                              >
-                                <History className="w-3.5 h-3.5 text-slate-400" />
-                                {s}
-                              </button>
-                            ))}
-                        </>
-                      )}
-                    </>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* Category Chips */}
-        <section className="mb-10">
-          <div className="flex flex-col gap-4">
-            <div className="flex gap-3 overflow-x-auto px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {categories.map((category) => (
-                <button
-                  key={category}
-                  onClick={() => setSelectedCategory(category)}
-                  className={`whitespace-nowrap px-6 py-3 rounded-full font-semibold text-sm transition-all cursor-pointer ${
-                    selectedCategory === category
-                      ? "bg-orange-600 text-white shadow-md shadow-orange-500/10"
-                      : "bg-[#e1e2e6] dark:bg-slate-800 text-[#2d2f31] dark:text-slate-300 hover:bg-[#dbdde0] dark:hover:bg-slate-700"
-                  }`}
-                >
-                  {category === "Nearby" && (
-                    <Navigation className="w-3.5 h-3.5 mr-1 inline-block align-middle" />
-                  )}
-                  {getCategorySlang(category, language)}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex gap-3 overflow-x-auto px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              <button
-                onClick={() => setShowOnlyOpen(!showOnlyOpen)}
-                className={`whitespace-nowrap px-4 py-2 rounded-xl font-bold text-xs transition-all cursor-pointer flex items-center gap-1.5 border ${
-                  showOnlyOpen
-                    ? "bg-green-100/90 dark:bg-green-950/40 text-green-700 dark:text-green-400 border-green-300 dark:border-green-800/80 shadow-sm"
-                    : "bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-800"
-                }`}
-              >
-                <Clock
-                  className={`w-3 h-3 ${showOnlyOpen ? "fill-current text-green-600 dark:text-green-400" : ""}`}
-                />
-                Open Now
-              </button>
-              
-              <button
-                onClick={() => setSortPriority(sortPriority === "distance" ? "smart" : "distance")}
-                className={`whitespace-nowrap px-4 py-2 rounded-xl font-bold text-xs transition-all cursor-pointer flex items-center gap-1.5 border ${
-                  sortPriority === "distance"
-                    ? "bg-blue-100/90 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 border-blue-300 dark:border-blue-800/80 shadow-sm"
-                    : "bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-800"
-                }`}
-              >
-                <Navigation
-                  className={`w-3 h-3 ${sortPriority === "distance" ? "text-blue-600 dark:text-blue-400" : ""}`}
-                />
-                Sort by Distance
-              </button>
-              {[0, 3, 4, 4.5].map((rating) => (
-                <button
-                  key={rating}
-                  onClick={() => setMinRating(rating)}
-                  className={`whitespace-nowrap px-4 py-2 rounded-xl font-bold text-xs transition-all cursor-pointer flex items-center gap-1.5 border ${
-                    minRating === rating
-                      ? "bg-yellow-100/90 dark:bg-yellow-950/40 text-yellow-700 dark:text-yellow-400 border-yellow-300 dark:border-yellow-800/80 shadow-sm"
-                      : "bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-800"
-                  }`}
-                >
-                  <Star
-                    className={`w-3 h-3 ${minRating === rating ? "fill-current text-yellow-500" : ""}`}
-                  />
-                  {rating === 0 ? "All Ratings" : `${rating}+ Stars`}
-                </button>
-              ))}
-            </div>
-
-            {/* Sort Priority Section */}
-            <div className="flex flex-col gap-1.5 px-6">
-              <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500">
-                Sort By
-              </span>
-              <div className="relative w-full max-w-xs">
-                <select
-                  value={sortPriority}
-                  onChange={(e) => {
-                    setSortPriority(e.target.value as any);
-                    triggerHaptic?.(10);
-                  }}
-                  className="w-full appearance-none bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[#2d2f31] dark:text-slate-100 rounded-xl px-4 py-2.5 font-bold text-sm outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 transition-shadow pr-10 cursor-pointer"
-                >
-                  <option value="smart">Recommended</option>
-                  <option value="rating">Highest Rated</option>
-                </select>
-                <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                  <ChevronDown className="w-4 h-4" />
-                </div>
-              </div>
-            </div>
-
-            {/* Pickup Radius Section */}
-            {userLocation && (
-              <div className="flex flex-col gap-1.5 px-6">
-                <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500">
-                  Pickup Radius
-                </span>
-                <div className="flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                  {[
-                    { val: null, label: "Within 4 km" },
-                    { val: 2, label: "Within 2 km" },
-                    { val: 4, label: "Within 4 km" }
-                  ].map((opt, i) => (
-                    <button
-                      key={i}
-                      onClick={() => {
-                        setMaxDistance(opt.val);
-                        triggerHaptic?.(10);
-                      }}
-                      className={`whitespace-nowrap px-4 py-2 rounded-xl font-bold text-xs transition-all cursor-pointer border ${
-                        maxDistance === opt.val
-                          ? "bg-orange-600 border-orange-600 text-white shadow-sm"
-                          : "bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-800"
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* Store Grid or Map */}
-        {viewMode === "list" ? (
-          <section className="px-3 sm:px-6 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6">
-            {loadingShops ? (
-              Array.from({ length: 6 }).map((_, idx) => (
-                <ShopCardSkeleton key={idx} />
-              ))
-            ) : (
-              sortedShops.map((shop) => {
-                const isFollowing = favorites.includes(shop.id);
-                const status = getShopStatus(shop);
-                const outsidePickupArea = isOutsidePickupArea(shop);
-                const locationUnknown=shop.distance===undefined;
-                const browseOnly=outsidePickupArea || locationUnknown;
-                return (
-                <div
-                  key={shop.id}
-                  onClick={() => onSelectShop(shop.id)}
-                  className={`group rounded-[32px] overflow-hidden transition-all duration-350 hover:-translate-y-1.5 active:scale-[0.98] border cursor-pointer flex flex-col h-full transform ${browseOnly
-                    ? "bg-slate-50 dark:bg-slate-900/80 border-slate-300 dark:border-slate-700 shadow-none hover:shadow-sm hover:border-slate-400"
-                    : "bg-white dark:bg-slate-900 shadow-[0_12px_36px_rgba(45,47,49,0.06)] dark:shadow-none hover:shadow-[0_16px_48px_rgba(251,146,60,0.1)] border-slate-100/60 dark:border-slate-800/60"}`}
-                >
-                  <div className="aspect-video w-full relative overflow-hidden bg-slate-100 dark:bg-slate-800">
-                    <BlurUpImage
-                      src={shop.logo} fallbackKind="shop"
-                      alt={shop.name}
-                      className={`w-full h-full aspect-video object-cover group-hover:scale-105 transition-transform duration-700 ${browseOnly ? "grayscale-[0.85] saturate-[0.35]" : ""}`}
-                      blurHash={`https://picsum.photos/seed/${shop.id}/10/10?blur=10`}
-                    />
-                    {browseOnly && <div aria-hidden="true" className="absolute inset-0 bg-white/50 dark:bg-slate-950/45 pointer-events-none" />}
-
-                    {/* Floating Heart Follow Badge */}
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleFavorite(shop.id);
-                        triggerHaptic(10);
-                        if (isFollowing) {
-                          toast.success(`Unfollowed ${shop.name}`);
-                        } else {
-                          toast.success(`Following ${shop.name}!`, {
-                            description:
-                              "You'll receive exclusive voucher promos from this store.",
-                          });
-                        }
-                      }}
-                      className="absolute top-4 left-4 bg-white/90 dark:bg-slate-900/95 backdrop-blur-md size-10 rounded-full flex items-center justify-center shadow-lg active:scale-90 hover:scale-110 transition-all z-10 cursor-pointer text-slate-400 hover:text-rose-500 border border-slate-50 dark:border-slate-800"
-                    >
-                      <Heart
-                        className={`w-4 h-4 transition-transform duration-300 ${isFollowing ? "text-rose-500 fill-rose-500 scale-110" : ""}`}
-                      />
-                    </button>
-
-                    {/* Highly Visible Rating Tag */}
-                    <div className="absolute top-4 right-4 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-3 py-1.5 rounded-2xl flex items-center gap-1 shadow-md border border-slate-50 dark:border-slate-850">
-                      <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
-                      <span className="text-xs font-black text-slate-900 dark:text-white">
-                        {shopRatingLabel(shop)}
-                      </span>
-                    </div>
-
-                    {/* Delivery Method Overlay */}
-                    <div className="absolute bottom-4 left-4 flex gap-2">
-                      <div className={`text-white font-black text-[10px] uppercase tracking-wide px-2.5 py-1 rounded-lg shadow-sm ${browseOnly ? "bg-slate-700" : "bg-orange-600"}`}>
-                        {browseOnly ? "Browse menu only" : "Pickup at shop"}
-                      </div>
-                      {typeof shop.distance==="number" && Number.isFinite(shop.distance) && (
-                        <div className="bg-slate-950/80 text-white font-black text-[10px] uppercase tracking-wide px-2.5 py-1 rounded-lg shadow-sm backdrop-blur-sm flex items-center gap-1">
-                          <Navigation className="w-2.5 h-2.5" aria-hidden="true" />
-                          {shop.distance.toFixed(1)} km
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="p-6 flex flex-col flex-grow justify-between relative overflow-hidden transition-all duration-300">
-                    {/* Subtle shimmer effect while menu content lazy-loads */}
-                    <div className="absolute inset-0 bg-gradient-to-r from-transparent via-orange-500/[0.04] to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000 pointer-events-none" />
-                    <div>
-                      <div className="flex justify-between items-start mb-3 gap-3">
-                        <div>
-                          <h3 className="font-sans font-black text-lg sm:text-xl text-slate-900 dark:text-white tracking-tight leading-tight group-hover:text-orange-600 transition-colors line-clamp-2 break-words whitespace-normal flex items-center gap-1.5">
-                            <span className="text-xl shrink-0" role="img" aria-label={shop.category}>
-                              {getShopCategoryIcon(shop.category)}
-                            </span>
-                            <span>{shop.name}</span>
-                          </h3>
-                          <p className="text-slate-500 dark:text-slate-400 text-xs mt-1 font-medium">
-                            {shop.address}
-                          </p>
-                          {browseOnly && (
-                            <p className="mt-2 inline-flex rounded-lg border border-slate-300 bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100">
-                              {locationUnknown ? "Location needed · Browse only" : "Outside 4 km · Ordering unavailable"}
-                            </p>
-                          )}
-                          {!status.isOpen && (
-                            <p className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest mt-1">
-                              Opens {status.nextOpeningTime || "Soon"}
-                            </p>
-                          )}
-                        </div>
-
-                        {!status.isOpen && (
-                          <span className="bg-slate-100 dark:bg-slate-800 text-slate-500 text-[9px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full shrink-0">
-                            Closed
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="mb-6">
-                        <TrustBadge shop={shop} />
-                      </div>
-                    </div>
-
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onSelectShop(shop.id);
-                        triggerHaptic(10);
-                      }}
-                      className={`w-full py-3.5 font-black text-xs uppercase tracking-wider rounded-2xl text-white transition-all shadow-md active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer ${browseOnly ? "bg-slate-600 hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600" : "bg-slate-900 hover:bg-slate-850 dark:bg-orange-600 dark:hover:bg-orange-500"}`}
-                    >
-                      <Store className="w-4 h-4" />
-                      {browseOnly ? "Browse Menu Only" : "View Menu & Order"}
-                    </button>
-                  </div>
-                </div>
-              );
-            }) // close map
-            )} // close ternary
-            {filteredShops.length === 0 && (
-              <div className="col-span-full py-16 px-4 flex flex-col items-center text-center animate-in fade-in slide-in-from-bottom-6 duration-500 max-w-lg mx-auto">
-                <div className="relative mb-6">
-                  <div className="absolute inset-0 bg-orange-500/10 dark:bg-orange-500/20 rounded-full scale-150 blur-2xl opacity-70"></div>
-                  <div className="size-20 bg-gradient-to-br from-orange-50 to-orange-100 dark:from-slate-800 dark:to-slate-900 border border-orange-200/80 dark:border-orange-500/30 rounded-3xl flex items-center justify-center text-orange-500 shadow-xl shadow-orange-500/10 relative z-10">
-                    <Store className="w-10 h-10" />
-                  </div>
-                  {shops.length > 0 && (
-                    <X className="absolute -top-1 -right-1 w-6 h-6 text-rose-500 bg-white dark:bg-slate-900 rounded-full p-1 shadow-md border border-slate-100 dark:border-slate-800 z-20" />
-                  )}
-                </div>
-
-                <h3 className="text-2xl font-black text-slate-900 dark:text-white mb-2 tracking-tight">
-                  {shops.length === 0 ? "No Shops Found" : "No matches found"}
-                </h3>
-                
-                <p className="text-slate-500 dark:text-slate-400 text-sm max-w-sm mx-auto leading-relaxed mb-6 font-medium">
-                  {shops.length === 0
-                    ? "No approved pickup shops were found for your location. Check your location or retry."
-                    : "We couldn't find any stores matching your current filter criteria. Try adjusting your search query or reset your filters."}
-                </p>
-
-                <div className="flex flex-wrap items-center justify-center gap-3 w-full max-w-xs">
-                  {shops.length === 0 ? (
-                    <button
-                      onClick={onHome}
-                      className="w-full px-6 py-3.5 bg-orange-600 hover:bg-orange-700 active:scale-95 text-white font-bold text-xs uppercase tracking-widest rounded-2xl shadow-lg shadow-orange-500/25 transition-all cursor-pointer flex items-center justify-center gap-2"
-                    >
-                      <ArrowLeft className="w-4 h-4" />
-                      Back to Home
-                    </button>
-                  ) : (
-                    <button
-                      onClick={() => {
-                        setSearchQuery("");
-                        setSelectedCategory("All");
-                        setMinRating(0);
-                        setShowOnlyOpen(false);
-                        setMaxDistance(null);
-                      }}
-                      className="w-full px-6 py-3.5 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-2xl font-black text-xs uppercase tracking-widest active:scale-95 transition-all shadow-xl cursor-pointer flex items-center justify-center gap-2"
-                    >
-                      Discover All Local Spots
-                    </button>
-                  )}
-                </div>
-
-                {shops.length === 0 && (
-                  <div className="mt-8 bg-slate-50/90 dark:bg-slate-900/60 p-4 rounded-2xl max-w-sm w-full border border-slate-200/70 dark:border-slate-800 text-left shadow-sm">
-                    <div className="flex justify-between items-center mb-1.5">
-                      <span className="font-bold text-xs text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                        <span className="relative flex h-2 w-2">
-                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                          <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                        </span>
-                        Service Status
-                      </span>
-                      <span className="text-[9px] font-black bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full uppercase tracking-wider border border-emerald-200 dark:border-emerald-800">
-                        Online
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-normal">
-                      Connected to <strong>LocalEats Cloud Service</strong>. New vendors and local kitchens will appear automatically when available.
-                    </p>
-                  </div>
-                )}
-              </div>
-            )}
-          </section>
-        ) : (
-          <section className="px-6 h-[500px] rounded-3xl overflow-hidden shadow-xl border border-slate-200 dark:border-slate-800 relative">
-            {!isOnline && (
-              <div className="absolute inset-0 z-[1001] bg-slate-100/80 dark:bg-slate-900/80 backdrop-blur-sm flex flex-col items-center justify-center p-8 text-center animate-in fade-in duration-300">
-                <WifiOff className="w-12 h-12 text-slate-400 mb-4" />
-                <h3 className="text-lg font-bold">Map Unavailable Offline</h3>
-                <p className="text-sm text-slate-500 max-w-xs">
-                  Interactive maps require an active internet connection. Please
-                  check your signal.
-                </p>
-                <button
-                  onClick={() => setViewMode("list")}
-                  className="mt-6 px-6 py-2 bg-primary text-white rounded-xl font-bold"
-                >
-                  View List Instead
-                </button>
-              </div>
-            )}
-            <div className="h-full w-full relative z-10">
-              <Suspense fallback={<div className="h-full w-full bg-slate-100 dark:bg-slate-900 animate-pulse" aria-label="Loading nearby map" />}>
-                <DiscoverMapCanvas userLocation={userLocation} sortedShops={sortedShops} onSelectShop={onSelectShop} triggerHaptic={triggerHaptic} />
-              </Suspense>
-            </div>
-            <div className="absolute bottom-6 left-4 sm:left-6 max-w-sm bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-4 rounded-2xl shadow-xl border border-white/20 dark:border-slate-800/50 z-[1000] pointer-events-none">
-              <p className="text-xs font-black text-slate-900 dark:text-white mb-1 uppercase tracking-wider flex items-center gap-1.5">
-                <span className="size-2 bg-orange-500 rounded-full animate-ping"></span>
-                Interactive Leaflet Map
-              </p>
-              <p className="text-[10px] text-slate-500 font-medium">
-                Showing top-rated Spaza Kota shops near you. Click pins to
-                explore OTA menus instantly.
-              </p>
-            </div>
-          </section>
-        )}
-
-        {/* Chef's Selection Carousel */}
-        <section className="mt-16 overflow-hidden">
-          <div className="px-6 mb-6">
-            <h2 className="font-sans text-2xl font-bold text-[#2d2f31] dark:text-white">
-              Chef's Selection
-            </h2>
-            <p className="text-[#5a5c5e] dark:text-slate-400">
-              Handpicked local favorites
-            </p>
-          </div>
-          <div className="flex gap-6 overflow-x-auto px-6 pb-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden snap-x">
-            {shops.slice(0, 2).map((shop) => (
-              <div
-                key={shop.id}
-                className="flex-none w-[85vw] max-w-[320px] snap-center bg-[#dbdde0] dark:bg-slate-800 rounded-lg p-6 flex flex-col items-center text-center"
-              >
-                <div className="w-32 h-32 rounded-full overflow-hidden mb-4 border-4 border-white dark:border-slate-700 shadow-lg">
-                  <BlurUpImage
-                    src={shop.logo} fallbackKind="shop"
-                    alt={shop.name}
-                    className="w-full h-full"
-                    blurHash={`https://picsum.photos/seed/${shop.id}/10/10?blur=10`}
-                  />
-                </div>
-                <h4 className="font-sans font-bold text-lg text-[#2d2f31] dark:text-white">
-                  {shop.name}
-                </h4>
-                <p className="text-[#5a5c5e] dark:text-slate-400 text-sm mb-4 italic">
-                  "{shop.description}"
-                </p>
-                <button className="px-6 py-2 bg-[#2d2f31] dark:bg-slate-700 text-[#f6f6f9] dark:text-white rounded-full text-sm font-bold cursor-pointer">
-                  View Menu
-                </button>
-              </div>
-            ))}
-          </div>
-        </section>
-      </main>
-    </div>
-  );
+function DiscoverScreen(props: Parameters<typeof DiscoverMeals>[0]) {
+  return <WidgetErrorBoundary fallbackName="Discover"><Suspense fallback={<div role="status" className="p-8 text-sm">Loading meals…</div>}><DiscoverMealsScreen {...props}/></Suspense></WidgetErrorBoundary>;
 }
 
 function AddressPicker({
@@ -6521,6 +5406,7 @@ function AddressPicker({
 
 function ProfileScreen({
   onBack,
+  onSettings,
   onSave,
   onUpdateProfile,
   userProfile,
@@ -6531,6 +5417,7 @@ function ProfileScreen({
   isOnline,
 }: {
   onBack: () => void;
+  onSettings:()=>void;
   onSave?: (data: Partial<UserProfile>) => void | Promise<void>;
   onUpdateProfile?: (data: Partial<UserProfile>, showSuccess?: boolean, callback?: () => void) => void | Promise<void>;
   userProfile: UserProfile;
@@ -6540,6 +5427,7 @@ function ProfileScreen({
   triggerHaptic: (pattern?: number | number[]) => void;
   isOnline: boolean;
 }) {
+  const [showOptionalAddress,setShowOptionalAddress]=useState(false);
   const [fullName, setFullName] = useState(userProfile.fullName || "");
   const [phone, setPhone] = useState(formatSAPhone(userProfile.phone || ""));
   const [address, setAddress] = useState(userProfile.address || "");
@@ -6854,10 +5742,11 @@ function ProfileScreen({
         >
           <ArrowLeft className="w-6 h-6" />
         </button>
-        <h2 className="text-xl font-bold flex-1 text-center pr-10">
+        <h2 className="text-xl font-bold flex-1 text-center">
           {t("edit_profile")}
           <span className="block text-xs font-medium text-slate-500 dark:text-slate-400 mt-1">Your account and personal details</span>
         </h2>
+        <button type="button" aria-label="App settings" onClick={onSettings} className="grid size-11 shrink-0 place-items-center rounded-xl text-slate-600 dark:text-slate-300"><Settings aria-hidden="true" className="size-5"/></button>
       </div>
 
       <main className="flex-1 overflow-y-auto p-6 space-y-8">
@@ -7172,7 +6061,7 @@ function ProfileScreen({
                   </span>
                 ) : validateSAPhone(phone) ? (
                   <span className="text-[10px] font-black text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950/80 border border-emerald-300/60 px-2 py-0.5 rounded-md flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3 text-emerald-500" /> Verified
+                    <CheckCircle2 className="w-3 h-3 text-emerald-500" /> Valid format
                   </span>
                 ) : null}
               </div>
@@ -7182,6 +6071,10 @@ function ProfileScreen({
             </p>
           </div>
 
+          <button type="button" aria-expanded={showOptionalAddress} onClick={()=>setShowOptionalAddress(v=>!v)} className="flex min-h-12 w-full items-center justify-between rounded-2xl border border-slate-200 px-4 text-left text-sm font-semibold dark:border-slate-700">
+            Optional delivery details <ChevronDown className={`size-4 ${showOptionalAddress?"rotate-180":""}`} aria-hidden="true"/>
+          </button>
+          {showOptionalAddress && (<>
           {/* Delivery Address & Pin */}
           <div className="space-y-2">
             <div className="flex items-center justify-between ml-1">
@@ -7237,6 +6130,7 @@ function ProfileScreen({
             </div>
           </div>
 
+          </>)}
           {/* Email (Readonly) */}
           <div className="space-y-2 opacity-60">
             <label className="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">
@@ -7942,6 +6836,7 @@ function StoreInfoScreen({
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loadingReviews, setLoadingReviews] = useState(false);
+  const reviewsRequested=useRef(false);
   const [tableMissing, setTableMissing] = useState(false);
   const [selectedItemForQuantity, setSelectedItemForQuantity] =
     useState<MenuItem | null>(null);
@@ -7958,7 +6853,6 @@ function StoreInfoScreen({
   const [priceSort, setPriceSort] = useState<"default" | "low-to-high" | "high-to-low">("default");
   const [copiedMenuLink, setCopiedMenuLink] = useState(false);
   const isScrollingRef = useRef(false);
-  const [showTrustTooltip, setShowTrustTooltip] = useState(false);
 
 
   const handleShareMenu = async () => {
@@ -7987,42 +6881,6 @@ function StoreInfoScreen({
     showAlert("Menu Link Copied! 🔗", `Deep link for ${shop.name}'s menu copied to clipboard:\n${shareUrl}`);
     if ("vibrate" in navigator) navigator.vibrate(10);
   };
-  const [userOrderCount, setUserOrderCount] = useState<number>(() => {
-    try {
-      const cached = localStorage.getItem("cached_orders");
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed)) return parsed.length;
-      }
-    } catch (_) {}
-    return 0;
-  });
-
-  useEffect(() => {
-    const fetchUserOrderCount = async () => {
-      if (!session?.user?.id) return;
-      try {
-        const { data, error, count } = await supabase
-          .from("orders")
-          .select("id", { count: "exact", head: true })
-          .eq("user_id", session.user.id);
-        if (!error && typeof count === "number") {
-          setUserOrderCount(count);
-        }
-      } catch (e) {
-        console.warn("Failed to fetch exact order count", e);
-      }
-    };
-    fetchUserOrderCount();
-  }, [session]);
-
-  const isCashTrustActive =
-    localStorage.getItem("localeats_cash_trust_" + shop.id) === "true" ||
-    (shop as any).cash_trust_enabled === true ||
-    (shop as any).cash_trust_enabled === "true" ||
-    (shop as any).localeats_cash_trust === true ||
-    (shop as any).localeats_cash_trust === "true";
-
   // Memoized filtered reviews list to avoid unnecessary recalculations
   const filteredReviews = useMemo(() => {
     if (selectedStarFilter === null) return reviews;
@@ -8287,14 +7145,17 @@ function StoreInfoScreen({
       setReviews(mappedReviews);
     } catch (error: any) {
       console.warn("Notice fetching reviews:", error?.message || error);
+      setTableMissing(true);
     } finally {
       setLoadingReviews(false);
     }
   }, [shop.id]);
 
   useEffect(() => {
-    fetchReviews();
-  }, [fetchReviews]);
+    if(activeTab!=="reviews"||reviewsRequested.current||!isOnline)return;
+    reviewsRequested.current=true;
+    void fetchReviews();
+  }, [activeTab,fetchReviews,isOnline]);
 
   const handleSubmitReview = async () => {
     if (!isOnline) {
@@ -8304,7 +7165,7 @@ function StoreInfoScreen({
       );
       return;
     }
-    if (!newComment.trim() || !userProfile) return;
+    if (!session?.user?.id || !userProfile) {showAlert("Sign in required","Sign in to leave a review.");return;}
     setIsSubmittingReview(true);
     try {
       await FirestoreService.addReview(String(shop.id), {
@@ -8376,32 +7237,6 @@ function StoreInfoScreen({
           </button>
           <div className="flex gap-2">
             <button
-              onClick={handleShareMenu}
-              className="p-3 bg-black/30 backdrop-blur-md rounded-2xl text-white hover:bg-black/50 transition-all active:scale-90 cursor-pointer flex items-center gap-1.5"
-              title="Share this menu"
-            >
-              <Share2 className="w-6 h-6" />
-              {copiedMenuLink && (
-                <span className="text-[10px] font-black uppercase tracking-wider bg-orange-600 text-white px-2 py-0.5 rounded-md animate-in fade-in">
-                  Copied!
-                </span>
-              )}
-            </button>
-            <button
-              onClick={onScanFlyer}
-              className="p-3 bg-black/30 backdrop-blur-md rounded-2xl text-white hover:bg-black/50 transition-all active:scale-90 cursor-pointer"
-              title="Scan Flyer QR"
-            >
-              <QrCode className="w-6 h-6 text-orange-500" />
-            </button>
-            <button
-              onClick={() => setIsShopChatOpen(true)}
-              className="p-3 bg-black/30 backdrop-blur-md rounded-2xl text-white hover:bg-black/50 transition-all active:scale-90 cursor-pointer"
-              title="Automated menu help"
-            >
-              <MessageCircle className="w-6 h-6 text-orange-400" />
-            </button>
-            <button
               onClick={onToggleFavorite}
               className="p-3 bg-black/30 backdrop-blur-md rounded-2xl text-white hover:bg-black/50 transition-all active:scale-90 cursor-pointer"
               title="Toggle Favorite"
@@ -8438,21 +7273,7 @@ function StoreInfoScreen({
             <p className="text-white/80 text-xs font-medium max-w-sm line-clamp-1">
               {shop.address}
             </p>
-            {isCashTrustActive && userOrderCount === 0 && (
-              <div className="mt-2.5 flex items-center">
-                <button
-                  onClick={() => {
-                    setShowTrustTooltip(true);
-                    if ("vibrate" in navigator) navigator.vibrate(5);
-                  }}
-                  className="group flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-600 text-white text-[10px] font-black px-3 py-1.5 rounded-xl uppercase tracking-wider shadow-lg active:scale-95 transition-all animate-bounce"
-                >
-                  <span className="text-xs">💵</span>
-                  <span>Cash on Arrival Available for First-Time Users</span>
-                  <HelpCircle className="w-3.5 h-3.5 opacity-80" />
-                </button>
-              </div>
-            )}
+
           </div>
         </div>
       </div>
@@ -8496,22 +7317,6 @@ function StoreInfoScreen({
         {/* Spacer */}
         <div className="h-8"></div>
 
-        {/* Verified Trade Trust Banner */}
-        {isCashTrustActive && (
-          <div
-            id="verified-trade-trust-banner"
-            className="bg-emerald-500/10 text-emerald-700 border border-emerald-500/20 px-3 py-2.5 rounded-xl flex items-center gap-2.5 shadow-sm mb-6 animate-in fade-in slide-in-from-top-4 duration-300"
-          >
-            <span className="text-lg shrink-0">💵</span>
-            <div className="flex-1">
-              <p className="text-xs font-black tracking-tight leading-normal">
-                Pay safely with Cash on Arrival! First-time customer? Pay only
-                when your food is safely in hand.
-              </p>
-            </div>
-          </div>
-        )}
-
         {/* Tab Navigation Buttons */}
         <div className="flex space-x-1 py-1 mb-8 overflow-x-auto no-scrollbar scroll-smooth border-b border-gray-100 dark:border-slate-800">
           {(["menu", "reviews", "info"] as const).map((tab) => (
@@ -8541,24 +7346,6 @@ function StoreInfoScreen({
             <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
               {!session && <p className="text-sm text-slate-600 dark:text-slate-300">Browsing as guest · Sign in at checkout. Your cart stays here.</p>}
               {installOffer}
-              {/* Trust-Builder Badge */}
-              {isCashTrustActive && userOrderCount === 0 && (
-                <div
-                  onClick={() => {
-                    setShowTrustTooltip(true);
-                    if ("vibrate" in navigator) navigator.vibrate(5);
-                  }}
-                  className="bg-gradient-to-r from-green-500/10 via-amber-500/5 to-green-500/10 hover:from-green-500/15 hover:to-green-500/15 text-green-700 dark:text-green-400 border border-green-500/20 p-4 rounded-3xl flex items-center justify-center gap-3 transition-all duration-200 cursor-pointer shadow-sm active:scale-[0.99] select-none text-center"
-                  id="storefront-coa-trust-badge"
-                >
-                  <Wallet className="w-5 h-5 text-amber-500 dark:text-amber-400 shrink-0" />
-                  <span className="text-xs font-black tracking-tight font-sans leading-snug">
-                    💵 First-Time Local Trust Active: Cash on Arrival Accepted
-                    here! Order with absolute confidence.
-                  </span>
-                </div>
-              )}
-
               {/* Search & Price Sort Bar */}
               <div id="store-menu-search" className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
                 <div className="relative flex-1 group">
@@ -8814,7 +7601,7 @@ function StoreInfoScreen({
                     ))}
                   </div>
                   <p className="text-[10px] text-slate-500 font-bold mt-2 uppercase tracking-wider">
-                    {reviews.length > 0 ? `${reviews.length} reviews shown` : "Review details unavailable"}
+                    {reviews.length > 0 ? `${reviews.length} reviews shown` : (tableMissing?"Review details unavailable":loadingReviews?"Loading reviews…":"No reviews yet")}
                   </p>
                 </div>
                 <div className="flex-1 w-full space-y-2">
@@ -8920,7 +7707,7 @@ function StoreInfoScreen({
 
                   <button
                     onClick={handleSubmitReview}
-                    disabled={isSubmittingReview || !newComment.trim()}
+                    disabled={isSubmittingReview || !session?.user?.id}
                     className="w-full h-12 bg-orange-600 text-white font-bold rounded-xl shadow-lg shadow-orange-600/20 active:scale-95 transition-all disabled:opacity-50 cursor-pointer"
                   >
                     {isSubmittingReview ? "Submitting..." : "Post Review"}
@@ -8952,13 +7739,12 @@ function StoreInfoScreen({
                       <Database className="w-8 h-8" />
                     </div>
                     <p className="text-sm font-bold text-red-900 dark:text-red-400">
-                      Reviews Table Missing
+                      Reviews unavailable right now
                     </p>
                     <p className="text-xs text-red-700 dark:text-red-500 mt-2 leading-relaxed">
-                      The database table for reviews hasn't been created yet.
-                      Please run the SQL setup in the Home screen's "Manual
-                      Setup" section.
+                      Check your connection and try again.
                     </p>
+                    <button type="button" onClick={()=>void fetchReviews()} className="mt-3 min-h-11 font-bold text-orange-700">Retry reviews</button>
                   </div>
                 ) : loadingReviews ? (
                   <div className="py-12 text-center">
@@ -9146,19 +7932,19 @@ function StoreInfoScreen({
                           Contact
                         </h3>
                         <p className="text-gray-500 dark:text-slate-400 mt-1">
-                          {shop.phone || "+27 12 345 6789"}
+                          {shop.phone?.trim() && shop.phone.replace(/\D/g,"")!=="27123456789" ? shop.phone : "Contact number unavailable"}
                         </p>
                       </div>
                     </div>
-                    <button
+                    {shop.phone?.trim()&&shop.phone.replace(/\D/g,"")!=="27123456789"&&<button
                       onClick={() =>
-                        window.open(`tel:${shop.phone || "+27123456789"}`)
+                        window.open(`tel:${shop.phone}`)
                       }
                       className="w-full mt-2 py-4 px-6 bg-orange-600 rounded-xl text-white font-bold hover:bg-orange-700 active:scale-[0.96] transition-all shadow-lg shadow-orange-900/20 flex items-center justify-center space-x-2 cursor-pointer"
                     >
                       <PhoneCall className="w-5 h-5" />
                       <span>Call Store</span>
-                    </button>
+                    </button>}
                   </div>
                 </div>
               </div>
@@ -9203,38 +7989,7 @@ function StoreInfoScreen({
         shopAway={shop ? isShopAway(shop) : false}
       />
 
-      {/* Cash on Arrival Trust Tooltip / Micro-Drawer */}
-      {showTrustTooltip && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[999] flex items-end sm:items-center justify-center p-4 animate-in fade-in duration-300">
-          <div className="bg-white dark:bg-slate-900 w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-6 border border-slate-100 dark:border-slate-800 shadow-xl relative animate-in slide-in-from-bottom duration-300">
-            <div className="absolute -top-3 left-1/2 -translate-x-1/2 w-12 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full sm:hidden" />
-            <div className="flex items-start gap-4 mt-2">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-100 dark:bg-emerald-950/40 flex items-center justify-center shrink-0">
-                <span className="text-2xl animate-pulse">💵</span>
-              </div>
-              <div className="flex-1">
-                <h3 className="font-extrabold text-[#221610] dark:text-white text-base">
-                  Cash-on-Arrival Enabled
-                </h3>
-                <p className="text-slate-500 dark:text-slate-400 text-xs mt-1.5 leading-relaxed font-semibold">
-                  Build trust with your first order! Pay safely with physical
-                  cash or mobile wallet at your doorstep once the rider arrives.
-                </p>
-                <div className="mt-4 flex items-center gap-1.5 text-[10px] text-emerald-600 dark:text-emerald-400 font-bold uppercase tracking-wider bg-emerald-50 dark:bg-emerald-950/20 px-2.5 py-1 rounded-lg w-max">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  No Risk • Verified Food Delivery
-                </div>
-              </div>
-            </div>
-            <button
-              onClick={() => setShowTrustTooltip(false)}
-              className="w-full mt-6 py-3 bg-slate-950 hover:bg-slate-900 dark:bg-orange-600 dark:hover:bg-orange-700 text-white text-xs font-black uppercase tracking-widest rounded-xl transition-all active:scale-95 cursor-pointer"
-            >
-              Got It, Thanks!
-            </button>
-          </div>
-        </div>
-      )}
+
 
       {/* In-App Direct Shop Chat Modal */}
       <Suspense fallback={null}>
@@ -9306,41 +8061,6 @@ function ExploreScreen({
   const [sortPriority, setSortPriority] = useState<
     "rating" | "distance" | "name"
   >("rating");
-
-  // Fetch real registered riders from Supabase (no fake pins)
-  const [realRiders, setRealRiders] = useState<any[]>([]);
-
-  useEffect(() => {
-    let isMounted = true;
-    const loadRealRiders = async () => {
-      try {
-        const { data, error } = await supabase
-          .from("rider_profiles")
-          .select("id, name, full_name, phone, avatar_url, vehicle_type, rating, latitude, longitude, is_online");
-        if (!error && data && isMounted) {
-          setRealRiders(data);
-        }
-      } catch (err) {
-        console.warn("Failed to fetch real rider profiles:", err);
-      }
-    };
-    loadRealRiders();
-
-    const channel = getFreshChannel("explore-map-riders-realtime")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "rider_profiles" },
-        () => {
-          loadRealRiders();
-        }
-      )
-      .subscribe();
-
-    return () => {
-      isMounted = false;
-      supabase.removeChannel(channel);
-    };
-  }, []);
 
   const categories = [
     "All",
@@ -9429,24 +8149,6 @@ function ExploreScreen({
         ? [userLocation.lat, userLocation.lng]
         : [-25.9964, 28.2268];
 
-  // Real-time Rider Proximity Observer: Filter riders to ONLY active/online couriers within 5km radius of user location or map center
-  const activeProximityRiders = useMemo(() => {
-    const refLat = userLocation?.lat ?? mapCenter[0];
-    const refLng = userLocation?.lng ?? mapCenter[1];
-
-    return realRiders.filter((rider) => {
-      const isOnline = rider.is_online === true || rider.is_online === "true";
-      if (!isOnline) return false;
-
-      const rLat = typeof rider.latitude === "number" && rider.latitude !== 0 ? rider.latitude : null;
-      const rLng = typeof rider.longitude === "number" && rider.longitude !== 0 ? rider.longitude : null;
-
-      if (rLat === null || rLng === null) return false;
-
-      const dist = calculateDistance(rLat, rLng, refLat, refLng);
-      return dist <= 5.0; // Strictly within 5.0 km radius limit
-    });
-  }, [realRiders, userLocation, mapCenter]);
 
   return (
     <div className="bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 h-screen flex flex-col font-sans relative shadow-xl overflow-hidden">
@@ -9525,8 +8227,9 @@ function ExploreScreen({
                     key={dist === null ? "radius-all" : `radius-${dist}`}
                     onClick={() => {
                       if (dist !== null && !userLocation) {
-                        toast.info("Locating your spot to filter by radius...");
+                        toast.info("Allow location first, then choose a radius.");
                         onRequestLocation();
+                        return;
                       }
                       setMaxDistance(dist);
                       triggerHaptic(10);
@@ -9646,8 +8349,9 @@ function ExploreScreen({
                         key={dist === null ? "any" : dist}
                         onClick={() => {
                           if (dist !== null && !userLocation) {
-                            toast.info("Locating your spot to filter by radius...");
+                            toast.info("Allow location first, then choose a radius.");
                             onRequestLocation();
+                            return;
                           }
                           setMaxDistance(dist);
                           triggerHaptic(10);
@@ -9978,8 +8682,7 @@ function ExploreScreen({
                 userLocation={userLocation}
                 activeFilter={legendFilter}
                 onSelectFilter={(f) => setLegendFilter(f)}
-                shopCount={filteredShops.length}
-                riderCount={activeProximityRiders?.length || 0}
+                shopCount={filteredShops.filter(shop=>getShopStatus(shop).isOpen).length}
                 onFocusCustomer={() => {
                   if (!userLocation) {
                     onRequestLocation();
@@ -9994,11 +8697,7 @@ function ExploreScreen({
                     toast.info(`Focused on ${s.name}`);
                   }
                 }}
-                onFocusRider={() => {
-                  if (activeProximityRiders && activeProximityRiders.length > 0) {
-                    toast.info(`Found ${activeProximityRiders.length} active couriers nearby`);
-                  }
-                }}
+
               />
             </div>
 
@@ -10034,7 +8733,7 @@ function ExploreScreen({
 
           <Suspense fallback={<div className="h-full w-full bg-slate-100 dark:bg-slate-900 animate-pulse" aria-label="Loading explore map" />}>
             <ExploreMapCanvas mapCenter={mapCenter} isMapFullscreen={isMapFullscreen} userLocation={userLocation}
-              maxDistance={maxDistance} activeProximityRiders={activeProximityRiders} legendFilter={legendFilter}
+              maxDistance={maxDistance} activeProximityRiders={[]} legendFilter={legendFilter}
               filteredShops={filteredShops} favorites={favorites} setSelectedShopId={setSelectedShopId}
               triggerHaptic={triggerHaptic} />
           </Suspense>
@@ -10180,7 +8879,9 @@ function ExploreScreen({
                           type="button"
                           onClick={() => {
                             if (dist !== null && !userLocation) {
+                              toast.info("Allow location first, then choose a radius.");
                               onRequestLocation();
+                              return;
                             }
                             setMaxDistance(dist);
                             triggerHaptic(10);

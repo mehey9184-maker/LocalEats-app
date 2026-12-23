@@ -39,7 +39,8 @@ test("real device catalog and GPS-less catalog cannot reuse each other's distanc
  assert.match(app,/const result=!userLocation\s*\? await readPublicBrowseCatalogProgressive\(showVerifiedProgress/);
  assert.match(app,/if\(userLocation && key && !result\.incomplete/);
  assert.match(app,/const noGps=sortedShops\.filter\(shop=>!isWithinPickupArea\(shop\) && !isOutsidePickupArea\(shop\)\)/);
- assert.match(app,/Browse shops — location needed to order/);
+ assert.match(app,/Browse menus/);
+ assert.match(app,/Location is required only when ordering/);
  assert.match(app,/No ordering without a verified location\.|No order can be placed until then/);
  assert.match(app,/setUserLocation\(null\);\s*setLoadingShops\(false\);\s*setFetchError\(error\.code/);
  assert.match(app,/const targetShop=visibleShops\.find\(s=>s\.id===shopId\)/);

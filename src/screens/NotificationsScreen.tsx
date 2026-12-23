@@ -1,4 +1,6 @@
 import React from "react";
+import {isFinishedPickup} from "../services/pickupOrderViews";
+import type {PickupOrder} from "../pickup/client";
 import { ArrowLeft, Bell, Trash2, CheckCircle2, ShoppingBag, Info, AlertTriangle, MoreHorizontal, Settings } from "lucide-react";
 
 interface NotificationItem {
@@ -17,6 +19,8 @@ interface NotificationsScreenProps {
   onRead: (id: string) => void;
   onDelete: (id: string) => void;
   onTrackPickup?: (orderId: string) => void;
+  pickupOrders?: PickupOrder[];
+  onViewOrderHistory?: () => void;
   acknowledgedPickupIds?: string[];
   onSettings?: () => void;
 }
@@ -27,6 +31,8 @@ export function NotificationsScreen({
   onRead,
   onDelete,
   onTrackPickup,
+  pickupOrders = [],
+  onViewOrderHistory,
   acknowledgedPickupIds = [],
   onSettings,
 }: NotificationsScreenProps) {
@@ -51,6 +57,7 @@ export function NotificationsScreen({
   };
 
   const acknowledged = new Set(acknowledgedPickupIds);
+  const pickupById=new Map(pickupOrders.filter(o=>o.delivery_type==="collection").map(o=>[o.id,o]));
   const recent = notifications.filter(n=>!(n.type==="order"&&n.orderId&&acknowledged.has(n.orderId)));
   // Archived reminders represent local acknowledgement, not a new server event.
   // Keep one row per order, preferring the latest real notification if available.
@@ -106,13 +113,16 @@ export function NotificationsScreen({
         ) : (
           recent.map((n) => {
             const pickup=!!n.orderId && n.type==="order";
+            const order=pickup?pickupById.get(n.orderId!):undefined;
+            const finished=!!order&&isFinishedPickup(order);
+            const title=finished?(order?.status==="collected"||order?.status==="completed"?"Pickup collected":"Pickup no longer active"):pickup&&(!order||order.status!=="ready_for_pickup")?"Pickup ready alert":n.title;
             return (
               <article key={n.id} className={`le-polish-card rounded-2xl border p-4 sm:p-4 bg-white dark:bg-slate-800 shadow-[0_2px_6px_rgba(15,23,42,0.07),0_9px_24px_rgba(15,23,42,0.055)] dark:shadow-[0_6px_18px_rgba(0,0,0,0.25)] ${n.read?"border-slate-200 dark:border-slate-700":"border-orange-200 dark:border-orange-900/50"}`}>
                 <div className="flex items-start gap-3">
                   <span aria-hidden="true" className="grid size-10 place-items-center rounded-xl bg-slate-100 dark:bg-slate-700/50 shrink-0">{getIcon(n.type)}</span>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="font-display text-[16px] font-bold text-slate-900 dark:text-white break-words">{n.title}</h3>
+                      <h3 className="font-display text-[16px] font-bold text-slate-900 dark:text-white break-words">{title}</h3>
                       {!n.read&&<span aria-label="Unread" className="size-2 shrink-0 rounded-full bg-orange-600"/>}
                     </div>
                     {pickup?<p className="text-[13px] font-medium text-slate-600 dark:text-slate-300">Order #{n.orderId?.slice(0,8)}{n.timestamp!==undefined?" · "+formatTime(n.timestamp):""}</p>:
@@ -120,14 +130,14 @@ export function NotificationsScreen({
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center justify-end gap-2 mt-2">
-                  {n.orderId && onTrackPickup ? (
+                  {finished&&onViewOrderHistory?(<button type="button" className="min-h-[44px] rounded-xl border border-slate-300 px-4 text-sm font-semibold dark:border-slate-600" onClick={()=>{onRead(n.id);onViewOrderHistory();}}>View order history</button>):!finished&&n.orderId && onTrackPickup ? (
                     <button type="button" className="le-polish-primary min-h-[44px] flex-1 sm:flex-none rounded-xl bg-[#c2410c] hover:bg-orange-800 text-white px-4 text-[14px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
-                      onClick={()=>{onRead(n.id);onTrackPickup(n.orderId!);}}>Track pickup</button>
+                      onClick={()=>{onRead(n.id);onTrackPickup(n.orderId!);}}>{order?.status==="ready_for_pickup"?"Track pickup":"View order"}</button>
                   ):!n.read&&<button type="button" onClick={()=>onRead(n.id)} className="min-h-[44px] rounded-xl px-3 text-[14px] text-slate-700 dark:text-slate-100 font-semibold">Mark as read</button>}
                   <details className="group">
                     <summary aria-label="More notification actions" className="list-none cursor-pointer min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"><MoreHorizontal aria-hidden="true" className="size-5"/></summary>
                     <div className="mt-2 space-y-1">
-                      {pickup&&<p className="text-xs text-slate-600 dark:text-slate-300">{n.message}</p>}
+                      {pickup&&<p className="text-xs text-slate-600 dark:text-slate-300">{finished||order?.status!=="ready_for_pickup"?"Earlier pickup alert. Check Orders for the current status.":n.message}</p>}
                       <button type="button" onClick={()=>onDelete(n.id)} className="min-h-[44px] inline-flex items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-rose-700 dark:text-rose-300"><Trash2 aria-hidden="true" className="size-4"/>Delete notification</button>
                     </div>
                   </details>

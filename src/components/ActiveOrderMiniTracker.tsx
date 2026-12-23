@@ -27,6 +27,14 @@ export const ActiveOrderMiniTracker: React.FC<ActiveOrderMiniTrackerProps> = ({
   // Hidden on screens where full tracking or checkout is already active
   const hiddenScreens: Screen[] = [
     "order-tracking",
+    "order-history",
+    "notifications",
+    "settings",
+    "profile",
+    "complete-profile",
+    "contact",
+    "explore",
+    "store-info",
     "checkout",
     "splash",
     "signup",

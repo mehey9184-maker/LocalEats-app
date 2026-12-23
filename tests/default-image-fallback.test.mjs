@@ -36,6 +36,6 @@ test('default profile initials stay on-device; uploaded photos remain preferred'
   assert.match(avatar, /data:image\/svg\+xml/);
   assert.match(avatar, /split\(\/\\s\+\/\)/);
   assert.doesNotMatch(avatar, /ui-avatars\.com/);
-  assert.match(app, /userProfile\?\.photoURL \|\| getAvatarUrl/);
+  assert.match(app, /userProfile\.photoURL \|\| getAvatarUrl/);
   assert.match(app, /onError=\{\(event\) => \{ event\.currentTarget\.src = getAvatarUrl/);
 });

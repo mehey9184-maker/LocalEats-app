@@ -275,29 +275,9 @@ export function SettingsScreen({
         {/* Shortcuts / Navigation */}
         <div>
           <h2 className="text-xs font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2.5 px-1">
-            Activity & Tools
+            Help & tools
           </h2>
           <div className="bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 rounded-3xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-700/50">
-            <button
-              onClick={() => handleAction(onOrderHistory)}
-              className="w-full p-4 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-700/30 transition text-left"
-            >
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-xl bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400">
-                  <ShoppingBag className="w-5 h-5" />
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                    Order History
-                  </h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Past orders, receipts & quick re-orders
-                  </p>
-                </div>
-              </div>
-              <ChevronRight className="w-5 h-5 text-slate-400" />
-            </button>
-
             {onShopDashboard && (
               <button
                 onClick={() => handleAction(onShopDashboard)}
@@ -312,7 +292,7 @@ export function SettingsScreen({
                       Merchant Portal
                     </h4>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Manage shop status & menu items
+                      Open the separate merchant dashboard
                     </p>
                   </div>
                 </div>

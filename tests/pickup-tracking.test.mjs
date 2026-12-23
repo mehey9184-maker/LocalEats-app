@@ -34,5 +34,5 @@ test('guest, loading and empty states do not invent an order',()=>{
  assert.match(render({orders:[]}),/No active pickups/);
 });
 test('finished orders link to history rather than remaining in the active queue',()=>{
- const html=render({orders:[{...order,status:'collected',payment_status:'paid'}]});assert.match(html,/No active pickups/);assert.match(html,/View order history/);
+ const html=render({orders:[{...order,status:'collected',payment_status:'paid'}]});assert.match(html,/No active pickups/);assert.match(html,/Pickup order views/);assert.match(html,/>History<\/button>/);assert.doesNotMatch(html,/View order history/);
 });

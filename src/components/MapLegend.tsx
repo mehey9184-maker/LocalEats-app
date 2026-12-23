@@ -32,7 +32,7 @@ export const MapLegend: React.FC<MapLegendProps> = ({
       id: 'customer' as const,
       title: 'Customer Location',
       badge: 'Blue Pin',
-      desc: userLocation ? 'Your verified live delivery spot' : 'Tap locate to display your spot',
+      desc: userLocation ? 'Your device location' : 'Tap locate to display your spot',
       color: 'bg-blue-600',
       borderColor: 'border-blue-500',
       lightBg: 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300',
@@ -50,7 +50,7 @@ export const MapLegend: React.FC<MapLegendProps> = ({
       id: 'shop' as const,
       title: 'Open Kitchen / Shop',
       badge: shopCount !== undefined ? `${shopCount} Stores` : 'Orange Pin',
-      desc: 'Orange Pins — Active food vendors ready for orders',
+      desc: 'Orange pins — listed open kitchens; pickup eligibility is checked separately',
       color: 'bg-orange-600',
       borderColor: 'border-orange-500',
       lightBg: 'bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300',
@@ -100,7 +100,7 @@ export const MapLegend: React.FC<MapLegendProps> = ({
       ),
       action: onFocusRider,
     },
-  ];
+  ].filter(item=>item.id!=="rider"||riderCount!==undefined);
 
   return (
     <div className={`relative z-[1000] select-none ${className}`}>

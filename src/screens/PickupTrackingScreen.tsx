@@ -133,7 +133,7 @@ export function PickupTrackingScreen(props:Props){
       </form>)}
     </article>;
    })}
-   {signedIn&&<button type="button" onClick={onHistory} className="min-h-[44px] px-4 rounded-xl border border-slate-300 text-sm font-bold">View order history</button>}
+
   </main>
  </div>;
 }

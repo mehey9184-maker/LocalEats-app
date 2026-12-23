@@ -12,7 +12,7 @@ test("Home/Discover entry module no longer eagerly evaluates the map engine",()=
   assert.doesNotMatch(app,/^import .* from ["']react-leaflet-cluster["']/m);
   assert.doesNotMatch(app,/^import .* from ["']\.\/components\/MapComponents["']/m);
   assert.doesNotMatch(app,/<MapContainer\b/);
-  assert.match(app,/const DiscoverMapCanvas = lazy\(\(\) => import\("\.\/components\/OptionalMapCanvases"\)/);
+  assert.match(app,/const DiscoverMealsScreen = lazy\(\(\) => import\("\.\/screens\/DiscoverMealsScreen"\)/);
   assert.match(app,/const AddressPickerMapCanvas = lazy\(\(\) => import\("\.\/components\/OptionalMapCanvases"\)/);
   assert.match(app,/const ExploreMapCanvas = lazy\(\(\) => import\("\.\/components\/OptionalMapCanvases"\)/);
 });
@@ -43,7 +43,8 @@ test("unchanged app layout, saved-shop menus, profile address, and checkout stay
   assert.match(app,/const visibleShops=currentCatalogKey===displayedCatalogKeyRef\.current/);
   assert.match(app,/<ShopCard\b/);
   assert.match(app,/<MenuItemCard\b/);
-  assert.match(app,/<DiscoverMapCanvas userLocation=\{userLocation\}/);
+  assert.doesNotMatch(app,/<DiscoverMapCanvas\b/);
+  assert.match(app,/<DiscoverMealsScreen/);
   assert.match(app,/<ExploreMapCanvas mapCenter=\{mapCenter\}/);
   assert.match(app,/<AddressPickerMapCanvas markerPos=\{markerPos\}/);
   assert.match(app,/<AddressSearch/);
@@ -54,12 +55,9 @@ test("unchanged app layout, saved-shop menus, profile address, and checkout stay
 });
 
 test("map views keep their original offline UX and explicit loading fallback",()=>{
-  assert.match(app,/Map Unavailable Offline/);
   assert.match(app,/Maps Unavailable/);
-  assert.match(app,/Loading nearby map/);
   assert.match(app,/Loading address map/);
   assert.match(app,/Loading explore map/);
-  assert.match(app,/View List Instead/);
   assert.match(app,/Switch to List View/);
 });
 

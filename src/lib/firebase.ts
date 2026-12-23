@@ -250,15 +250,16 @@ export const FirestoreService = {
       return snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
     } catch (e) {
       console.warn("[FirestoreService] getReviewsForShop notice:", e);
-      // Fallback to basic query if index is missing
+      // Only a missing index merits a second read; denied/offline errors are not retried.
+      if ((e as {code?: string})?.code !== "failed-precondition") throw e;
       try {
         const { collection, getDocs, query, where, limit } = await import('firebase/firestore');
         const fallbackQ = query(collection(db, 'reviews'), where('shop_id', '==', String(shopId)), limit(limitCount));
         const snap = await getDocs(fallbackQ);
         return snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
       } catch (fallbackErr) {
-        console.info("[FirestoreService] getReviewsForShop fallback gracefully caught:", fallbackErr?.message || fallbackErr);
-        return [];
+        console.info("[FirestoreService] getReviewsForShop fallback unavailable:", fallbackErr?.message || fallbackErr);
+        throw fallbackErr;
       }
     }
   },
