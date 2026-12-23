@@ -30,6 +30,18 @@ test("customer FCM worker uses complete matching PUBLIC Firebase config and data
  await push({data:{type:"pickup_ready",event_id:"event-1",order_id:"secret-order"}});
  assert.equal(seen.notification.title,"Your kota is ready for collection");
  assert.equal(seen.notification.options.tag,"localeats-pickup-event-1");
+ assert.equal(seen.notification.options.icon,"/notification-icon.png");
+ assert.equal(seen.notification.options.badge,"/notification-badge.png");
+ assert.match(read("src/sw.ts"),/icon:"\/notification-icon\.png",badge:"\/notification-badge\.png"/);
+ for(const [file,size] of [["notification-icon.png",192],["notification-badge.png",96]]) {
+   const png=readFileSync(new URL("../public/"+file,import.meta.url));
+   assert.equal(png.toString("hex",0,8),"89504e470d0a1a0a");
+   assert.equal(png.readUInt32BE(16),size);
+   assert.equal(png.readUInt32BE(20),size);
+   assert.ok(png.length<20000,"notification asset should be lightweight");
+   assert.equal(png[25],6,"alpha-capable RGBA icon");
+ }
+
  assert.ok(!JSON.stringify(seen.notification).includes("secret-order"));
  seen.notification=null;
  await push({notification:{title:"SDK owned"},data:{type:"pickup_ready",event_id:"event-2"}});
