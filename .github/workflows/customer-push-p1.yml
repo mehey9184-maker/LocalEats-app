@@ -35,10 +35,11 @@ jobs:
           cache: npm
       - name: Test isolated push worker, token and reconnect contracts
         run: node --test tests/customer-push-p1.test.mjs tests/notification-branding.test.mjs
+      - name: Install locked dependencies for timing tests
+        run: npm ci --no-audit --no-fund
       - name: Check verified reminder and rating time boundaries
         run: node --experimental-strip-types --test tests/pickup-timing-boundary.test.mjs tests/pickup-notification-policy.test.mjs tests/pickup-meal-review.test.mjs
       - name: Validate Customer types and Production-safe build
         run: |
-          npm ci --no-audit --no-fund
           npm run lint
           npm run build
