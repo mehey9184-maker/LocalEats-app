@@ -44,6 +44,6 @@ export function OrderAlertActionCard({activeCount,permission,onEnable,onDismiss}
 export function CatalogRecoveryActionCard({message,onRetry}:{message:string;onRetry:()=>void}){
  return <ActionCard title="Shop info unavailable" description={message} icon={AlertCircle} tone="warning" primary={{label:"Retry",run:onRetry}} compact/>;
 }
-export function AppUpdateActionCard({onUpdate}:{onUpdate:()=>void}){
- return <ActionCard title="App update ready" description="Install the latest version." icon={RefreshCw} tone="optional" primary={{label:"Update app",run:onUpdate}} compact/>;
+export function AppUpdateActionCard({onUpdate,blocked=false}:{onUpdate:()=>void;blocked?:boolean}){
+ return <ActionCard title="App update ready" description={blocked?"Finish your cart first.":"A fresh LocalEats is ready."} icon={RefreshCw} tone="required" primary={{label:"Update app",run:onUpdate,disabled:blocked}} compact/>;
 }

@@ -402,6 +402,7 @@ body {
  --le-nav-radius: 999px;
  --le-nav-item-radius: 24px;
  --le-search-radius: 999px;
+ --le-filter-radius: 999px;
  --le-control-radius: 14px;
  --le-inset-radius: 12px;
  --le-dialog-radius: 28px;
@@ -483,7 +484,7 @@ body {
 .le-customer-page-title{font-family:Outfit,Inter,sans-serif;font-size:23px;font-weight:700;line-height:1.25;letter-spacing:-.015em;min-width:0;overflow-wrap:anywhere}
 
 /* Filter selections across Home, Discover and Map: same shape, semantics and touch feedback. */
-.le-filter-chip[aria-pressed]{min-height:44px;border:1px solid #d9e0e8;border-radius:12px;background:#fff;color:#475569;font-size:13px;font-weight:600;line-height:1.25;letter-spacing:0;text-transform:none;box-shadow:none;transition:background-color 160ms var(--le-ease),transform 160ms var(--le-ease);overflow-wrap:anywhere}
+.le-filter-chip[aria-pressed]{min-height:44px;border:1px solid #d9e0e8;border-radius:var(--le-filter-radius);background:#fff;color:#475569;font-size:13px;font-weight:600;line-height:1.25;letter-spacing:0;text-transform:none;box-shadow:none;transition:background-color 160ms var(--le-ease),transform 160ms var(--le-ease);overflow-wrap:anywhere}
 .le-filter-chip[aria-pressed=true]{background:#fff3e9;color:#9a3412;border-color:#fdba74;font-weight:700}
 .dark .le-filter-chip[aria-pressed]{background:#1e293b;color:#cbd5e1;border-color:#334155}
 .dark .le-filter-chip[aria-pressed=true]{background:#431407;color:#fed7aa;border-color:#9a3412}
@@ -503,3 +504,9 @@ body {
 .pickup-checkout-sheet:has(.pickup-success-ring){border-radius:var(--le-dialog-radius)}
 @media(min-width:640px){.pickup-checkout-sheet:not(:has(.pickup-success-ring)){border-radius:var(--le-dialog-radius)}}
 @media(prefers-reduced-motion:reduce){.le-search-field,.le-search-shell{transition:none}}
+
+/* Compositor-friendly linear movement toward real verified progress; no simulated advancement. */
+.le-update-progress{background:#e2e8f0}
+.le-update-progress-fill{display:block;width:100%;height:100%;background:linear-gradient(90deg,#c2410c,#f97316);border-radius:999px;transform-origin:left center;transition:transform 360ms linear}
+.dark .le-update-progress{background:#334155}
+@media(prefers-reduced-motion:reduce){.le-update-progress-fill{transition:none}}
