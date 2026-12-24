@@ -1,4 +1,4 @@
-export const REVIEW_DELAY_MS=20*60_000;
+export const REVIEW_DELAY_MS=15*60_000;
 export type MealReviewPrompt={order_id:string;restaurant_name:string;collected_at:string;available_at:string};
 export type MealReviewAction={action:"later"}|{action:"skip"}|{action:"submit";rating:number;comment?:string};
 export type MealReviewResult={status:"later"|"skipped"|"submitted";available_at:string|null};

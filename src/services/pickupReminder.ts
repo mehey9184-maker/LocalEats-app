@@ -1,5 +1,5 @@
 const minute = 60_000;
-const automaticDelay = 12 * minute;
+const automaticDelay = 10 * minute;
 const automaticLifetime = 60 * minute;
 const snoozeDelay = 10 * minute;
 const snoozeGrace = 15 * minute;
