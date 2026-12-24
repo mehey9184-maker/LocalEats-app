@@ -94,6 +94,10 @@ export async function uploadClientAvatar(userId: string, file: File | Blob): Pro
   const timestamp = Date.now();
   const filePath = `client-avatars/${userId}-${timestamp}.jpg`;
 
+  if (filePath.includes('..')) {
+    throw new Error("Invalid file path");
+  }
+
   const { error: uploadError } = await supabase.storage
     .from('avatars')
     .upload(filePath, compressedBlob, {
