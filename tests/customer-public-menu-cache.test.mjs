@@ -16,12 +16,12 @@ test('invalid data and unverified shop responses are never cached, refresh fails
  await assert.rejects(cache.read('shop-a'),/invalid/);await assert.rejects(cache.read('shop-a'),/offline/);
  assert.equal((await cache.read('shop-a')).menu_items[0].price,11);assert.equal(calls,3);
 });
-test('catalog refresh follows browse screens, opt-in nearby alerts, and visibility; diagnostics only on Settings',async()=>{
+test('catalog refresh follows browse screens, opt-in nearby alerts, and visibility; no hidden diagnostics',async()=>{
  const {readFileSync}=await import('node:fs');const app=readFileSync(new URL('../src/App.tsx',import.meta.url),'utf8');
  assert.match(app,/const catalogScreenActive=\["home","explore","discover","store-info"\]/);
  assert.match(app,/if\(!catalogReadNeeded\)return/);
  assert.match(app,/catalogScreenActive\|\|nearbyShopAlerts/);
- assert.match(app,/useNetworkHeartbeat\(15000, currentScreen === "settings"\)/);
+ assert.match(app,/useNetworkHeartbeat\(15000, false\)/);
  assert.match(app,/shouldPollCustomerHistory\(verifiedRows,historyScreenRef\.current,lastRefreshStarted,Date\.now\(\)\)/);
 });
 test('same menu revision skips repeated downloads, changed shop alone reloads',async()=>{
