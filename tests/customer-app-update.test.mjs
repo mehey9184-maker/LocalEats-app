@@ -31,10 +31,13 @@ test('only a root worker replacement offers update; never reload automatically',
  const {observeRootUpdate,isChunkLoadError}=await import('../src/services/appUpdate.ts');
  const {CHECK_PAGE_BUILD}=await import('../src/services/appUpdate.ts');
  const root=()=>({scriptURL:'https://customer.example/sw.js',postMessage(message,[port]){port.postMessage({type:CHECK_PAGE_BUILD,current:false});}});
- const c=Object.assign(new EventTarget(),{controller:null});let notified=0;
- const stop=observeRootUpdate(c,'https://customer.example',['/assets/index-test.js'],available=>{if(available)notified++;});
+ const c=Object.assign(new EventTarget(),{controller:null});let notified=0,markNotified;
+ const observed=new Promise(resolve=>{markNotified=resolve;});
+ const stop=observeRootUpdate(c,'https://customer.example',['/assets/index-test.js'],available=>{if(available){notified++;markNotified();}});
  c.controller=root();c.dispatchEvent(new Event('controllerchange'));assert.equal(notified,0);
- c.controller=root();c.dispatchEvent(new Event('controllerchange'));await new Promise(r=>setTimeout(r,20));assert.equal(notified,1);
+ c.controller=root();c.dispatchEvent(new Event('controllerchange'));
+ let timer;try{await Promise.race([observed,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Root replacement did not notify')),1500);})]);}finally{clearTimeout(timer);}
+ assert.equal(notified,1);
  c.controller={scriptURL:'https://customer.example/firebase-messaging-sw.js'};c.dispatchEvent(new Event('controllerchange'));assert.equal(notified,1);
  stop();
  assert.equal(isChunkLoadError(new Error('Failed to fetch dynamically imported module: /assets/old.js')),true);

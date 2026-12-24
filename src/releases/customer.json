@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "4.3.0",
+      "date": "2026-12-24",
+      "changes": [
+        "Recognisable pickup alerts with a direct View pickup action.",
+        "Grouped order alerts and device unread badges where supported.",
+        "Optional, limited nearby and favourite-shop updates while browsing."
+      ]
+    },
+    {
       "version": "4.2.3",
       "date": "2026-12-24",
       "changes": [

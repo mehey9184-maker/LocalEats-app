@@ -4,19 +4,21 @@
  */
 self.addEventListener('notificationclick', event => {
   event.notification.close();
-  // Never navigate to a URL supplied inside an untrusted push payload.
-  const destination = new URL('/', self.location.origin).href;
+  // The payload never determines a navigation URL or order identity.
+  const destination = new URL('/', self.location.origin);
+  const pickup = event.notification.data?.type === 'pickup_ready';
+  if (pickup) destination.searchParams.set('pickupAlert','1');
   event.waitUntil((async () => {
     const pages = await clients.matchAll({type:'window',includeUncontrolled:true});
     const match = pages.find(page => new URL(page.url).origin === self.location.origin);
     if (match) {
       await match.focus();
       if (event.notification.data?.type === 'pickup_ready') {
-        match.postMessage({type:'localeats-pickup-ready'});
+        match.postMessage({type:'localeats-pickup-open'});
       }
       return;
     }
-    await clients.openWindow(destination);
+    await clients.openWindow(destination.href);
   })());
 });
 
@@ -39,12 +41,25 @@ self.addEventListener('push', event => {
   if (typeof eventId !== 'string' || !eventId.trim()) return;
   event.waitUntil(showPickupReady(eventId,payload.data));
 });
-function showPickupReady(eventId,data) {
+// Use a one-way digest for a stable order tag: never expose the raw order ID
+// in the system notification or its click data. Older browsers fall back to
+// the already deduplicated event tag.
+async function pickupNotificationTag(eventId,orderId) {
+  if(typeof orderId==='string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId) && self.crypto?.subtle) {
+    try {
+      const digest=await self.crypto.subtle.digest('SHA-256',new TextEncoder().encode(orderId.toLowerCase()));
+      return 'localeats-pickup-order-'+Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,32);
+    } catch { /* Keep event-tag fallback. */ }
+  }
+  return 'localeats-pickup-'+eventId.slice(0,80);
+}
+async function showPickupReady(eventId,data) {
   const shop=shopPushName(data?.shop_name);
   return showBrandedShopPush('LocalEats · Ready for pickup', {
     body:shop?shop+' · Pay at the shop. Tap to view.':'Pay at the shop. Tap to view your order.',
     icon:'/pwa-icon-192.png',badge:'/notification-badge.png',
-    tag:'localeats-pickup-'+eventId.slice(0,80),renotify:false,
+    tag:await pickupNotificationTag(eventId,data?.order_id),renotify:false,
+    actions:[{action:'view_pickup',title:'View pickup'}],
     data:{type:'pickup_ready'},
   },data);
 }
@@ -78,5 +93,10 @@ async function showBrandedShopPush(title,options,data) {
     try { await self.registration.showNotification(title,{...options,image});return; }
     catch { /* The system may not support expanded image notifications. */ }
   }
-  return self.registration.showNotification(title,options);
+  try { return await self.registration.showNotification(title,options); }
+  catch(error) {
+    if(!options.actions?.length)throw error;
+    const {actions,...plain}=options;
+    return self.registration.showNotification(title,plain);
+  }
 }

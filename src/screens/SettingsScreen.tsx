@@ -242,7 +242,7 @@ export function SettingsScreen({
           <h2 className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 px-1">Notifications</h2>
           {onSubscribeToPush && <CustomerNotificationSettings onEnable={onSubscribeToPush} />}
           {onNearbyShopAlertsChange&&<label className="flex min-h-[44px] items-center justify-between gap-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4">
-            <span><span className="block text-sm font-semibold">New shops within 4 km</span><span className="block text-xs font-medium text-slate-600 dark:text-slate-300">Show new nearby listings while LocalEats is open.</span></span>
+            <span><span className="block text-sm font-semibold">Shop updates</span><span className="block text-xs font-medium text-slate-600 dark:text-slate-300">New nearby shops and favourite-shop meals or reopening. At most once a week, 08:00–20:00, while LocalEats is open.</span></span>
             <input type="checkbox" checked={nearbyShopAlerts??false} className="h-5 w-5 shrink-0 accent-orange-600" onChange={event=>onNearbyShopAlertsChange(event.target.checked)}/>
           </label>}
         </section>}

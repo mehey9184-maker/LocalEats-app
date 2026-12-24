@@ -4,7 +4,7 @@ import {motion,useReducedMotion} from 'motion/react';
 import {ArrowLeft,RefreshCw,ShoppingBag,Check,Clock,ChefHat,PackageCheck,ChevronDown,ChevronUp,MapPin} from 'lucide-react';
 import type {PickupOrder} from '../pickup/client';
 import type {Shop} from '../types';
-import {requireRealLocation} from '../services/pickupMapping';
+import {pickupDirectionsUrl} from '../services/customerNotificationExperience';
 import {PickupOrderTabs} from '../components/PickupOrderTabs';
 import {trackingPickups} from '../services/pickupOrderViews';
 
@@ -70,14 +70,7 @@ export function PickupTrackingScreen(props:Props){
    :active.map(order=>{
     const shop=shops.find(s=>s.id===order.shop_id),index=stages.findIndex(s=>s.status===order.status);
     const pending=props.hasPendingCancellation(order),canCancel=order.status==='pending'||pending;
-    let directions: string | undefined;
-    if (shop && typeof shop.latitude==='number' && typeof shop.longitude==='number') {
-     try {
-      const {lat,lng}=requireRealLocation({lat:shop.latitude,lng:shop.longitude});
-      const params=new URLSearchParams({api:'1',destination:`${lat},${lng}`});
-      directions=`https://www.google.com/maps/dir/?${params}`;
-     } catch { /* A shop without valid published coordinates has no directions action. */ }
-    }
+    const directions=pickupDirectionsUrl(shop);
     const acknowledged=order.status==='ready_for_pickup' && props.isReadyAcknowledged?.(order.id)===true;
     const paymentLabel=order.payment_status==='paid'?'Paid at shop':order.payment_status==='unpaid'?'Unpaid · Pay at shop':'Payment status unavailable';
     if(acknowledged && expandedAcknowledged!==order.id) return (

@@ -17,7 +17,7 @@ import {OfflineShopDirectory} from "./components/OfflineShopDirectory";
 import {createNotificationInbox,unreadNotificationCount} from "./services/notificationInbox";
 import {trackingPickups,pickupAttentionCount} from "./services/pickupOrderViews";
 import {usePickupReadyReminder} from "./hooks/usePickupReadyReminder";
-import {compareNearbyCatalog, type CatalogBaseline} from "./services/nearbyShopAlerts";
+import {compareShopUpdates, type ShopUpdateBaseline, readShopUpdatesPreference, saveShopUpdatesPreference, reserveShopUpdate, consumePickupAlert, isCustomerPushOpenMessage, syncCustomerAppBadge, closeReadPickupNotifications} from "./services/customerNotificationExperience";
 import {nearbyCatalogKey} from "./services/nearbyCatalogCache";
 import {shopRatingLabel,shopRatingFacts,restaurantMetadata} from "./services/catalogFacts";
 import {readPickupWithDeadline} from './services/pickupRead';
@@ -520,6 +520,7 @@ export default function App() {
   // returning customer or a guest; IndexedDB auth is not synchronous.
   const [isRestoringSession, setIsRestoringSession] = useState(true);
   const [authRestoreSlow, setAuthRestoreSlow] = useState(false);
+  const [pendingPickupOpen,setPendingPickupOpen]=useState(()=>typeof window!=="undefined"&&consumePickupAlert(window.location.href).requested);
   const [favorites, setFavorites] = useState<string[]>(() => {
     return safeLocalStorageGet("favorites", []);
   });
@@ -1054,22 +1055,33 @@ export default function App() {
   const [stalenessThresholdMs, setStalenessThresholdMs] = useState<number>(30000); // 30 seconds default staleness threshold
 
   const catalogGeneration=useRef(0);
-  const nearbyAlertBaseline=useRef<CatalogBaseline|null>(null);
+  const nearbyAlertBaseline=useRef<ShopUpdateBaseline|null>(null);
   const nearbyAlertToast=useRef<string|number|null>(null);
-  const [nearbyShopAlerts,setNearbyShopAlerts]=useState(() => safeLocalStorageGet<boolean>("localeats_nearby_shop_alerts",false)===true);
-  const nearbyShopAlertsEnabled=useRef(nearbyShopAlerts);
+  const shopUpdatesUid=customerAccountVerified?session?.user?.id:undefined;
+  const [shopUpdatePreference,setShopUpdatePreference]=useState<{uid:string;enabled:boolean}|null>(null);
+  const nearbyShopAlerts=!!shopUpdatesUid&&shopUpdatePreference?.uid===shopUpdatesUid&&shopUpdatePreference.enabled;
+  const shopUpdateContext=useRef({uid:shopUpdatesUid,enabled:nearbyShopAlerts,favorites:new Set<string>()});
+  shopUpdateContext.current={uid:shopUpdatesUid,enabled:nearbyShopAlerts,favorites:new Set(profileVerified?favorites:[])};
+  useEffect(()=>{
+    nearbyAlertBaseline.current=null;
+    if(nearbyAlertToast.current!==null){toast.dismiss(nearbyAlertToast.current);nearbyAlertToast.current=null;}
+    let enabled=false;try{enabled=readShopUpdatesPreference(shopUpdatesUid,window.localStorage);}catch{}
+    setShopUpdatePreference(shopUpdatesUid?{uid:shopUpdatesUid,enabled}:null);
+  },[shopUpdatesUid]);
   const toggleNearbyShopAlerts=(enabled:boolean)=>{
     nearbyAlertBaseline.current=null;
-    nearbyShopAlertsEnabled.current=enabled;
-    setNearbyShopAlerts(enabled);
-    safeLocalStorageSet("localeats_nearby_shop_alerts",JSON.stringify(enabled));
-    if(!enabled && nearbyAlertToast.current!==null){
-      toast.dismiss(nearbyAlertToast.current);
-      nearbyAlertToast.current=null;
-    }
+    if(!shopUpdatesUid)return;
+    let saved=false;try{saved=saveShopUpdatesPreference(shopUpdatesUid,enabled,window.localStorage);}catch{}
+    // Revocation always silences the current device, even when storage fails.
+    const effective=enabled&&saved;
+    shopUpdateContext.current={...shopUpdateContext.current,enabled:effective};
+    setShopUpdatePreference({uid:shopUpdatesUid,enabled:effective});
+    if(!effective&&nearbyAlertToast.current!==null){toast.dismiss(nearbyAlertToast.current);nearbyAlertToast.current=null;}
+    if(!saved)toast.info("Shop updates are off now, but the preference could not be saved. Try again later.");
   };
   const catalogScreenActive=["home","explore","discover","store-info"].includes(currentScreen);
-  const catalogReadNeeded=catalogScreenActive||nearbyShopAlerts;
+  // Optional marketing preferences must not add polling or silent background reads.
+  const catalogReadNeeded=catalogScreenActive;
   const catalogReadNeededRef=useRef(catalogReadNeeded);
   catalogReadNeededRef.current=catalogReadNeeded;
   const fetchShopsData = useCallback(async (_retries=0,_force=false) => {
@@ -1120,20 +1132,31 @@ export default function App() {
         // exact customer GPS or personal order/account information.
         try{saveOfflineShopDirectory(result.shops,window.localStorage);}catch{/* optional storage */}
       }
-      if(userLocation && key && !result.incomplete && nearbyShopAlertsEnabled.current){
-        const {baseline,newShop}=compareNearbyCatalog(nearbyAlertBaseline.current,key,result.shops);
+      const context=shopUpdateContext.current;
+      if(userLocation && key && !result.incomplete && context.enabled && context.uid){
+        const {baseline,candidate}=compareShopUpdates(nearbyAlertBaseline.current,key,result.shops,context.favorites);
         nearbyAlertBaseline.current=baseline;
-        if(newShop && document.visibilityState==="visible"){
-          if(nearbyAlertToast.current!==null)toast.dismiss(nearbyAlertToast.current);
-          nearbyAlertToast.current=toast.info("New nearby shop",{
-            description: `${newShop.name} was added to nearby listings.`,
-            action: {label:"View shop",onClick:()=>{
-              if(displayedCatalogKeyRef.current!==key || generation!==catalogGeneration.current)return;
-              setSelectedStoreId(newShop.id);
-              setPreviousScreen("home");
-              setCurrentScreen("store-info");
-            }},
-          });
+        const uid=context.uid;
+        if(candidate&&document.visibilityState==="visible"&&catalogReadNeededRef.current&&navigator.locks){
+          // One account/device claim across tabs; skip if a shared lock is unavailable.
+          void navigator.locks.request("localeats-shop-update:"+uid,{ifAvailable:true},lock=>{
+            if(!lock||generation!==catalogGeneration.current||displayedCatalogKeyRef.current!==key||
+              document.visibilityState!=="visible"||!catalogReadNeededRef.current||
+              shopUpdateContext.current.uid!==uid||!shopUpdateContext.current.enabled||
+              auth.currentUser?.uid!==uid)return;
+            if(candidate.kind!=="new_shop"&&!shopUpdateContext.current.favorites.has(candidate.shop.id))return;
+            try{if(!reserveShopUpdate(uid,window.localStorage))return;}catch{return;}
+            if(nearbyAlertToast.current!==null)toast.dismiss(nearbyAlertToast.current);
+            nearbyAlertToast.current=toast.info(candidate.kind==="reopened"?"Your favourite shop is open":candidate.kind==="new_meal"?"New meal at a favourite shop":"New nearby shop",{
+              description:candidate.shop.name+" · Browse the current menu.",
+              action:{label:"View menu",onClick:()=>{
+                if(shopUpdateContext.current.uid!==uid||!shopUpdateContext.current.enabled||
+                  auth.currentUser?.uid!==uid||displayedCatalogKeyRef.current!==key||
+                  generation!==catalogGeneration.current)return;
+                setSelectedStoreId(candidate.shop.id);setPreviousScreen("home");setCurrentScreen("store-info");
+              }},
+            });
+          }).catch(()=>{/* fail closed; no optional alert */});
         }
       }
       setFetchError(result.incomplete ? "Some pickup menus couldn’t load. Showing the shops we could verify." : null);
@@ -1514,34 +1537,42 @@ export default function App() {
     [session?.user?.id]
   );
 
-  // Listen for FCM foreground web push messages and display sonner toast notifications
+  // Listen for FCM foreground hints only. FCM is a wake-up hint only. Do not echo arbitrary provider text or
+  // double-alert alongside the OS notification. The verified inbox updates UI.
   useEffect(() => {
     let unsubscribe: (() => void) | void;
+    let disposed=false;
     onForegroundMessage((payload) => {
-      const title = payload.notification?.title || payload.data?.title || "LocalEats Notification";
-      const body = payload.notification?.body || payload.data?.body || payload.data?.message || "You have an update regarding your order.";
-      toast.success(title, {
-        description: body,
-        duration: 5000,
-      });
-      if (payload.data?.type === "pickup_ready") {
-        window.dispatchEvent(new Event("localeats-pickup-ready"));
-      }
+      if (!disposed&&payload.data?.type === "pickup_ready") window.dispatchEvent(new Event("localeats-pickup-ready"));
     }).then((unsub) => {
-      unsubscribe = unsub;
+      if(disposed){if(typeof unsub==="function")unsub();}else unsubscribe=unsub;
     }).catch(console.warn);
 
     const workerMessage = (event: MessageEvent) => {
-      if (event.data?.type === "localeats-pickup-ready") {
+      if (isCustomerPushOpenMessage(event,window.location.origin)){
+        setPendingPickupOpen(true);
+      }else if(event.data?.type === "localeats-pickup-ready"){
         window.dispatchEvent(new Event("localeats-pickup-ready"));
       }
     };
     navigator.serviceWorker?.addEventListener("message", workerMessage);
     return () => {
+      disposed=true;
       navigator.serviceWorker?.removeEventListener("message", workerMessage);
       if (typeof unsubscribe === "function") unsubscribe();
     };
   }, []);
+  useEffect(()=>{
+    if(!pendingPickupOpen||isRestoringSession||modal.isOpen||isCartDrawerOpen||
+      !["splash","home","discover","explore","store-info","notifications","order-tracking","order-history","settings","profile"].includes(currentScreen))return;
+    // The route contains no identifier. Guest entry remains gated by Orders;
+    // an active checkout, signup or dialog is never interrupted.
+    const link=consumePickupAlert(window.location.href);
+    if(link.requested)window.history.replaceState(window.history.state,"",link.cleanPath);
+    setPendingPickupOpen(false);
+    if(currentScreen==="order-tracking")window.dispatchEvent(new Event("localeats-pickup-ready"));
+    else setCurrentScreen("order-tracking");
+  },[pendingPickupOpen,isRestoringSession,currentScreen,modal.isOpen,isCartDrawerOpen,setCurrentScreen]);
 
   const fetchUserProfile = useCallback(async (userId: string, retries = 2) => {
     const sameProfileOwner=(profile:UserProfile):UserProfile=>profile.id===userId?profile:{fullName:"",email:"",phone:"",city:"Johannesburg",address:"",country:"South Africa",role:"user"};
@@ -2349,6 +2380,9 @@ export default function App() {
     setCurrentScreen("order-tracking");
   }, [historyUserId]);
   const {updatePickupReminder, isReadyAcknowledged} = usePickupReadyReminder(historyUserId, currentPickupHistory, notifications, openPickupTracking);
+  const deviceUnreadCount=customerAccountVerified?unreadNotificationCount(notifications,isReadyAcknowledged):0;
+  useEffect(()=>{syncCustomerAppBadge(deviceUnreadCount);},[deviceUnreadCount,historyUserId]);
+
   // Opening the foreground inbox marks its loaded alerts as seen, not the order as collected.
   useEffect(()=>{
     if(currentScreen !== "notifications" || !historyUserId) return;
@@ -2357,6 +2391,8 @@ export default function App() {
       const ids=notifications.filter(n=>!n.read).map(n=>n.id);
       if(!ids.length)return;
       notificationInbox.mark(historyUserId,ids,"read");
+      void closeReadPickupNotifications(notifications.filter(n=>ids.includes(n.id)),()=>auth.currentUser?.uid===historyUserId);
+
       setNotificationFeed(prev=>prev?.uid===historyUserId?{...prev,items:notificationInbox.reconcile(historyUserId,prev.items)}:prev);
     };
     markVisible();
@@ -2366,6 +2402,8 @@ export default function App() {
   const updateNotification=(id:string,state:"read"|"deleted")=>{
     if(!historyUserId)return;
     notificationInbox.mark(historyUserId,[id],state);
+    void closeReadPickupNotifications(notifications.filter(n=>n.id===id),()=>auth.currentUser?.uid===historyUserId);
+
     setNotificationFeed(prev=>prev?.uid===historyUserId?{...prev,items:notificationInbox.reconcile(historyUserId,prev.items)}:prev);
   };
   const trackedPickupCount=trackingPickups(currentPickupHistory?.orders??null).length;
@@ -3137,6 +3175,7 @@ export default function App() {
                   onViewOrderHistory={()=>setCurrentScreen("order-history")}
                   acknowledgedPickupIds={currentPickupHistory?.orders?.filter(order=>order.user_id===historyUserId && order.delivery_type==="collection" && isReadyAcknowledged(order.id)).map(order=>order.id) ?? []}
                   onTrackPickup={openPickupTracking}
+                  shops={visibleShops}
                   onSettings={()=>setCurrentScreen("settings")}
                   onBack={() => setCurrentScreen(previousScreen || "home")}
                   onRead={(id)=>updateNotification(id,"read")}
@@ -3392,7 +3431,7 @@ export default function App() {
                   isOnline={isOnline}
                   onSubscribeToPush={customerAccountVerified?subscribeToPushNotifications:undefined}
                   nearbyShopAlerts={nearbyShopAlerts}
-                  onNearbyShopAlertsChange={toggleNearbyShopAlerts}
+                  onNearbyShopAlertsChange={customerAccountVerified?toggleNearbyShopAlerts:undefined}
                   onManualSync={handleManualSync}
                   stalenessThresholdMs={stalenessThresholdMs}
                   onUpdateStalenessThreshold={setStalenessThresholdMs}
