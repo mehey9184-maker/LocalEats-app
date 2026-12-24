@@ -40,3 +40,19 @@ test("only owned, paid, collected pickup lines matching current available items 
  assert.deepEqual(buildOrderAgainSuggestions(undefined,[order],shops),[]);
  assert.deepEqual(buildOrderAgainSuggestions("u",[order],[]),[]);
 });
+test("first visit is light regardless of device dark preference; existing choice wins",()=>{
+ const html=readFileSync("index.html","utf8");
+ const hook=readFileSync("src/hooks/useCustomerPreference.ts","utf8");
+ assert.doesNotMatch(html,/#startup-shell:not\(\[data-theme\]\)/);
+ assert.match(hook,/kind\s*===\s*"theme"\s*\?\s*false/);
+ assert.match(app,/<CustomerThemeButton/);
+});
+test("preferences use one accessible switch pattern and loading has truthful feedback",()=>{
+ const settings=readFileSync("src/screens/SettingsScreen.tsx","utf8");
+ const loader=readFileSync("src/components/AppSkeletonLoader.tsx","utf8");
+ assert.match(settings,/function PreferenceSwitch/);
+ assert.doesNotMatch(settings,/type="checkbox" aria-label=\{label\}/);
+ assert.match(loader,/le-loading-track/);
+ assert.match(loader,/Browse menus as they appear/);
+ assert.doesNotMatch(loader,/aspect-\[16\/10\]/);
+});

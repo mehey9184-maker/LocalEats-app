@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { explicitBoolean } from "../services/customerDefaults";
 
-type DeviceSource = {matches?: boolean; saveData?: boolean; addEventListener?: (name:string, listener:()=>void)=>void; removeEventListener?: (name:string, listener:()=>void)=>void};
+type DeviceSource = {saveData?: boolean; addEventListener?: (name:string, listener:()=>void)=>void; removeEventListener?: (name:string, listener:()=>void)=>void};
 const deviceSource = (kind: "theme"|"data"):DeviceSource|undefined => kind === "theme"
-  ? typeof window.matchMedia==="function" ? window.matchMedia("(prefers-color-scheme: dark)") : undefined
+  ? undefined
   : (navigator as Navigator & {connection?: DeviceSource}).connection;
 const deviceValue = (kind:"theme"|"data", source?:DeviceSource) =>
-  kind==="theme" ? source?.matches===true : source?.saveData===true;
+  kind==="theme" ? false : source?.saveData===true;
 
 export function useCustomerPreference(key:string, kind:"theme"|"data") {
   const [choice, setChoice] = useState<boolean|null>(() => {

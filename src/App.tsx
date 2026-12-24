@@ -207,6 +207,7 @@ import {
 
 import { SplashScreen } from "./screens/SplashScreen";
 
+import { CustomerThemeButton } from "./components/CustomerThemeButton";
 import { AppSkeletonLoader, CatalogLoadingCard } from "./components/AppSkeletonLoader";
 import { AuthSkeleton } from "./components/AuthSkeleton";
 import { AdminErrorLogsSection } from "./components/AdminErrorLogsSection";
@@ -555,7 +556,7 @@ export default function App() {
     (window as any).__pushDebugLog = pushDebugLog;
   }, []);
 
-  const [isDarkMode, setIsDarkMode, systemTheme] = useCustomerPreference("dark_mode","theme");
+  const [isDarkMode, setIsDarkMode] = useCustomerPreference("dark_mode","theme");
 
   const [hapticEnabled, setHapticEnabled] = useState(() => {
     try {
@@ -3055,6 +3056,8 @@ export default function App() {
                   session={session}
                   shops={visibleShops}
                   loadingShops={loadingShops}
+                  isDarkMode={isDarkMode}
+                  onToggleTheme={()=>{setIsDarkMode(!isDarkMode);triggerHaptic(5);}}
                   fetchError={fetchError}
                   locationIssue={locationIssue}
                   isOnline={isOnline}
@@ -3298,8 +3301,6 @@ export default function App() {
                     setIsDarkMode(!isDarkMode);
                     triggerHaptic(10);
                   }}
-                  systemTheme={systemTheme}
-                  onUseSystemTheme={()=>setIsDarkMode(null)}
                   systemDataSaver={systemDataSaver}
                   onUseSystemDataSaver={()=>setDataSaverEnabled(null)}
                   triggerHaptic={triggerHaptic}
@@ -3657,6 +3658,8 @@ function HomeScreen({
   session,
   shops,
   loadingShops,
+  isDarkMode,
+  onToggleTheme,
   fetchError,
   locationIssue,
   onSettings,
@@ -3699,6 +3702,8 @@ function HomeScreen({
   session: Session | null;
   shops: Shop[];
   loadingShops: boolean;
+  isDarkMode:boolean;
+  onToggleTheme:()=>void;
   fetchError: string | null;
   locationIssue?: string | null;
   onSettings: () => void;
@@ -4268,6 +4273,7 @@ function HomeScreen({
                   </span>
                 )}
               </button>
+              <CustomerThemeButton dark={isDarkMode} onToggle={onToggleTheme}/>
               <button
                 id="settings-menu-toggle-btn"
                 type="button"
@@ -4735,11 +4741,11 @@ function HomeScreen({
                 </h3>
                 <div className="h-1 w-8 bg-orange-600 rounded-full"></div>
               </div>
-              {loadingShops ? (
+              {homeSkeletonVisible ? null : isSyncing ? (
                 <div className="flex items-center gap-1.5 px-3 py-1 bg-amber-50 dark:bg-amber-950/40 rounded-full border border-amber-100 dark:border-amber-900/40">
                   <Loader2 className="w-3 h-3 text-amber-600 animate-spin" />
                   <span className="text-[9px] font-black text-amber-600 uppercase tracking-widest animate-pulse">
-                    Syncing...
+                    Updating menus…
                   </span>
                 </div>
               ) : (

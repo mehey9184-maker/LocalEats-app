@@ -46,25 +46,30 @@
       }
       body:has(#startup-shell) { margin: 0; }
       .le-opening-shell[data-theme="dark"], .dark .le-opening-shell { background: #0f172a; color: #e2e8f0; }
-      @media (prefers-color-scheme: dark) {
-        #startup-shell:not([data-theme]) { background: #0f172a; color: #e2e8f0; }
-      }
-      .le-opening-shell .startup-message { margin: 0; font: 500 14px system-ui, sans-serif; text-align: center; }
+      .le-opening-copy { display: grid; gap: 5px; text-align: center; }
+      .le-loading-title { margin:0; font: 650 17px system-ui, sans-serif; }
+      .le-loading-detail { margin:0; font: 500 13px/1.5 system-ui, sans-serif; }
       .le-opening-shell .startup-message a { color: #c2410c; }
-      .le-opening-spinner { display: inline-block; width: 24px; height: 24px; border: 2px solid #fed7aa; border-top-color: #ea580c; border-radius: 50%; animation: le-opening-spin 1s linear infinite; }
-      @keyframes le-opening-spin { to { transform: rotate(360deg); } }
-      @media (prefers-reduced-motion: reduce) { .le-opening-spinner { animation: none; } }
+      .le-opening-shell[data-theme="dark"] .startup-message a, .dark .le-opening-shell .startup-message a {color:#fdba74}
+      .le-loading-track {display:block;position:relative;width:min(144px,100%);height:4px;border-radius:999px;background:#ffedd5;overflow:hidden;flex-shrink:0;}
+      .le-loading-track>span {display:block;position:absolute;width:40%;height:100%;border-radius:999px;background:#ea580c;animation:le-wait 1.8s cubic-bezier(.45,0,.55,1) infinite;}
+      .le-opening-shell[data-theme="dark"] .le-loading-track, .dark .le-loading-track {background:#432619;}
+      @keyframes le-wait {0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
+      @media (prefers-reduced-motion: reduce) {.le-loading-track>span{animation:none;left:30%;}}
     </style>
   </head>
   <body>
     <div id="root">
       <div id="startup-shell" aria-label="Loading LocalEats Home" class="le-opening-shell">
         <img src="/pwa-icon-192.png" width="64" height="64" alt="LocalEats">
-        <span class="le-opening-spinner" aria-hidden="true"></span>
-        <p id="startup-message" class="startup-message" role="status">
-          <span id="startup-copy">Opening LocalEats…</span>
-          <a id="startup-retry" href="" hidden>Retry</a>
-        </p>
+        <div class="le-opening-copy">
+          <p id="startup-message" class="startup-message le-loading-title" role="status">
+            <span id="startup-copy">Opening LocalEats…</span>
+            <a id="startup-retry" href="" hidden>Retry</a>
+          </p>
+          <p class="le-loading-detail">Getting your app ready.</p>
+        </div>
+        <span class="le-loading-track" aria-hidden="true"><span></span></span>
         <noscript><p class="startup-message">Enable JavaScript to open LocalEats.</p></noscript>
       </div>
     </div>

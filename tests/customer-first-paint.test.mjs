@@ -10,7 +10,7 @@ test("first paint has a neutral branded opening shell before the app module", ()
   const initial = html.slice(root, module);
   assert.match(initial, /id="startup-shell" aria-label="Loading LocalEats Home"/);
   assert.match(initial, /src="\/pwa-icon-192.png"/);
-  assert.match(initial, /class="le-opening-spinner"/);
+  assert.match(initial, /class="le-loading-track"/);
   assert.doesNotMatch(initial,/startup-(header|cards|nav|location)/);
   assert.match(initial, /id="startup-retry" href="" hidden/);
   assert.match(initial, /<noscript>/);
