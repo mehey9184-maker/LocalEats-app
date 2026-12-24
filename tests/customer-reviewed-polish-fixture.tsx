@@ -17,6 +17,9 @@ import type {PickupOrder} from '../src/pickup/client';
 import {trackingPickups,pickupAttentionCount} from '../src/services/pickupOrderViews';
 import '../src/index.css';
 import '../src/components/homePolish.css';
+import startupHtml from '../index.html?raw';
+// Use the real first-paint loading track styles in this isolated component fixture.
+const loadingStyle=document.createElement('style');loadingStyle.textContent=startupHtml.match(/<style>([\s\S]*?)<\/style>/)?.[1]??'';document.head.append(loadingStyle);
 const shop=mapPickupShop({id:'example-shop',lat:-26.1,lng:28.1,name:'Example Kota Kitchen',category:'Street Food',is_active:false,location:'Example street',rating:0,distance_km:undefined},[{id:'example-meal',name:'Cheese and polony kota',category:'Main Course',price:25,is_available:true}]);
 const pickup={id:'example-pickup-123',shop_id:shop.id,user_id:'demo',status:'ready_for_pickup',delivery_type:'collection',payment_status:'unpaid',total_price:25,revision:1,items:[{name:'Cheese and polony kota',quantity:1}],created_at:'2026-12-22T10:00:00Z'} as PickupOrder;
 const order={...pickup,product_name:'Cheese and polony kota'} as any;
