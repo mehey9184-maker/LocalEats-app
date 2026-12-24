@@ -19,8 +19,8 @@ test('menu is above optional account and install invitations, preserving actions
 });
 
 test('signed-in optional alerts follow shop list; active pickups preserve recovery',()=>{
- assert.ok(app.indexOf('pickupAttentionCount > 0 && notificationPermissionStatus')<app.indexOf('{renderedShopList}'));
- assert.ok(app.indexOf('pickupAttentionCount === 0 && notificationPermissionStatus')>app.indexOf('{renderedShopList}'));
+ assert.ok(app.indexOf('pickupAttentionCount > 0 && notificationPermissionStatus')<app.indexOf('{homeSkeletonVisible ? <CatalogLoadingCard /> : renderedShopList}'));
+ assert.ok(app.indexOf('pickupAttentionCount === 0 && notificationPermissionStatus')>app.indexOf('{homeSkeletonVisible ? <CatalogLoadingCard /> : renderedShopList}'));
 });
 test('Discover shares neutral skeleton and location directions appear once',()=>{
  assert.match(app,/Suspense fallback=\{<ScreenSkeleton label="Loading meals…"/);

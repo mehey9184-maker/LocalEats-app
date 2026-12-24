@@ -2,7 +2,8 @@ import test from "node:test";import assert from "node:assert/strict";import{read
 const c=readFileSync("src/screens/CheckoutScreen.tsx","utf8"),a=readFileSync("src/App.tsx","utf8");
 test("pickup checkout uses a focused floating sheet and keeps the browsing background",()=>{
  assert.match(c,/PickupCheckoutSheet/);assert.match(c,/confirmedPickup/);assert.match(a,/checkoutBackground/);
- assert.match(a,/onConfirm=\{\(\) => \{setOrderAgainEnabled\(true\);setCurrentScreen\("home"\);\}\}/);
+ assert.match(a,/onConfirm=\{\(\) => setCurrentScreen\("home"\)\}/);
+ assert.doesNotMatch(a,/onConfirm=\{\(\) => \{setOrderAgainEnabled\(true\)/);
 });
 test("success animation begins only after verified order response and owns one completion",()=>{
  const submit=c.slice(c.indexOf("const submitReviewedPickup"),c.indexOf("const orderingEnabled = pickupOrderingEnabled();"));

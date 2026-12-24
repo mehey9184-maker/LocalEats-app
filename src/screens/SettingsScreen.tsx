@@ -14,6 +14,7 @@ import {
   Smartphone,
   BellRing,
   Info,
+  Repeat,
 } from "lucide-react";
 import { UserProfile } from "../types";
 import { LocalAvatarBadge } from "../components/LocalAvatar";
@@ -35,6 +36,14 @@ interface SettingsScreenProps {
   onUpdateProfile?: (updates: any, optimistic?: boolean, cb?: () => void) => void;
   isDarkMode?: boolean;
   onToggleDarkMode?: () => void;
+  systemTheme?:boolean;
+  onUseSystemTheme?:()=>void;
+  systemDataSaver?:boolean;
+  onUseSystemDataSaver?:()=>void;
+  orderAgainEnabled?:boolean;
+  onToggleOrderAgain?:()=>void;
+  hapticEnabled?:boolean;
+  onToggleHaptic?:()=>void;
   dataSaverEnabled?: boolean;
   onToggleDataSaver?: () => void;
   triggerHaptic?: (duration?: number) => void;
@@ -92,7 +101,7 @@ function CustomerNotificationSettings({onEnable}: {onEnable: () => Promise<boole
 
   return (
     <section aria-label="Pickup notification settings" className="le-radius-card rounded-3xl border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-800 p-4 space-y-3">
-      <div className="flex items-center gap-3">
+      <div className="flex min-w-0 items-center gap-3">
         <div className="p-2 rounded-xl bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400">
           <BellRing className="w-5 h-5" aria-hidden="true"/>
         </div>
@@ -134,6 +143,14 @@ export function SettingsScreen({
   onToggleDarkMode,
   dataSaverEnabled,
   onToggleDataSaver,
+  systemTheme,
+  onUseSystemTheme,
+  systemDataSaver,
+  onUseSystemDataSaver,
+  orderAgainEnabled,
+  onToggleOrderAgain,
+  hapticEnabled,
+  onToggleHaptic,
   triggerHaptic,
   isOnline = true,
   onSubscribeToPush,
@@ -154,7 +171,7 @@ export function SettingsScreen({
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 pb-24">
       {/* Header */}
       <div className="sticky top-0 z-30 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 py-3.5 flex items-center justify-between">
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
             onClick={onBack}
@@ -201,8 +218,8 @@ export function SettingsScreen({
           </h2>
           <div className="le-radius-card bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 rounded-3xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-700/50">
             {/* Dark Mode Toggle */}
-            <div className="p-4 flex items-center justify-between">
-              <div className="flex items-center gap-3">
+            <div className="p-4 flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-3">
                 <div className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400">
                   {isDarkMode ? <Moon className="w-5 h-5" /> : <Sun className="w-5 h-5" />}
                 </div>
@@ -211,17 +228,19 @@ export function SettingsScreen({
                     Dark Mode
                   </h4>
                   <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                    Switch between dark and light themes
+                    {systemTheme ? "Follows your device" : "Custom appearance"}
                   </p>
                 </div>
               </div>
+              <div className="flex shrink-0 items-center gap-2">
+                {onUseSystemTheme && systemTheme===false && <button type="button" className="min-h-11 px-2 text-xs font-semibold text-orange-700 dark:text-orange-300" onClick={onUseSystemTheme} aria-label="Follow device appearance">Auto</button>}
               <button
                 type="button"
                 role="switch"
                 aria-label="Dark Mode"
                 aria-checked={!!isDarkMode}
                 onClick={onToggleDarkMode}
-                className={`w-12 h-6 rounded-full transition-colors relative p-0.5 ${
+                className={`w-12 h-6 rounded-full transition-colors relative p-0.5 before:absolute before:-inset-y-3 before:inset-x-0 before:content-[''] ${
                   isDarkMode ? "bg-orange-500" : "bg-slate-300 dark:bg-slate-600"
                 }`}
               >
@@ -230,13 +249,13 @@ export function SettingsScreen({
                     isDarkMode ? "translate-x-6" : "translate-x-0"
                   }`}
                 />
-              </button>
+              </button></div>
             </div>
 
             {/* Data Saver Mode */}
             {onToggleDataSaver && (
-              <div className="p-4 flex items-center justify-between">
-                <div className="flex items-center gap-3">
+              <div className="p-4 flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-3">
                   <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400">
                     <Smartphone className="w-5 h-5" />
                   </div>
@@ -245,17 +264,19 @@ export function SettingsScreen({
                       Data Saver Mode
                     </h4>
                     <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                      Hides shared food photos until you choose to view them
+                      {systemDataSaver ? "Follows your device" : "Choose whether to show photos"}
                     </p>
                   </div>
                 </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  {onUseSystemDataSaver && systemDataSaver===false && <button type="button" className="min-h-11 px-2 text-xs font-semibold text-orange-700 dark:text-orange-300" onClick={onUseSystemDataSaver} aria-label="Use device data preference">Auto</button>}
                 <button
                   type="button"
                   role="switch"
                   aria-label="Data Saver Mode"
                   aria-checked={!!dataSaverEnabled}
                   onClick={onToggleDataSaver}
-                  className={`w-12 h-6 rounded-full transition-colors relative p-0.5 ${
+                  className={`w-12 h-6 rounded-full transition-colors relative p-0.5 before:absolute before:-inset-y-3 before:inset-x-0 before:content-[''] ${
                     dataSaverEnabled ? "bg-orange-500" : "bg-slate-300 dark:bg-slate-600"
                   }`}
                 >
@@ -264,9 +285,21 @@ export function SettingsScreen({
                       dataSaverEnabled ? "translate-x-6" : "translate-x-0"
                     }`}
                   />
-                </button>
+                </button></div>
               </div>
             )}
+            {[
+              {label:"Order again",detail:"Show previously collected meals",enabled:orderAgainEnabled,toggle:onToggleOrderAgain,Icon:Repeat},
+              {label:"Touch feedback",detail:"Subtle vibration on supported phones",enabled:hapticEnabled,toggle:onToggleHaptic,Icon:Smartphone},
+            ].filter(row=>row.toggle).map(({label,detail,enabled,toggle,Icon})=>(
+              <label key={label} className="p-4 flex min-h-[64px] items-center justify-between gap-3 cursor-pointer">
+                <span className="flex min-w-0 items-center gap-3">
+                  <span className="p-2 rounded-xl bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300"><Icon className="w-5 h-5"/></span>
+                  <span className="min-w-0"><span className="block text-sm font-bold">{label}</span><span className="block text-xs font-medium text-slate-600 dark:text-slate-300">{detail}</span></span>
+                </span>
+                <input type="checkbox" aria-label={label} checked={!!enabled} onChange={toggle} className="h-5 w-5 shrink-0 accent-orange-600" />
+              </label>
+            ))}
           </div>
         </div>
 
@@ -291,7 +324,7 @@ export function SettingsScreen({
                 onClick={() => handleAction(onShopDashboard)}
                 className="w-full p-4 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-700/30 transition text-left"
               >
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 items-center gap-3">
                   <div className="p-2 rounded-xl bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400">
                     <Store className="w-5 h-5" />
                   </div>
@@ -313,7 +346,7 @@ export function SettingsScreen({
                 onClick={() => handleAction(onAdminOrders)}
                 className="w-full p-4 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-700/30 transition text-left"
               >
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 items-center gap-3">
                   <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400">
                     <Shield className="w-5 h-5" />
                   </div>
@@ -335,7 +368,7 @@ export function SettingsScreen({
                 onClick={() => handleAction(onContactUs)}
                 className="w-full p-4 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-700/30 transition text-left"
               >
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 items-center gap-3">
                   <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400">
                     <HelpCircle className="w-5 h-5" />
                   </div>
