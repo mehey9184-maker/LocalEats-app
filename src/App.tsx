@@ -3135,6 +3135,7 @@ export default function App() {
                     setCurrentScreen("notifications");
                   }}
                   unreadCount={unreadNotificationCount(notifications,isReadyAcknowledged)}
+                  orderAttention={customerAccountVerified&&unreadNotificationCount(notifications.filter(n=>n.type==="order"),isReadyAcknowledged)>0}
                   onStoreInfo={(id) => {
                     setSelectedStoreId(id);
                     setCurrentScreen("store-info");
@@ -3198,6 +3199,7 @@ export default function App() {
                       hasPendingCancellation={hasPendingPickupCancellation}
                       onReadyReminder={updatePickupReminder}
                       isReadyAcknowledged={isReadyAcknowledged}
+                      attentionMotion={!dataSaverEnabled}
                       focusedOrderId={pickupTrackingTarget?.uid === historyUserId ? pickupTrackingTarget?.orderId : undefined}
                       onCancel={cancelCustomerPickup}
                       onRetry={() => refreshPickupHistory.current()}
@@ -3742,6 +3744,7 @@ function HomeScreen({
   onRequestLocation,
   onNotifications,
   unreadCount,
+  orderAttention=false,
   orders,
   showAlert,
   appVersion,
@@ -3790,6 +3793,7 @@ function HomeScreen({
   onRequestLocation: () => void;
   onNotifications: () => void;
   unreadCount: number;
+  orderAttention?: boolean;
   orders: Order[];
   showAlert: (title: string, message: string) => void;
   appVersion: string;
@@ -4307,7 +4311,7 @@ function HomeScreen({
           {/* Three compact, equally tappable quick actions. */}
           <div inert={isHeaderSearching} className={`flex items-center shrink-0 transition-opacity duration-300 ${isHeaderSearching ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
             <CustomerHeaderActions dark={isDarkMode} onToggleTheme={onToggleTheme}
-              unreadCount={unreadCount} onNotifications={onNotifications}
+              unreadCount={unreadCount} orderAttention={orderAttention&&!dataSaverEnabled&&!isHeaderSearching} onNotifications={onNotifications}
               onSearch={()=>{
                 setIsHeaderSearching(true);
                 setShowSuggestions(true);

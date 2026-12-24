@@ -13,6 +13,31 @@
   .field-attention { animation: localeats-field-nudge 240ms ease-out 1; }
 }
 
+/* Order attention is visual only: short rotations of the existing SVG,
+   separated by quiet periods; the badge remains readable after three rings. */
+@keyframes localeats-order-bell-ring {
+  0%, 12%, 100% { transform: rotate(0deg); }
+  2% { transform: rotate(12deg); }
+  4% { transform: rotate(-11deg); }
+  6% { transform: rotate(8deg); }
+  8% { transform: rotate(-5deg); }
+  10% { transform: rotate(2deg); }
+}
+@keyframes localeats-ready-nudge {
+  0%, 100% { transform: scale(1); }
+  45% { transform: scale(1.13); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .le-order-bell-attention {
+    transform-origin: 50% 25%;
+    animation: localeats-order-bell-ring 8s 2s ease-in-out 3;
+  }
+  .le-ready-attention { animation: localeats-ready-nudge 700ms ease-out 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .le-order-bell-attention, .le-ready-attention { animation: none; }
+}
+
 @theme {
   --color-brand-orange: #f97316;
   --color-brand-coral: #FF5A36;
