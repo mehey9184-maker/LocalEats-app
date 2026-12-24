@@ -7,10 +7,9 @@
 .dark .le-home-polish #home-sticky-header{background:#111827;border-color:#334155}
 .le-home-polish #home-sticky-header>div:first-child{padding:10px 20px;min-height:65px;gap:12px}
 .le-home-polish #home-sticky-header>div:first-child>div:first-child svg{width:148px;height:auto}
-.le-home-polish #home-sticky-header>div:first-child>div:last-child>div{background:#f7f8fa;border-color:#e2e8f0;border-radius:16px;padding:2px;gap:0;box-shadow:none}
-.dark .le-home-polish #home-sticky-header>div:first-child>div:last-child>div{background:#1e293b;border-color:#334155}
-.le-home-polish #home-sticky-header button[aria-label="Search stores"],.le-home-polish #home-sticky-header button[aria-label="Notifications"],.le-home-polish #settings-menu-toggle-btn{width:44px;height:44px;min-width:44px;min-height:44px;border-radius:12px}
-.le-home-polish #home-sticky-header button[aria-label="Notifications"]>span{min-width:17px;height:17px;top:4px;right:3px;background:#c2410c;font-size:10px}
+.le-home-polish #home-sticky-header [data-home-action-group]{width:max-content;background:#f7f8fa;border-color:#e2e8f0;border-radius:999px;padding:2px;gap:0;box-shadow:none}
+.dark .le-home-polish #home-sticky-header [data-home-action-group]{background:#1e293b;border-color:#334155}
+.le-home-polish #home-sticky-header [data-home-action-group]>button{width:44px;height:44px;min-width:44px;min-height:44px;border-radius:999px}
 .le-home-polish #tour-categories{background:#fff;border-top:1px solid #edf0f3;backdrop-filter:none}
 .dark .le-home-polish #tour-categories{background:#111827;border-color:#334155}
 .le-home-polish #tour-categories>div{padding:8px 20px}
@@ -92,6 +91,3 @@ html:has(#persistent-bottom-navigation){scrollbar-gutter:stable}
 
 /* Guide occupies the reserved route footer rather than covering content or adding a second blank footer. */
 .le-home-polish:has([data-home-pickup-tracker="true"]) .le-app-guide-footer{padding-bottom:calc(180px + env(safe-area-inset-bottom,0px))}
-
-/* Four equal top actions still fit at 320px. */
-.le-home-polish #home-sticky-header #customer-theme-toggle{width:44px;height:44px;min-width:44px;min-height:44px;border-radius:12px}

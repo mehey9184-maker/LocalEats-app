@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "4.2.1",
+      "date": "2026-12-24",
+      "changes": [
+        "Compact Home header with search, alerts and theme.",
+        "Settings is accessible from Profile, including for guests."
+      ]
+    },
+    {
       "version": "4.2.0",
       "date": "2026-12-24",
       "changes": [

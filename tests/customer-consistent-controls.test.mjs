@@ -53,7 +53,7 @@ test('corner hierarchy distinguishes bar/search capsules from cards and controls
  assert.match(global,/\.le-search-shell:focus-within,\.le-search-field:focus-visible\{outline:2px/);
  assert.match(app,/le-search-shell group relative flex-1/);
  assert.match(read('src/screens/DiscoverMealsScreen.tsx'),/le-search-field/);
- assert.doesNotMatch(app.slice(app.indexOf('id="header-search-input"'),app.indexOf('Right Action Icons Grouped')),/animate-pulse|focus:scale/);
+ assert.doesNotMatch(app.slice(app.indexOf('id="header-search-input"'),app.indexOf('Three compact, equally tappable quick actions')),/animate-pulse|focus:scale/);
 });
 
 test('product surfaces have concentric inset corners and true nav capsules',()=>{

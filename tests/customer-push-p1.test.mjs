@@ -122,13 +122,14 @@ test("transient notices stay top-visible without covering Settings header or int
  assert.match(app,/if\(active && wakePending\)\{wakePending=false;void refresh\(\);\}/);
 });
 
-test("account dropdown paints above the filter bar so Settings remains visible",()=>{
+test("Home quick actions remain above the filter bar; Settings belongs to Profile",()=>{
  const homeHeader=app.slice(app.indexOf('id="home-sticky-header"'),app.indexOf('</header>',app.indexOf('id="home-sticky-header"')));
  assert.match(homeHeader,/max-w-screen-xl mx-auto px-3 sm:px-4 py-2 sm:py-2\.5 flex items-center justify-between gap-2\.5 w-full relative z-20/);
- assert.match(homeHeader,/id="settings-menu-toggle-btn"/);
- assert.match(homeHeader,/<Settings className="w-5 h-5/);
+ assert.doesNotMatch(homeHeader,/settings-menu-toggle-btn|aria-label="App settings"/);
+ assert.match(homeHeader,/<CustomerHeaderActions/);
+ assert.match(app,/aria-label="App settings" onClick=\{onSettings\}/);
  assert.match(homeHeader,/relative z-0 overflow-hidden border-t border-slate-100/);
- assert.ok(homeHeader.indexOf('id="settings-menu-toggle-btn"') < homeHeader.indexOf('home-filter-chips-bar'),"dropdown should be anchored in the top header row");
+ assert.ok(homeHeader.indexOf('<CustomerHeaderActions') < homeHeader.indexOf('home-filter-chips-bar'),"quick actions stay in the top header row");
 });
 
 test("previously granted customer push is on by default without unprompted browser permission requests",()=>{

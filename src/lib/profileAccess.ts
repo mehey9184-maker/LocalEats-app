@@ -21,3 +21,9 @@ export function shouldRedirectProtectedProfile(
  return !identity?.uid || Boolean(identity.isAnonymous) ||
    Boolean(sessionUid && sessionUid!==identity.uid);
 }
+
+/** Guest Profile tab exposes public preferences and a sign-in action, never an editor. */
+export function profileTabDestination(identity:ProfileIdentity,sessionUid:string|null|undefined):"settings"|"profile"|"login"{
+ if(!identity?.uid||identity.isAnonymous)return "settings";
+ return canManageCustomerProfile(identity,sessionUid)?"profile":"login";
+}
