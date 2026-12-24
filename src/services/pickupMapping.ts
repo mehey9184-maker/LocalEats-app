@@ -60,10 +60,9 @@ export function mapPickupShop(shop:any,items:any[]):Shop {
 }
 export const MAX_PICKUP_ITEM_QUANTITY = 20;
 
-export function pickupCartIntent(cart:CartItem[],location:{lat:number;lng:number},name:string,phone:string,method:string) {
+/** Use one normalized item representation for quoting and safe cart reconciliation. */
+function normalizePickupCart(cart:CartItem[]) {
  if(!cart.length || new Set(cart.map(i=>i.shopId)).size!==1) throw new Error("Choose items from one pickup shop per quote.");
- if(!["cash","card_machine"].includes(method)) throw new Error("Pay at the shop with cash or its physical card machine.");
- if(!name.trim() || !/^\+?[0-9 ()-]{9,20}$/.test(phone.trim())) throw new Error("Enter your name and a callable phone number.");
  for(const item of cart) if(!Number.isSafeInteger(item.quantity) || item.quantity<1 || item.quantity>MAX_PICKUP_ITEM_QUANTITY || item.selectedCustomizations?.length)
   throw new Error("Choose 1 to 20 of each menu item. Priced menu options are unavailable for this pilot.");
  const groups=new Map<string,{quantity:number;notes:string}[]>();
@@ -81,6 +80,32 @@ export function pickupCartIntent(cart:CartItem[],location:{lat:number;lng:number
   if(notes.length>500) throw new Error("Keep combined instructions within 500 characters per menu item.");
   return {menu_item_id,quantity,...(notes ? {notes} : {})};
  });
+ return {shop_id:cart[0].shopId,items};
+}
+
+/** A recovered order must not discard a different or edited cart. Fail closed
+ * if the original persisted/reviewed cart intent cannot be compared. */
+export function pickupCartMatchesIntent(cart:CartItem[],intent:unknown):boolean {
+ if(!intent || typeof intent!=="object")return false;
+ const original=intent as {shop_id?:unknown;items?:unknown};
+ if(typeof original.shop_id!=="string" || !Array.isArray(original.items))return false;
+ try {
+  const normalized=normalizePickupCart(cart);
+  if(normalized.shop_id!==original.shop_id || normalized.items.length!==original.items.length)return false;
+  const byId=new Map(original.items.map(item=>[item?.menu_item_id,item]));
+  if(byId.size!==original.items.length)return false;
+  return normalized.items.every(item=>{
+   const prior=byId.get(item.menu_item_id);
+   return prior?.quantity===item.quantity && (prior.notes??"")===(item.notes??"");
+  });
+ }catch{return false;}
+}
+
+export function pickupCartIntent(cart:CartItem[],location:{lat:number;lng:number},name:string,phone:string,method:string) {
+ if(!cart.length || new Set(cart.map(i=>i.shopId)).size!==1) throw new Error("Choose items from one pickup shop per quote.");
+ if(!["cash","card_machine"].includes(method)) throw new Error("Pay at the shop with cash or its physical card machine.");
+ if(!name.trim() || !/^\+?[0-9 ()-]{9,20}$/.test(phone.trim())) throw new Error("Enter your name and a callable phone number.");
+ const {items}=normalizePickupCart(cart);
  return {contract_version:"pickup-v1",idempotency_key:crypto.randomUUID(),shop_id:cart[0].shopId,
   items,delivery_type:"collection",delivery_schedule_mode:"standard",
   payment_method:method,tip_amount:0,customer_details:{name:name.trim(),phone:phone.trim()},launch_location:requireRealLocation(location)};

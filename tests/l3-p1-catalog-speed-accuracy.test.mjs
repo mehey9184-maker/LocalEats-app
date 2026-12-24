@@ -87,7 +87,8 @@ test("image requests are sized for their display slots without changing original
  assert.match(photo,/w=\$\{imageWidth\}/);
  assert.match(card,/imageWidth=\{160\}/);
  assert.match(cart,/imageWidth=\{160\}/);
- assert.match(checkout,/imageWidth=\{160\}/);
+ assert.match(checkout,/return <PickupCheckoutSheet/);
+ assert.doesNotMatch(readFileSync("src/components/PickupCheckoutSheet.tsx","utf8"),/<BlurUpImage|<img\b/);
  assert.match(app,/readPublicBrowseCatalogProgressive/);
  assert.match(app,/if\(generation!==catalogGeneration\.current\)return/);
  assert.match(app,/setLoadingShops\(false\)/);

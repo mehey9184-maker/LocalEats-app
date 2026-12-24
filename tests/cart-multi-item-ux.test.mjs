@@ -7,8 +7,9 @@ test('basket is a bounded flex sheet with one independently scrollable item list
  assert.match(cart,/shrink-0 pb-\[calc\(1rem\+env\(safe-area-inset-bottom,0px\)\)\]/);
 });
 test('checkout has one confirmation action and no floating duplicate or overlapping footer',()=>{
- assert.match(checkout,/id="confirm-pay-btn"/);assert.equal((checkout.match(/onClick=\{handleConfirm\}/g)||[]).length,1);
+ const pickupSheet=readFileSync('src/components/PickupCheckoutSheet.tsx','utf8');
+ assert.equal((checkout.match(/onPlace=\{\(\)=>void submitReviewedPickup\(false\)\}/g)||[]).length,1);
  assert.doesNotMatch(checkout,/STICKY FLOATING MOBILE BOTTOM CHECKOUT CTA BAR|sticky bottom-0 z-30|isCheckoutScrollCollapsed/);
- assert.match(checkout,/disabled=\{checkoutActionDisabled\}/);
- assert.match(checkout,/pickupQuote\.quote\.lines\.map/);
+ assert.match(pickupSheet,/disabled=\{p.busy\|\|!p.online\|\|\(!!p.quote&&!p.canSubmit\)\}/);
+ assert.match(pickupSheet,/p.quote.lines.map/);
 });

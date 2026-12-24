@@ -7,19 +7,15 @@ const checkout=readFileSync(new URL("../src/screens/CheckoutScreen.tsx",import.m
 const cart=readFileSync(new URL("../src/components/CartDrawer.tsx",import.meta.url),"utf8");
 const pickupService=readFileSync(new URL("../src/services/customerPickup.ts",import.meta.url),"utf8");
 
-test("first-customer checkout offers only the existing Counter Pickup card",()=>{
-  assert.match(checkout,/const \[deliveryType, setDeliveryType\] = useState<"collection" \| "delivery">\(\s*"collection"/);
-  assert.match(checkout,/Counter Pickup/);
-  assert.match(checkout,/Order collection/);
-  assert.match(checkout,/Pay at the shop/);
-  assert.doesNotMatch(checkout,/Pay & Swipe Card on Arrival/);
-  assert.match(checkout,/R0\.00 Pickup Fee/);
-  assert.match(checkout,/Collect at the shop/);
-  assert.doesNotMatch(checkout,/Bicycle Courier/);
-  assert.doesNotMatch(checkout,/setDeliveryType\("delivery"\)/);
-  assert.doesNotMatch(checkout,/~\{deliveryFeePercent\}% of meal/);
-  assert.doesNotMatch(checkout,/100% Free/);
-  assert.match(checkout,/grid grid-cols-1 gap-3/);
+test("first-customer checkout offers only pickup and physical pay-at-shop choices",()=>{
+  const sheet=readFileSync(new URL("../src/components/PickupCheckoutSheet.tsx",import.meta.url),"utf8");
+  assert.match(checkout,/return <PickupCheckoutSheet/);
+  assert.match(sheet,/Pickup details/);
+  assert.match(sheet,/Pay at the shop/);
+  assert.match(sheet,/p.onPayment\("cash"\)/);
+  assert.match(sheet,/p.onPayment\("card_machine"\)/);
+  assert.doesNotMatch(checkout+sheet,/Pay & Swipe Card on Arrival|Bicycle Courier|setDeliveryType|100% Free|cardCvv/);
+  assert.match(sheet,/Total to pay at shop/);
 });
 
 test("cart defaults to pickup and never adds a delivery fee on its default path",()=>{
@@ -47,7 +43,8 @@ test("actual quote creation remains exclusively collection with pay-at-shop choi
 
 test("this Preview does not enable order submissions or invent an order result",()=>{
   assert.match(pickupService,/VITE_PICKUP_ORDERING_ENABLED === "true"/);
-  assert.match(checkout,/blockPickupSubmission\(\);/);
+  assert.match(pickupService,/if\(!pickupOrderingEnabled\(\)\)blockPickupSubmission\(\)/);
+  assert.match(checkout,/if \(!pickupOrderingEnabled\(\) \|\| quoteLock\.current\) return;/);
   assert.throws(()=>blockPickupSubmission(),/not enabled yet/);
   assert.doesNotMatch(checkout,/Simulate test checkout/);
 });

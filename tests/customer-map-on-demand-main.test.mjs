@@ -50,7 +50,8 @@ test("unchanged app layout, saved-shop menus, profile address, and checkout stay
   assert.match(app,/<AddressSearch/);
   assert.match(app,/const AddressSearch = lazy\(\(\) => import\("\.\/components\/MapComponents"\)/);
   assert.match(app,/currentScreen === "checkout"/);
-  assert.match(checkout,/await handlePickupAction\(\); return;/);
+  assert.match(checkout,/return <PickupCheckoutSheet/);
+  assert.doesNotMatch(checkout,/processCheckout|FirestoreService|offline_orders_queue/);
   assert.match(checkout,/if \(!pickupOrderingEnabled\(\) \|\| quoteLock\.current\) return;/);
 });
 
