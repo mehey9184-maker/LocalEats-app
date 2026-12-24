@@ -1,0 +1,23 @@
+{
+  "releases": [
+    {
+      "version": "4.1.0",
+      "date": "2026-12-24",
+      "changes": [
+        "Update prompts only when needed.",
+        "Clear update notes and file checks.",
+        "Version history in Settings.",
+        "Cleaner text and loading states."
+      ]
+    },
+    {
+      "version": "4.0.0",
+      "date": "2026-12-24",
+      "changes": [
+        "Light mode default and a quick theme button.",
+        "Clearer loading without imaginary shop cards.",
+        "Customer preferences are remembered."
+      ]
+    }
+  ]
+}

@@ -5,7 +5,8 @@ import "./components/homePolish.css";
 import {usePickupMealReview} from "./hooks/usePickupMealReview";
 import {LocationActionCard,OrderAlertActionCard,CatalogRecoveryActionCard,AppUpdateActionCard,isLocationRecoveryMessage} from "./components/CustomerActionCards";
 import {shopWarningGuidance} from "./services/shopCardTrustState";
-import {isRootAppWorker,observeRootUpdate} from "./services/appUpdate";
+import {isRootAppWorker,observeRootUpdate,rootPageEntryAssets} from "./services/appUpdate";
+import {CUSTOMER_RELEASE} from "./services/customerRelease";
 import {AppUpdateExperience} from "./components/AppUpdateExperience";
 import type { PickupOrder } from "./pickup/client";
 import {MAX_PICKUP_ITEM_QUANTITY, retryPickupDiscovery, isOutsidePickupArea, isWithinPickupArea} from "./services/pickupMapping";
@@ -494,7 +495,7 @@ export default function App() {
     }
   }, [currentScreen, session?.user?.id, setCurrentScreen]);
   const [isUpdateAvailable, setIsUpdateAvailable] = useState(false);
-  const appVersion = "4.0";
+  const appVersion = CUSTOMER_RELEASE.version;
   const [isOnline, setIsOnline] = useState(navigator.onLine);
 
   const [isCartDrawerOpen, setIsCartDrawerOpen] = useState(false);
@@ -2176,7 +2177,12 @@ export default function App() {
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
     const container = navigator.serviceWorker;
-    const stop = observeRootUpdate(container,window.location.origin,()=>setIsUpdateAvailable(true));
+    return observeRootUpdate(container,window.location.origin,rootPageEntryAssets(document,window.location.origin),setIsUpdateAvailable);
+  }, []);
+
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    const container = navigator.serviceWorker;
     let lastAttempt=0;
     const check=async()=>{
       if(document.visibilityState!=="visible"||!navigator.onLine||Date.now()-lastAttempt<5*60_000)return;
@@ -2192,7 +2198,7 @@ export default function App() {
     document.addEventListener("visibilitychange",check);
     const timer=dataSaverEnabled?undefined:window.setInterval(check,5*60_000);
     return ()=>{
-      stop();window.removeEventListener("load",check);window.removeEventListener("online",check);
+      window.removeEventListener("load",check);window.removeEventListener("online",check);
       document.removeEventListener("visibilitychange",check);
       if(timer!==undefined)window.clearInterval(timer);
     };
@@ -3750,6 +3756,7 @@ function HomeScreen({
   const { t, language } = useTranslation();
   const reduceHomeMotion=useReducedMotion();
   const [updateScreen,setUpdateScreen]=useState(false);
+  useEffect(()=>{if(!isUpdateAvailable)setUpdateScreen(false);},[isUpdateAvailable]);
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
 
@@ -4634,7 +4641,7 @@ function HomeScreen({
 
       <main className="flex-grow flex flex-col p-4 max-w-screen-xl mx-auto w-full" style={{ paddingTop: headerHeight ? `calc(${headerHeight}px + 1rem)` : "144px" }}>
         {isUpdateAvailable && <AppUpdateActionCard blocked={cart.length>0||currentScreen!=="home"} onUpdate={()=>{if(cart.length===0&&currentScreen==="home")setUpdateScreen(true)}}/>}
-        {updateScreen&&currentScreen==="home"&&cart.length===0&&<AppUpdateExperience onClose={()=>setUpdateScreen(false)} onReady={()=>window.location.reload()}/>}
+        {isUpdateAvailable&&updateScreen&&currentScreen==="home"&&cart.length===0&&<AppUpdateExperience onClose={()=>setUpdateScreen(false)} onReady={()=>window.location.reload()}/>}
         {/* Compact Persistent Delivery Status Widget (Removed to prevent duplication with global persistent tracker) */}
 
         <motion.div

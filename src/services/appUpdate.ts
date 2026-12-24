@@ -22,22 +22,75 @@ export function isRootAppWorker(worker: ServiceWorker | null | undefined, origin
   } catch { return false; }
 }
 
-// Never interrupt an order or unsaved menu form. Notify only when a replacement
-// root app worker takes control, not the first install or a Firebase worker.
-export function observeRootUpdate(
-  container: Pick<ServiceWorkerContainer, "controller" | "addEventListener" | "removeEventListener">,
-  origin: string,
-  onUpdate: () => void,
-): () => void {
-  let previous = container.controller;
-  const changed = () => {
-    const next = container.controller;
-    const replaced = previous && previous !== next && isRootAppWorker(previous, origin) && isRootAppWorker(next, origin);
-    previous = next;
-    if (replaced) onUpdate();
+export const CHECK_PAGE_BUILD="LOCALEATS_CHECK_PAGE_BUILD";
+type ManifestAsset=string|{url:string};
+const validAsset=(value:unknown):value is string=>typeof value==="string" &&
+ /^\/assets\/[A-Za-z0-9_./-]+\.(js|css)$/.test(value) && !value.includes("..");
+const validBuild=(assets:unknown):assets is string[]=>Array.isArray(assets)&&assets.length>0&&assets.length<=16&&
+ assets.every(validAsset)&&assets.some(asset=>asset.endsWith(".js"));
+
+/** Compare the verified worker's exact static manifest to the actual page's
+ * entry module and stylesheet. Script URL /sw.js alone is not a release ID.
+ * Unknown/legacy messages never create an update prompt. */
+export function isPageBuildCurrent(assets:unknown,manifest:readonly ManifestAsset[],origin:string):boolean|null{
+ if(!validBuild(assets))return null;
+ const paths=new Set<string>();
+ for(const entry of manifest){
+  const value=typeof entry==="string"?entry:entry.url;
+  try{const url=new URL(value,origin+"/");if(url.origin===origin&&validAsset(url.pathname))paths.add(url.pathname);}catch{/* invalid entries cannot identify a build */}
+ }
+ if(![...paths].some(path=>path.endsWith(".js")))return null;
+ return assets.every(asset=>paths.has(asset));
+}
+
+/** Read the real built HTML, not a version endpoint or stale storage flag. */
+export function rootPageEntryAssets(doc:Document,origin:string):string[]{
+ const paths=new Set<string>();
+ for(const node of doc.querySelectorAll('head script[type="module"][src],head link[rel="stylesheet"][href]')){
+  const raw=node.getAttribute("src")??node.getAttribute("href");
+  if(!raw)continue;
+  try{const url=new URL(raw,origin+"/");if(url.origin===origin&&validAsset(url.pathname))paths.add(url.pathname);}catch{/* unknown */}
+ }
+ const assets=[...paths];
+ return validBuild(assets)?assets:[];
+}
+
+function readPageBuild(worker:ServiceWorker,assets:readonly string[],timeoutMs:number):Promise<boolean|null>{
+ return new Promise(resolve=>{
+  const channel=new MessageChannel();let done=false;
+  const finish=(value:boolean|null)=>{if(done)return;done=true;clearTimeout(timer);channel.port1.close();resolve(value);};
+  const timer=setTimeout(()=>finish(null),timeoutMs);
+  channel.port1.onmessage=event=>{
+   const response=event.data;
+   if(response?.type!==CHECK_PAGE_BUILD)return;
+   finish(typeof response.current==="boolean"?response.current:null);
   };
-  container.addEventListener("controllerchange", changed);
-  return () => container.removeEventListener("controllerchange", changed);
+  try{worker.postMessage({type:CHECK_PAGE_BUILD,assets:[...assets]},[channel.port2]);}
+  catch{finish(null);}
+ });
+}
+
+// New HTML can already be running when its root worker finishes installing.
+// Only a replacement worker that proves the running page is behind can ask
+// the user to reopen. No server requests, no automatic reload, no fake first-install prompt.
+export function observeRootUpdate(
+ container:Pick<ServiceWorkerContainer,"controller"|"addEventListener"|"removeEventListener">,
+ origin:string,assets:readonly string[],onAvailability:(available:boolean)=>void,timeoutMs=1500,
+):()=>void{
+ let previous=container.controller,generation=0,active=true;
+ const changed=()=>{
+  const next=container.controller;
+  if(next===previous)return;
+  const replaced=previous&&isRootAppWorker(previous,origin)&&isRootAppWorker(next,origin);
+  previous=next;const ticket=++generation;
+  onAvailability(false);
+  if(!replaced||!next||!validBuild(assets))return;
+  void readPageBuild(next,assets,timeoutMs).then(current=>{
+   if(active&&generation===ticket&&container.controller===next&&current===false)onAvailability(true);
+  });
+ };
+ container.addEventListener("controllerchange",changed);
+ return()=>{active=false;generation++;container.removeEventListener("controllerchange",changed);};
 }
 
 // React.lazy retains a rejected import. Retrying the same mounted widget cannot

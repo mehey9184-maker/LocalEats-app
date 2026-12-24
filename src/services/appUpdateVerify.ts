@@ -1,4 +1,5 @@
 import {isRootAppWorker} from "./appUpdate.ts";
+import {readCustomerReleaseInfo,type CustomerReleaseInfo} from "./customerRelease.ts";
 export const VERIFY_UPDATE="LOCALEATS_VERIFY_UPDATE";
 export type UpdateProgress={checked:number;total:number};
 type ManifestEntry=string|{url:string};
@@ -23,7 +24,7 @@ export async function verifyPrecachedAssets(
   checked++;onProgress({checked,total:urls.length});
  }
 }
-export function verifyRootAppUpdate(container:Pick<ServiceWorkerContainer,"controller">,origin:string,onProgress:(p:UpdateProgress)=>void,signal:AbortSignal,timeoutMs=12000):Promise<void>{
+export function verifyRootAppUpdate(container:Pick<ServiceWorkerContainer,"controller">,origin:string,onProgress:(p:UpdateProgress)=>void,signal:AbortSignal,timeoutMs=12000,onRelease?:(info:CustomerReleaseInfo)=>void):Promise<void>{
  const worker=container.controller;
  if(!isRootAppWorker(worker,origin)||!worker)return Promise.reject(Error("App update is unavailable."));
  if(signal.aborted)return Promise.reject(Error("Update cancelled."));
@@ -36,6 +37,7 @@ export function verifyRootAppUpdate(container:Pick<ServiceWorkerContainer,"contr
   channel.port1.onmessage=event=>{
    if(container.controller!==worker)return finish(Error("Another update arrived. Try again."));
    const message=event.data;if(!message||message.type!==VERIFY_UPDATE)return;
+   if(message.status==="release"){const release=readCustomerReleaseInfo(message.release);if(release)onRelease?.(release);return;}
    if(message.status==="failed")return finish(Error("App files could not be verified. Try again."));
    if(message.status==="progress"){
     const {checked,total:count}=message; if(!Number.isInteger(checked)||!Number.isInteger(count)||count<=0||count>300||checked<latest||checked>count||(total&&total!==count))return finish(Error("Invalid update progress."));
@@ -52,4 +54,14 @@ export async function installVerifiedApp(download:()=>Promise<unknown>,verify:()
  await download();
  await verify();
  await activate();
+}
+
+/** Verification is bound to the worker that was checked, including during the
+ * short success animation. A new controller or cancel must never reopen. */
+export function verifiedWorkerStillCurrent(
+ container:Pick<ServiceWorkerContainer,"controller">,
+ worker:ServiceWorker|null,
+ signal:AbortSignal,
+):boolean {
+ return !signal.aborted && worker!==null && container.controller===worker;
 }

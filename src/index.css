@@ -583,3 +583,6 @@ body {
 }
 @media(min-width:640px){.le-context-message{width:fit-content;max-width:min(640px,calc(100% - 32px));}}
 @media(min-width:1280px){.le-context-message{margin-inline-start:calc((100% - 1280px)/2 + 16px);}}
+
+/* Release description changes are framed as release notes, not fake tests. */
+.le-release-note-window{min-height:52px;overflow:hidden}

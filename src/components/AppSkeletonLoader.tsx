@@ -24,7 +24,7 @@ export function AppSkeletonLoader() {
 export function CatalogLoadingCard() {
   const [slow,setSlow]=useState(false);
   useEffect(()=>{const id=window.setTimeout(()=>setSlow(true),6000);return ()=>window.clearTimeout(id);},[]);
-  return <div role="status" aria-busy="true" aria-live="polite" className="le-radius-card flex min-h-[184px] w-full max-w-md flex-col items-center justify-center gap-3 rounded-[20px] border border-slate-200/80 dark:border-slate-700 bg-white dark:bg-slate-900 px-5 py-6 text-center">
+  return <div role="status" aria-busy="true" aria-live="polite" className="flex min-h-[184px] w-full max-w-md flex-col items-center justify-center gap-3 px-5 py-6 text-center">
     <span className="grid size-10 place-items-center rounded-xl bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300"><Store className="size-5" aria-hidden="true"/></span>
     <div className="space-y-1">
       <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Loading shops…</p>

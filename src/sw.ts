@@ -1,7 +1,8 @@
 /// <reference lib="webworker" />
 import {PrecacheController,PrecacheRoute} from "workbox-precaching";
 import {registerRoute} from "workbox-routing";
-import {freshAppShell} from "./services/appUpdate";
+import {CHECK_PAGE_BUILD,freshAppShell,isPageBuildCurrent} from "./services/appUpdate";
+import {CUSTOMER_RELEASE} from "./services/customerRelease";
 import {VERIFY_UPDATE,verifyPrecachedAssets,installVerifiedApp} from "./services/appUpdateVerify";
 import {initializeApp} from "firebase/app";
 import {getMessaging,onBackgroundMessage,isSupported} from "firebase/messaging/sw";
@@ -26,8 +27,12 @@ self.addEventListener("activate",event=>event.waitUntil(precache.activate(event)
 // Install already downloads Workbox's revisioned assets. Report actual verification,
 // rather than claiming an invented download percentage or caching business data.
 self.addEventListener("message",event=>{
+ if(event.data?.type===CHECK_PAGE_BUILD&&event.ports[0]){
+  event.ports[0].postMessage({type:CHECK_PAGE_BUILD,current:isPageBuildCurrent(event.data.assets,manifest,self.location.origin)});return;
+ }
  if(event.data?.type!==VERIFY_UPDATE||!event.ports[0])return;
  const port=event.ports[0];
+ port.postMessage({type:VERIFY_UPDATE,status:"release",release:CUSTOMER_RELEASE});
  event.waitUntil(verifyPrecachedAssets(manifest,self.location.origin,url=>precache.matchPrecache(url),
    progress=>port.postMessage({type:VERIFY_UPDATE,status:"progress",...progress}),removeInvalid)
    .then(()=>port.postMessage({type:VERIFY_UPDATE,status:"ready"}))

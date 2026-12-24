@@ -40,3 +40,22 @@ test("a failed download or local static check never activates a candidate worker
   assert.deepEqual(calls,failure==="download"?["download"]:failure==="verify"?["download","verify"]:["download","verify","activate"]);
  }
 });
+test("verified update screen receives the target worker release notes, not the old tab's notes",async()=>{
+ const release={version:"4.1.0",changes:["Clearer update reminders","Release notes in Settings"]};
+ const received=[];
+ const container={controller:{scriptURL:origin+"/sw.js",postMessage(_m,[port]){
+  port.postMessage({type:VERIFY_UPDATE,status:"release",release});
+  port.postMessage({type:VERIFY_UPDATE,status:"progress",checked:1,total:1});
+  port.postMessage({type:VERIFY_UPDATE,status:"ready"});
+ }}};
+ await verifyRootAppUpdate(container,origin,()=>{},new AbortController().signal,100,note=>received.push(note));
+ assert.deepEqual(received,[release]);
+});
+test("a verified worker must still control the page at the moment of reopening",async()=>{
+ const {verifiedWorkerStillCurrent}=await import("../src/services/appUpdateVerify.ts");
+ const first={scriptURL:origin+"/sw.js"},second={scriptURL:origin+"/sw.js"};
+ const container={controller:first},ctrl=new AbortController();
+ assert.equal(verifiedWorkerStillCurrent(container,first,ctrl.signal),true);
+ container.controller=second;assert.equal(verifiedWorkerStillCurrent(container,first,ctrl.signal),false);
+ container.controller=first;ctrl.abort();assert.equal(verifiedWorkerStillCurrent(container,first,ctrl.signal),false);
+});
