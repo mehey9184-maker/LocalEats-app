@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "4.2.2",
+      "date": "2026-12-24",
+      "changes": [
+        "Check pickup location directly from the menu.",
+        "Clearer ordering and unavailable-item messages.",
+        "Keep cart choices safe when availability changes."
+      ]
+    },
+    {
       "version": "4.2.1",
       "date": "2026-12-24",
       "changes": [

@@ -27,5 +27,14 @@ try{await server.listen();b=await chromium.launch({headless:true,...(process.env
  assert.match(await intro.getByRole('link',{name:'Follow on Facebook',exact:true}).getAttribute('href'),/61597127125744/);
  await intro.getByRole('button',{name:/Skip for now/}).click();await p.reload();await p.getByRole('button',{name:'New customer guide'}).click();await p.getByText('The optional welcome is shown once.',{exact:false}).waitFor();assert.equal(await intro.count(),0);
  await p.getByRole('button',{name:'Support',exact:true}).click();await p.getByRole('link',{name:/How LocalEats works/}).waitFor();assert.match(await p.getByRole('link',{name:/How LocalEats works/}).getAttribute('href'),/4097580040373737/);
+ for(const scenario of ['paused','ineligible']){
+  await p.goto('http://127.0.0.1:'+server.httpServer.address().port+'/tests/short-checkout-consent-fixture.html?scenario='+scenario);
+  await p.getByRole('button',{name:/View cart/}).click();await p.getByRole('button',{name:/Proceed to Checkout/}).click();
+  await p.getByLabel('Cash',{exact:true}).check();await p.getByRole('button',{name:'Review order',exact:true}).click();
+  const unavailable=p.getByRole('button',{name:'Ordering unavailable',exact:true});
+  await unavailable.waitFor();assert.equal(await unavailable.isEnabled(),false);
+  assert.equal(await p.getByRole('button',{name:/Place order/}).count(),0);
+  assert.equal(await p.getByRole('heading',{name:'Order sent',exact:true}).count(),0);
+ }
  assert.deepEqual(errors,[]);assert.equal(external,0);console.log('PASS',width,'cart and two floating sheets, quote and success, retained consent, optional community links and Support');await c.close();
 }}finally{await b?.close();await server.close();}

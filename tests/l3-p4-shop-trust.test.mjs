@@ -34,7 +34,7 @@ test("active customer shop card uses one status source; original pickup gates st
  const card=readFileSync("src/components/ShopCard.tsx","utf8");
  assert.match(card,/const trustState=shopCardTrustState/);
  assert.match(card,/const notAcceptingOrders = status\.message === "Away \/ Not Accepting Orders"/);
- assert.match(card,/const etaStr = trustState.actionHint/);
+ assert.match(card,/const etaStr = orderingEnabled \? trustState\.actionHint : "Browse menu only"/);
  assert.match(card,/\{trustState\.badge\}/);
  assert.match(card,/\{trustState\.hoursHint\}/);
  assert.match(card,/status\.isOpen && !notAcceptingOrders/);

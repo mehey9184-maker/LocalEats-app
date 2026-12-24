@@ -111,7 +111,7 @@ test("out-of-area distinction is consistent on Home, Discover and Explore withou
  assert.match(discover,/Location needed · Browse only/);
  assert.doesNotMatch(discover,/hashString|Add to cart|onOrder/);
  const explore=app.slice(app.indexOf("function ExploreScreen("));
- assert.match(explore,/browseOnly \? "Browse Menu Only" : "Order Menu"/);
+ assert.match(explore,/browseOnly \|\| !status\.isOpen \|\| !pickupOrderingEnabled\(\) \? "Browse Menu Only" : "View Menu"/);
  assert.match(explore,/Outside 4 km · Browse only/);
  assert.match(explore,/grayscale-\[0\.85\] saturate-\[0\.35\]/);
  const exploreList=explore.slice(explore.indexOf("sortedShops.map((shop)"),explore.indexOf("sortedShops.map((shop)")+4500);

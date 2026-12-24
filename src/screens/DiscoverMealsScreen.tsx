@@ -8,8 +8,8 @@ import {ScreenSkeleton} from "../components/ScreenSkeleton";
 import {BlurUpImage} from "../components/BlurUpImage";
 
 const PAGE_SIZE=12;
-interface Props {shops:Shop[];onHome:()=>void;onExplore:()=>void;onSelectShop:(id:string)=>void;onScanFlyer?:()=>void;isOnline:boolean;loadingShops:boolean}
-export function DiscoverMealsScreen({shops,onHome,onExplore,onSelectShop,onScanFlyer,isOnline,loadingShops}:Props){
+interface Props {shops:Shop[];onHome:()=>void;onExplore:()=>void;onSelectShop:(id:string)=>void;onScanFlyer?:()=>void;isOnline:boolean;loadingShops:boolean;orderingEnabled?:boolean}
+export function DiscoverMealsScreen({shops,onHome,onExplore,onSelectShop,onScanFlyer,isOnline,loadingShops,orderingEnabled=true}:Props){
  const [query,setQuery]=useState(""),[category,setCategory]=useState("All"),[budget,setBudget]=useState(false),[page,setPage]=useState(0);
  const deferredQuery=useDeferredValue(query);
  const all=useMemo(()=>discoverMeals(shops,"","All"),[shops]);
@@ -33,6 +33,7 @@ export function DiscoverMealsScreen({shops,onHome,onExplore,onSelectShop,onScanF
    <section aria-label="Discover introduction" className="space-y-1 px-1 py-2">
     <div className="flex items-center gap-2 text-xs font-semibold text-orange-700 dark:text-orange-300"><Compass className="size-4" aria-hidden="true"/>Local flavor</div>
     <h2 className="font-display mt-1 text-[23px] sm:text-[26px] font-bold leading-tight tracking-tight">Find your next meal</h2>
+    {!orderingEnabled&&<p role="status" className="text-sm text-slate-600 dark:text-slate-300">Ordering paused. Explore menus anytime.</p>}
 
    </section>
    <div className="relative"><label className="block"><Search aria-hidden="true" className="absolute left-4 top-3.5 size-5 text-slate-500"/><span className="sr-only">Search meals</span><input value={query} onChange={e=>{setQuery(e.target.value);setPage(0);}} placeholder="Search meals or shops" className="le-search-field min-h-12 w-full rounded-2xl border border-slate-200 bg-white pl-12 pr-12 text-sm focus:outline-2 focus:outline-orange-600 dark:border-slate-700 dark:bg-slate-900"/></label>
@@ -48,13 +49,13 @@ export function DiscoverMealsScreen({shops,onHome,onExplore,onSelectShop,onScanF
      <div className={singleMeal?"grid grid-cols-1 gap-3 max-w-sm":"grid grid-cols-1 gap-3 min-[370px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4"}>{visibleMeals.map(({shop,item})=>{
       const status=statusByShop.get(shop.id),outside=isOutsidePickupArea(shop),within=isWithinPickupArea(shop);
       const hoursKnown=!!shop.opening_time&&!!shop.closing_time;
-      const text=outside?"Outside 4 km · Browse only":!within?"Location needed · Browse only":status?.isOpen&&hoursKnown?"Open now":!hoursKnown?"Hours unavailable":"Closed now · Browse only";
+      const text=outside?"Outside 4 km · Browse only":!within?"Location needed · Browse only":!orderingEnabled?"Ordering paused · Browse only":status?.message==="Away / Not Accepting Orders"?"Pickup unavailable · Browse only":status?.isOpen&&hoursKnown?"Open now":!hoursKnown?"Hours unavailable":"Closed now · Browse only";
       return <article key={shop.id+":"+item.id} className="le-product-card flex flex-col border border-slate-200 bg-white shadow-[0_2px_5px_rgba(15,23,42,0.06),0_8px_18px_rgba(15,23,42,0.035)] dark:border-slate-800 dark:bg-slate-900">
        <BlurUpImage src={item.image} alt={item.name} imageWidth={singleMeal?600:320} className="le-product-bleed aspect-[16/10] sm:aspect-[4/3] w-full [&>img]:object-[center_35%]"/>
        <div className="le-product-body flex flex-1 flex-col gap-3">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1"><h4 className="min-w-0 font-display text-[15px] font-bold leading-snug [overflow-wrap:anywhere]">{item.name}</h4><p className="min-w-0 max-w-[5.5rem] text-right [overflow-wrap:anywhere] text-[15px] font-bold tabular-nums text-slate-900 dark:text-white">R {item.price.toFixed(2)}</p></div>
         <p className="text-sm font-medium text-slate-700 dark:text-slate-200 [overflow-wrap:anywhere]">{shop.name}</p>
-        <p className={`mt-auto inline-flex items-center gap-1.5 text-xs font-semibold leading-snug ${within&&status?.isOpen&&hoursKnown?"text-emerald-800 dark:text-emerald-200":"text-slate-600 dark:text-slate-300"}`}><span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${within&&status?.isOpen&&hoursKnown?"bg-emerald-600":"bg-slate-400"}`}/>{text}</p>
+        <p className={`mt-auto inline-flex items-center gap-1.5 text-xs font-semibold leading-snug ${orderingEnabled&&within&&status?.isOpen&&hoursKnown?"text-emerald-800 dark:text-emerald-200":"text-slate-600 dark:text-slate-300"}`}><span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${orderingEnabled&&within&&status?.isOpen&&hoursKnown?"bg-emerald-600":"bg-slate-400"}`}/>{text}</p>
         <button type="button" onClick={()=>onSelectShop(shop.id)} className="le-product-action flex min-h-11 w-full min-w-0 items-center justify-between gap-1 border border-orange-100 bg-orange-50 px-3 text-sm font-semibold text-orange-800 dark:border-orange-900 dark:bg-orange-950 dark:text-orange-200 motion-safe:active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-orange-600" aria-label={`View menu at ${shop.name} for ${item.name}`}>View menu<ArrowRight className="size-4 shrink-0" aria-hidden="true"/></button>
        </div>
       </article>
