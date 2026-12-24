@@ -12,7 +12,7 @@ for(const width of [320,390,1440]){
  const bell=badge.locator('svg');
  const motion=()=>bell.evaluate(e=>({name:getComputedStyle(e).animationName,duration:getComputedStyle(e).animationDuration,iterations:getComputedStyle(e).animationIterationCount}));
  const first=await motion();
- if(width!==1440){assert.equal(first.name,'localeats-order-bell-ring');assert.equal(first.duration,'8s');assert.equal(first.iterations,'3');}
+ if(width!==1440){assert.equal(first.name,'localeats-order-bell-ring');assert.equal(first.duration,'3s');assert.equal(first.iterations,'infinite');}
  else assert.equal(first.name,'none');
  await p.getByRole('button',{name:'Shop update example'}).click();assert.equal((await motion()).name,'none','optional updates must not ring');
  await p.getByText('LocalEats · Shop update',{exact:true}).waitFor();assert.equal(await p.getByRole('button',{name:'View pickup',exact:true}).count(),0);
@@ -21,15 +21,17 @@ for(const width of [320,390,1440]){
    assert.equal((await motion()).name,'localeats-order-bell-ring');
    const frames=await bell.evaluate(e=>{
      const a=e.getAnimations()[0],before=e.parentElement.getBoundingClientRect().toJSON();
-     a.pause();a.currentTime=2320;const moving=getComputedStyle(e).transform;
+     a.pause();a.currentTime=1240;const moving=getComputedStyle(e).transform;
      const after=e.parentElement.getBoundingClientRect().toJSON();
-     a.currentTime=5000;const still=getComputedStyle(e).transform;
-     a.finish();
-     return {moving,still,before,after};
+     a.currentTime=2500;const still=getComputedStyle(e).transform;
+     a.currentTime=4240;const repeated=getComputedStyle(e).transform;
+     a.currentTime=7240;const again=getComputedStyle(e).transform;
+     return {moving,still,repeated,again,before,after};
    });
    assert.notEqual(frames.moving,frames.still,'bell moves only during its short burst');
+   assert.equal(frames.repeated,frames.moving,'ring repeats after three seconds');assert.equal(frames.again,frames.moving,'ring repeats again until seen');
    assert.deepEqual(frames.before,frames.after,'button geometry remains unchanged');
-   assert.equal(await badge.count(),1,'unread badge remains after motion finishes');
+   assert.equal(await badge.count(),1,'unread badge remains during motion');
    await p.getByRole('button',{name:'Replay pickup alert'}).click();
    assert.equal(await bell.evaluate(e=>e.getAnimations()[0]?.playState),'running','new pickup replay restarts motion even with an unread badge');
  }

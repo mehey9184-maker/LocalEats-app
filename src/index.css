@@ -14,14 +14,14 @@
 }
 
 /* Order attention is visual only: short rotations of the existing SVG,
-   separated by quiet periods; the badge remains readable after three rings. */
+   separated by quiet periods; opening the inbox stops the motion. */
 @keyframes localeats-order-bell-ring {
-  0%, 12%, 100% { transform: rotate(0deg); }
-  2% { transform: rotate(12deg); }
-  4% { transform: rotate(-11deg); }
-  6% { transform: rotate(8deg); }
-  8% { transform: rotate(-5deg); }
-  10% { transform: rotate(2deg); }
+  0%, 28%, 100% { transform: rotate(0deg); }
+  4% { transform: rotate(12deg); }
+  8% { transform: rotate(-11deg); }
+  12% { transform: rotate(8deg); }
+  16% { transform: rotate(-5deg); }
+  20% { transform: rotate(2deg); }
 }
 @keyframes localeats-ready-nudge {
   0%, 100% { transform: scale(1); }
@@ -30,7 +30,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .le-order-bell-attention {
     transform-origin: 50% 25%;
-    animation: localeats-order-bell-ring 8s 2s ease-in-out 3;
+    animation: localeats-order-bell-ring 3s 1s ease-in-out infinite;
   }
   .le-ready-attention { animation: localeats-ready-nudge 700ms ease-out 1; }
 }

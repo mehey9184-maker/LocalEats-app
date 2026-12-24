@@ -8,10 +8,10 @@ test('only verified unread pickup alerts can activate the decorative bell animat
  assert.match(app,/orderAttentionKey=\{!dataSaverEnabled&&!isHeaderSearching\?orderAttentionKey:undefined\}/);
  assert.match(header,/orderAttentionKey&&unreadCount>0\?' le-order-bell-attention'/);
 });
-test('attention motion is transform-only, bounded and respects reduced motion',()=>{
+test('attention motion repeats on a quiet three-second cycle and respects reduced motion',()=>{
  const css=read('src/index.css');
  assert.match(css,/@keyframes localeats-order-bell-ring/);
- assert.match(css,/animation: localeats-order-bell-ring 8s 2s ease-in-out 3;/);
+ assert.match(css,/animation: localeats-order-bell-ring 3s 1s ease-in-out infinite;/);
  assert.match(css,/animation: localeats-ready-nudge 700ms ease-out 1;/);
  assert.match(css,/@media \(prefers-reduced-motion: no-preference\) \{[\s\S]*?\.le-order-bell-attention/);
 });
