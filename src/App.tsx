@@ -32,7 +32,6 @@ import {AppNotificationToast} from "./components/AppNotificationToast";
 import { CircuitBreaker } from "./utils/circuitBreaker";
 import { IdempotencyManager } from "./utils/idempotency";
 import { DualSyncEngine, dualSyncEngine } from "./utils/dualSync";
-import { uploadClientAvatar } from "./lib/avatar";
 import {
   useState,
   Dispatch,
