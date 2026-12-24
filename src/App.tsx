@@ -27,7 +27,6 @@ import {shouldPollCustomerHistory,ACTIVE_HISTORY_MS} from "./services/historyPol
  */
 
 // removed CheckoutScreen import
-import SystemStatusIndicator from "./components/SystemStatusIndicator";
 import {AppNotificationToast} from "./components/AppNotificationToast";
 import { CircuitBreaker } from "./utils/circuitBreaker";
 import { IdempotencyManager } from "./utils/idempotency";
@@ -4233,7 +4232,7 @@ function HomeScreen({
 
   return (
     <div className="le-home-content bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen flex flex-col font-sans relative shadow-xl">
-      <SystemStatusIndicator />
+      {/* Catalog and connectivity recovery already reflect the actual pickup API. */}
       {/* TopBar - Anchored flush to the top edge with zero rounded outer borders */}
       <header
         ref={headerRef}

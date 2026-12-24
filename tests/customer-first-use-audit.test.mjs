@@ -64,3 +64,10 @@ test('guest Settings and reconnect never run a hidden legacy database heartbeat'
  assert.doesNotMatch(online,/runHeartbeatPing\(/);
  assert.match(online,/fetchShopsData\(/);
 });
+
+
+test('Home reports the catalog result instead of polling legacy Firestore health',()=>{
+ assert.doesNotMatch(app,/<SystemStatusIndicator/);
+ assert.match(app,/<CatalogRecoveryActionCard/);
+ assert.match(app,/setFetchError\(/);
+});
