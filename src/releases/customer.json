@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "4.2.3",
+      "date": "2026-12-24",
+      "changes": [
+        "Updated security-critical app dependencies.",
+        "Added compatible browser response protections.",
+        "Disabled unused legacy photo uploads."
+      ]
+    },
+    {
       "version": "4.2.2",
       "date": "2026-12-24",
       "changes": [

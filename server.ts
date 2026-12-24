@@ -2,6 +2,7 @@ import {menuHelpResponse} from "./src/services/menuHelpResponse";
 import {ownsProfile, customerProfileFields} from "./src/services/profileOwnership";
 import {legacyOrderGuard} from "./legacyOrderGuards";
 import express from "express";
+import {applyCustomerSecurityHeaders} from "./src/services/customerSecurityHeaders";
 import path from "path";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
@@ -40,6 +41,11 @@ export const supabaseAdmin = (SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY)
 const app = express();
 const PORT = 3000;
 
+app.disable("x-powered-by");
+app.use((_req, res, next) => {
+  applyCustomerSecurityHeaders(res, process.env.NODE_ENV === "production");
+  next();
+});
 app.use(legacyOrderGuard);
 app.use(express.json({ limit: "10mb" }));
 

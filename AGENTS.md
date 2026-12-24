@@ -1,3 +1,6 @@
+## Security consolidation (2026-12-24; v4.2.3 candidate)
+- Use only the authoritative npm lock (CI/Vercel use npm); validate security upgrades with locked install, audit, release gate and browser regressions. Scoped overrides for Firestore gRPC and Workbox glob require compatibility evidence. No unsafe raw-body major override. Dev iframe compatibility and Firebase auth paths preserved; production/static response headers use the same narrow policy. Dormant photo upload remains disabled; local presets unchanged. See docs/CUSTOMER_SECURITY_CONSOLIDATION_20261224.md.
+
 ## First-time pickup journey repair (2026-12-24; v4.2.2 candidate)
 - Menu item action explains actual GPS need before explicit permission request, retries within the storefront, respects denial and verified 4 km eligibility. Native button with stretched hit area; Data Saver photo control remains separate. Unknown, outside, sold out and not accepting orders stay distinct. Global paused ordering copy appears in Home, Discover, storefront and quote review; no false Place order when disabled. Cart add rechecks latest menu and shop state; server quote and submission guards remain unchanged. Isolated tests only, no production data/flag changes.
 
