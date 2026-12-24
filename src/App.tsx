@@ -627,6 +627,7 @@ export default function App() {
   const [loadingShops, setLoadingShops] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [locationIssue, setLocationIssue] = useState<string | null>(null);
+  const [locationChecking, setLocationChecking] = useState(false);
   const locationRequestGeneration = useRef(0);
   const [cart, setCart] = useState<CartItem[]>(() => {
     const loadedCart = safeLocalStorageGet("cart", []) as CartItem[];
@@ -1407,6 +1408,7 @@ export default function App() {
   const requestLocation = useCallback((silent = false) => {
     const generation = ++locationRequestGeneration.current;
     if (!navigator.geolocation) {
+      setLocationChecking(false);
       setUserLocation(null);
       setLocationIssue("Location is unavailable in this browser. Use a browser with location access to find pickup shops.");
       if (silent !== true) {
@@ -1418,15 +1420,20 @@ export default function App() {
       return;
     }
 
+    setLocationChecking(true);
     navigator.geolocation.getCurrentPosition(
       (position) => {
         if(generation!==locationRequestGeneration.current)return;
+        setLocationChecking(false);
         setLocationIssue(null);
+        // Clear only a previous location error; never dismiss an order alert.
+        setNotification(previous=>previous?.type==="info" && /^(Location access denied|Location timed out|Could not get your location automatically|Geolocation is not supported)/i.test(previous.message) ? null : previous);
         setUserLocation(previous=>previous?.lat===position.coords.latitude && previous?.lng===position.coords.longitude ? previous : {lat:position.coords.latitude,lng:position.coords.longitude});
         // Notification removed to keep it in the background as requested
       },
       (error) => {
         if(generation!==locationRequestGeneration.current)return;
+        setLocationChecking(false);
         if (error?.message && error.message.includes("permissions policy")) {
           console.log("Geolocation disabled by iframe permissions policy.");
         } else {
@@ -2400,6 +2407,7 @@ export default function App() {
       if(permission.state==="granted"){requestLocation(true);return;}
       // Revoked consent also invalidates previously verified client distance.
       ++locationRequestGeneration.current;
+      setLocationChecking(false);
       setUserLocation(null);
       setLocationIssue(permission.state==="denied"?"Location access denied. Allow location in settings, then check again.":null);
     };
@@ -2528,6 +2536,12 @@ export default function App() {
         toast.error("Outside your pickup area. Browse the menu, but ordering is available only within 4 km.");
         return;
       }
+      const verifiedItem=targetShop.menu.find(menuItem=>String(menuItem.id)===String(item.id));
+      if (!getShopStatus(targetShop).isOpen || !verifiedItem || verifiedItem.is_available===false) {
+        toast.error("This item is unavailable now. Check the menu and try another item.");
+        return;
+      }
+      item=verifiedItem;
       // Defensive Copy and Deep Freeze of Pricing Core Data
       const secureCustomizations = [...selectedCustomizations].map((c) => 
         Object.freeze({ name: String(c.name), price: Number(c.price) })
@@ -3159,6 +3173,7 @@ export default function App() {
               )}
               {currentScreen === "discover" && (
                 <DiscoverScreen
+                  orderingEnabled={pickupOrderingEnabled()}
 
                   shops={visibleShops}
                   onHome={() => setCurrentScreen("home")}
@@ -3213,6 +3228,9 @@ export default function App() {
                   installOffer={<CustomerInstallOffer showInvite={menuInvite.visible()} onDismiss={() => {menuInvite.dismiss(); refreshMenuInvite(v => v + 1);}}/>}
                   onMenuItemViewed={itemId => {menuInvite.viewItem(selectedStore.id, itemId); refreshMenuInvite(v => v + 1);}}
                   shop={selectedStore}
+                  locationIssue={locationIssue}
+                  locationChecking={locationChecking}
+                  onRequestLocation={() => showConfirm("Check pickup location", "Allow your device location to check whether this shop is within 4 km. You can still browse without it.", () => requestLocation(true), "Check location", "Not now")}
                   isFavorite={favorites.includes(selectedStoreId || "")}
                   isOnline={isOnline}
                   onToggleFavorite={() => {
@@ -4128,6 +4146,7 @@ function HomeScreen({
             shop={shop}
             priorityImage={offset+index===0}
             locationGuidanceVisible={!userLocation}
+            orderingEnabled={pickupOrderingEnabled()}
             isFollowed={favorites.includes(shop.id)}
             onStoreInfo={onStoreInfo}
             triggerHaptic={triggerHaptic}
@@ -4623,7 +4642,7 @@ function HomeScreen({
               {session && <span className="select-none" aria-hidden="true">👋</span>}
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1 font-medium">
-              {userLocation?"Find a nearby kitchen and order for pickup.":"Explore local menus and check pickup availability."}
+              {!pickupOrderingEnabled()?"Explore local menus. Ordering is paused.":userLocation?"Find a nearby kitchen and order for pickup.":"Explore local menus and check pickup availability."}
             </p>
           </div>
           <div className="flex items-center shrink-0">
@@ -6042,6 +6061,9 @@ function StoreInfoScreen({
   onBack,
   installOffer,
   onMenuItemViewed,
+  onRequestLocation,
+  locationIssue,
+  locationChecking,
   shop,
   isFavorite,
   onToggleFavorite,
@@ -6058,6 +6080,9 @@ function StoreInfoScreen({
   onBack: () => void;
   installOffer?: import("react").ReactNode;
   onMenuItemViewed?: (id: string) => void;
+  onRequestLocation: () => void;
+  locationIssue?: string | null;
+  locationChecking: boolean;
   shop: Shop;
   isFavorite: boolean;
   onToggleFavorite: () => void;
@@ -6126,6 +6151,10 @@ function StoreInfoScreen({
         });
         return;
       } catch (e) {}
+    }
+    if (!copied) {
+      showAlert("Copy menu link", "Automatic sharing was unavailable. Copy this link manually: " + shareUrl);
+      return;
     }
     setCopiedMenuLink(true);
     setTimeout(() => setCopiedMenuLink(false), 2500);
@@ -6450,11 +6479,13 @@ function StoreInfoScreen({
           </p>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
             {locationUnknown
-              ? "Browse this menu. To order, check your location on Home. No ordering without a verified location."
+              ? locationIssue || "Allow your real location to check pickup within 4 km. No ordering without a verified location."
               : `This shop is ${shop.distance?.toFixed(1)} km away. Choose a shop within 4 km, or browse this menu for later.`}
           </p>
+          {locationUnknown && <button type="button" disabled={locationChecking} onClick={onRequestLocation} className="mt-2 min-h-11 rounded-xl bg-[#c2410c] px-4 text-sm font-semibold text-white disabled:opacity-60">{locationChecking ? "Checking location…" : locationIssue ? "Check again" : "Check location"}</button>}
         </div>
       )}
+      {!pickupOrderingEnabled() && <p role="status" className="mx-4 mt-3 text-sm font-medium text-slate-600 dark:text-slate-300">Ordering paused. You can browse the menu and review prices; no orders can be sent.</p>}
       {storeStatus.warning && (
         <div role="status" className="mx-4 mt-4 le-context-message border border-slate-200 bg-slate-50 dark:bg-slate-900 dark:border-slate-700">
           <p className="font-bold text-slate-900 dark:text-white">{storeStatus.warning.title}</p>
@@ -6516,7 +6547,7 @@ function StoreInfoScreen({
               </span>
               <div className="flex items-center gap-1 bg-white/20 backdrop-blur-md px-2 py-0.5 rounded-md text-white text-[10px] font-bold">
                 <Clock className="w-3 h-3" />
-                {storeStatus.isOpen && !outsidePickupArea && !locationUnknown ? "Pickup at shop" : "Browse menu only"}
+                {pickupOrderingEnabled() && storeStatus.isOpen && !outsidePickupArea && !locationUnknown ? "Pickup at shop" : "Browse menu only"}
               </div>
             </div>
             <h1 className="text-2xl sm:text-3xl md:text-5xl font-black text-white tracking-tighter drop-shadow-xl">
@@ -6695,6 +6726,8 @@ function StoreInfoScreen({
                                     setSelectedItemForQuantity(item);
                                   }}
                                   showAlert={showAlert}
+                                  onRequestLocation={onRequestLocation}
+                                  locationChecking={locationChecking}
                                 />
                               ))}
                             </motion.div>
@@ -7699,7 +7732,7 @@ function ExploreScreen({
 
                       {/* Speed/Opening Overlays */}
                       <div className="absolute bottom-4 left-4 flex gap-1.5 flex-wrap">
-                        {outsidePickupArea ? (
+                        {browseOnly ? (
                           <span className="bg-white text-slate-900 border border-slate-300 font-black text-[11px] whitespace-nowrap uppercase tracking-wide px-2 py-1 rounded-md shadow-sm">
                             {locationUnknown ? "Location needed · Browse only" : "Outside 4 km · Browse only"}
                           </span>
@@ -7739,10 +7772,7 @@ function ExploreScreen({
                         </div>
                       </div>
 
-                      <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 mt-1 mb-4 leading-relaxed font-semibold">
-                        {shop.description ||
-                          "Discover incredible local delicacies made with fresh ingredients and served warm."}
-                      </p>
+                      {shop.description && <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 mt-1 mb-4 leading-relaxed font-semibold">{shop.description}</p>}
 
                       <div className="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/60">
                         <button
@@ -7754,7 +7784,7 @@ function ExploreScreen({
                           className={`flex-grow py-3 text-white font-black text-xs uppercase tracking-widest rounded-2xl shadow-md transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer ${browseOnly ? "bg-slate-600 hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600" : "bg-slate-900 hover:bg-slate-850 dark:bg-orange-600 dark:hover:bg-orange-500"}`}
                         >
                           <BookOpen className="w-4 h-4" />
-                          <span>{browseOnly ? "Browse Menu Only" : "Order Menu"}</span>
+                          <span>{browseOnly || !status.isOpen || !pickupOrderingEnabled() ? "Browse Menu Only" : "View Menu"}</span>
                         </button>
 
                         <button

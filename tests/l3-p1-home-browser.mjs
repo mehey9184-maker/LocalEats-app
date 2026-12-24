@@ -78,7 +78,7 @@ try{
   await page.getByLabel("Data Saver preview").check();
   await page.getByText("[ Image Hidden - Data Saver ]").first().waitFor();
   await page.screenshot({path:path.join(dir,`03-data-saver-${width}.png`),fullPage:true});
-  await page.getByTestId("shop-fast-shop").getByText("R25 Demo Kota").click();
+  await page.getByTestId("shop-fast-shop").getByRole("button",{name:"Location needed",exact:true}).click();
   await page.getByText(/Location needed: You can browse real menus/).waitFor();
   assert.deepEqual(writes,[],"Isolated test must not submit any writes");
   assert.equal(outbound.some(u=>/identitytoolkit|supabase|api\/v1\/orders|api\/v1\/catalog/i.test(u)),false);

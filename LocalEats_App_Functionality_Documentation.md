@@ -287,3 +287,6 @@ CI follow-up: catalog-browser assertions now require the shorter visible “Brow
 
 ## Customer app-feel polish (2026-12-23, review branch)
 Buttons shrink once (0.98) when pressed; disabled buttons and reduced motion do not. Lazy screens show a neutral skeleton instead of loading text. Home, Discover, Map, History, Notifications and Profile reopen at their last scroll position; other screens start at the top. Bottom sheets close by dragging the handle down. No ordering, payment, data or layout changes. Physical Android acceptance is still outstanding.
+
+## Customer journey recovery v4.2.2 (candidate)
+Menu-level location check uses the existing device permission path after an explanatory confirmation. Denied/timeout status stays visible in the menu; no default GPS coordinates or stale eligibility. A location-scoped catalog refresh re-evaluates the shop. The checkout distinguishes system pause from server ineligibility; no success without verified submission. Cart addition rechecks the live mapped shop/item. The original guest browse, pay-at-shop and strict 4 km contract remain. See tests/customer-journey-browser.mjs and checkout fixture scenarios; all fixture data are isolated.

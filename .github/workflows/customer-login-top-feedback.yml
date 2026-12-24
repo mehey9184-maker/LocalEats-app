@@ -44,6 +44,10 @@ jobs:
         run: node tests/login-feedback-browser.mjs
       - name: First-use guest recovery and consent (fictional, network blocked)
         run: node tests/customer-first-use-browser.mjs
+      - name: Isolated menu location and first-time pickup journey
+        run: node tests/customer-journey-browser.mjs
+      - name: Checkout review and disabled-ordering safeguards
+        run: node tests/short-checkout-consent-browser.mjs
       - name: LocalEats customer promise responsive preview
         run: node tests/customer-promise-browser.mjs
       - name: Upload browser screenshots
@@ -54,5 +58,6 @@ jobs:
           path: |
             /tmp/localeats-login-feedback
             /tmp/localeats-first-use
+            /tmp/localeats-customer-journey
           if-no-files-found: ignore
           retention-days: 7

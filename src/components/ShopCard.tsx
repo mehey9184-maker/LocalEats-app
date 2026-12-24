@@ -33,6 +33,7 @@ export const ShopCard = memo(
     dataSaverEnabled,
     priorityImage = false,
     locationGuidanceVisible = false,
+    orderingEnabled = true,
   }: {
     shop: Shop;
     isFollowed: boolean;
@@ -42,6 +43,7 @@ export const ShopCard = memo(
     /** Prioritize the first visible Home image. */
     priorityImage?: boolean;
     locationGuidanceVisible?: boolean;
+    orderingEnabled?: boolean;
   }) => {
     const reduceMotion=useReducedMotion();
     const status = getShopStatus(shop);
@@ -82,7 +84,7 @@ export const ShopCard = memo(
     const heroImage = getShopHeroImage(shop);
     const priceTier = getPriceTier(shop);
     const distanceStr = pickupDistanceLabel(shop.distance);
-    const etaStr = trustState.actionHint;
+    const etaStr = orderingEnabled ? trustState.actionHint : "Browse menu only";
 
     return (
       <motion.div
@@ -118,7 +120,7 @@ export const ShopCard = memo(
                 : `${shop.name}. Not taking orders. Browse menu only.`
               : !status.isOpen
                 ? `${shop.name}. Closed. Browse menu only.`
-                : `${shop.name}. ${distanceStr} away. View menu.`}
+                : `${shop.name}. ${distanceStr} away. ${orderingEnabled ? "View menu." : "Ordering paused. Browse menu only."}`}
         onKeyDown={(event) => {
           if (event.target !== event.currentTarget) return;
           if (event.key === "Enter" || event.key === " ") {
@@ -299,6 +301,8 @@ export const MenuItemCard = memo(
     showAlert,
     setCurrentScreen,
     onSelect,
+    onRequestLocation,
+    locationChecking = false,
   }: {
     item: MenuItem;
     shop: Shop;
@@ -312,6 +316,8 @@ export const MenuItemCard = memo(
     showAlert: (title: string, message: string) => void;
     setCurrentScreen?: (screen: any) => void;
     onSelect?: (item: MenuItem) => void;
+    onRequestLocation?: () => void;
+    locationChecking?: boolean;
   }) => {
     const reduceMotion=useReducedMotion();
     const status = getShopStatus(shop);
@@ -319,35 +325,28 @@ export const MenuItemCard = memo(
     const locationUnknown = shop.distance === undefined;
     const isUnavailable = outsidePickupArea || locationUnknown || !status.isOpen || item.is_available === false || isShopAway(shop);
 
-    return (
-      <motion.div
-        variants={{
-          hidden: reduceMotion ? {opacity:1,y:0,scale:1} : { opacity: 0, y: 10, scale: 0.98 },
-          show: { opacity: 1, y: 0, scale: 1 },
-        }}
-        whileHover={reduceMotion ? undefined : { scale: 1.01 }}
-        whileTap={reduceMotion ? undefined : {scale:0.98,transition:{duration:0.18,ease:[0.22,1,0.36,1]}}}
-        className="le-product-card le-menu-product bg-white dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 flex group hover:border-orange-500/40 hover:shadow-md transition-all motion-reduce:transition-none cursor-pointer shadow-xs"
-        onClick={() => {
+    const handleAction = () => {
           if (outsidePickupArea) {
             showAlert("Outside your pickup area", "This shop is more than 4 km away. You can browse its real menu, but ordering is unavailable from your current location.");
             return;
           }
           if (locationUnknown) {
-            showAlert("Location needed", "You can browse real menus. Allow genuine location access to check pickup eligibility before ordering.");
+            if (locationChecking) return;
+            if (onRequestLocation) onRequestLocation();
+            else showAlert("Location needed", "You can browse real menus. Allow genuine location access to check pickup eligibility before ordering.");
             return;
           }
           if (!status.isOpen) {
             showAlert(
-              "Closed",
-              `This store is currently closed. ${status.message}`,
+              status.message === "Away / Not Accepting Orders" ? "Pickup unavailable" : "Closed",
+              status.message === "Away / Not Accepting Orders" ? "This shop is not accepting orders. Try again later." : "This shop is closed. Browse now and check again when it opens.",
             );
             return;
           }
           if (isShopAway(shop)) {
             showAlert(
               "Ordering Disabled",
-              "This shop hasn't updated its live heartbeat recently. To protect your funds, ordering is temporarily paused."
+              "This shop is not accepting pickup orders. Try again later."
             );
             return;
           }
@@ -361,10 +360,21 @@ export const MenuItemCard = memo(
             addToCart(item, shop.id, 1);
             setCurrentScreen("checkout");
           }
+    };
+
+    return (
+      <motion.div
+        variants={{
+          hidden: reduceMotion ? {opacity:1,y:0,scale:1} : { opacity: 0, y: 10, scale: 0.98 },
+          show: { opacity: 1, y: 0, scale: 1 },
         }}
+        whileHover={reduceMotion ? undefined : { scale: 1.01 }}
+        whileTap={reduceMotion ? undefined : {scale:0.98,transition:{duration:0.18,ease:[0.22,1,0.36,1]}}}
+        className="le-product-card le-menu-product relative bg-white dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 flex group hover:border-orange-500/40 hover:shadow-md transition-all motion-reduce:transition-none cursor-pointer shadow-xs"
+
       >
         {/* Food Thumbnail with high-contrast ratio */}
-        <div className="le-product-photo size-20 shrink-0 relative bg-slate-100 dark:bg-slate-800">
+        <div className="le-product-photo size-20 shrink-0 relative [&_button]:z-10 bg-slate-100 dark:bg-slate-800">
           <BlurUpImage
             src={item.image || DEFAULT_MENU_IMAGE}
             imageWidth={160}
@@ -411,9 +421,12 @@ export const MenuItemCard = memo(
 
             <button
               type="button"
-              className={`le-product-action min-h-[44px] min-w-0 max-w-full px-3.5 flex items-center justify-center gap-1.5 whitespace-nowrap text-[12px] font-semibold ${
+              onClick={handleAction}
+              disabled={locationUnknown && locationChecking}
+              aria-label={locationUnknown && onRequestLocation ? "Check location for " + item.name : undefined}
+              className={`le-product-action min-h-[44px] min-w-0 after:absolute after:inset-0 after:content-[''] max-w-full px-3.5 flex items-center justify-center gap-1.5 whitespace-nowrap text-[12px] font-semibold ${
                 isUnavailable
-                  ? "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 cursor-not-allowed"
+                  ? locationUnknown && onRequestLocation ? "bg-orange-50 text-orange-800 dark:bg-orange-950 dark:text-orange-200 cursor-pointer disabled:opacity-60" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 cursor-pointer"
                   : "bg-[#c2410c] text-white group-hover:bg-orange-800 cursor-pointer"
               }`}
             >
@@ -421,9 +434,9 @@ export const MenuItemCard = memo(
                 {outsidePickupArea
                   ? "Outside area"
                   : locationUnknown
-                    ? "Location needed"
+                    ? locationChecking ? "Checking…" : onRequestLocation ? "Check location" : "Location needed"
                   : !status.isOpen
-                    ? "Closed"
+                    ? status.message === "Away / Not Accepting Orders" ? "Unavailable" : "Closed"
                     : isShopAway(shop)
                     ? "Away"
                     : item.is_available === false
