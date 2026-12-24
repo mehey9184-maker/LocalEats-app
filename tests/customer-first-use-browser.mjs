@@ -23,7 +23,7 @@ try {
    const req=route.request(),u=new URL(req.url());
    if(req.method()!=='GET'&&req.method()!=='HEAD'){mutations.push(u.pathname);return route.abort();}
    if(u.pathname==='/api/v1/catalog/shops'){catalog.push(u.pathname);return route.fulfill({json:{success:true,shops:[{id:'fixture-shop',name:'Example Kitchen',location:'Example street',lat:-26.01,lng:28.18,category:'Kota',is_active:false,menu_revision:1}]}});}
-   if(u.pathname==='/api/v1/catalog/shops/fixture-shop/menu'){catalog.push(u.pathname);return route.fulfill({json:{success:true,menu_items:[{id:'fixture-food',name:'Example Kota',price:25,is_available:true,category:'Kota'}]}});}
+   if(u.pathname==='/api/v1/catalog/shops/fixture-shop/menu'){catalog.push(u.pathname);return route.fulfill({json:{success:true,menu_items:[{id:'fixture-food',shop_id:'fixture-shop',name:'Example Kota',price:25,is_available:true,category:'Kota'}]}});}
    if(u.hostname==='127.0.0.1')return route.continue();
    return route.abort();
   });

@@ -4958,7 +4958,7 @@ function HomeScreen({
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-normal">
-                  {pickupOrderingEnabled() ? "Pickup pilot. Use your real location. Pay at the shop; follow order status and Ready notifications in-app." : "Pickup development. Catalog reads require real location. Order submission and Ready notifications remain disabled until database activation."}
+                  {pickupOrderingEnabled() ? "Pickup pilot. Use your real location. Pay at the shop; follow order status and Ready notifications in-app." : "Browse local menus without location. Pickup ordering is not available yet."}
                 </p>
               </div>
             )}
