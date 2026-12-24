@@ -55,3 +55,13 @@ export async function installVerifiedApp(download:()=>Promise<unknown>,verify:()
  await verify();
  await activate();
 }
+
+/** Verification is bound to the worker that was checked, including during the
+ * short success animation. A new controller or cancel must never reopen. */
+export function verifiedWorkerStillCurrent(
+ container:Pick<ServiceWorkerContainer,"controller">,
+ worker:ServiceWorker|null,
+ signal:AbortSignal,
+):boolean {
+ return !signal.aborted && worker!==null && container.controller===worker;
+}

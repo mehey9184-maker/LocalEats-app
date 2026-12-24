@@ -1,3 +1,4 @@
+import {ScreenSkeleton} from "../components/ScreenSkeleton";
 import { ArrowLeft, ShoppingBag, Clock, Receipt, PackageCheck, MapPin, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Shop } from "../types";
@@ -204,30 +205,7 @@ export function OrderHistoryScreen({
             <button type="button" onClick={onBrowse} className="block mx-auto mt-2 min-h-11 px-4 text-sm font-semibold text-orange-700 dark:text-orange-300">Browse shops</button>
           </div>
         ) : orders === null && !error ? (
-          <div className="space-y-4" role="status" aria-label="Loading pickup orders">
-            {[1, 2, 3].map((n) => (
-              <div
-                key={`history-skeleton-${n}`}
-                className="p-4 rounded-3xl bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 shadow-sm motion-safe:animate-pulse space-y-3"
-              >
-                <div className="flex justify-between items-start">
-                  <div className="space-y-1.5 w-1/2">
-                    <div className="h-4 bg-slate-200 dark:bg-slate-700 rounded-md w-3/4" />
-                    <div className="h-3 bg-slate-100 dark:bg-slate-700/60 rounded-md w-1/2" />
-                  </div>
-                  <div className="space-y-1.5 w-20 flex flex-col items-end">
-                    <div className="h-4 bg-slate-200 dark:bg-slate-700 rounded-md w-14" />
-                    <div className="h-4 bg-slate-100 dark:bg-slate-700/60 rounded-full w-16" />
-                  </div>
-                </div>
-                <div className="h-10 bg-slate-100 dark:bg-slate-700/40 rounded-2xl" />
-                <div className="flex justify-between pt-1">
-                  <div className="h-3 bg-slate-100 dark:bg-slate-700/50 rounded w-20" />
-                  <div className="h-7 bg-slate-200 dark:bg-slate-700 rounded-xl w-24" />
-                </div>
-              </div>
-            ))}
-          </div>
+          <ScreenSkeleton label="Loading order history…"/>
         ) : error && !orders?.length ? null : displayedHistory.length === 0 ? (
           <div className="text-center py-8 px-4">
             <div className="w-16 h-16 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-4 text-slate-400">

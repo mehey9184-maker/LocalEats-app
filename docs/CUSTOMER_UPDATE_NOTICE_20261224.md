@@ -42,3 +42,17 @@ Users can reread notes in Settings. Existing install gate retains the old
 worker on failed candidate download/format checks. This is not a complete
 post-activation crash rollback guarantee: release rollback/promotion and
 compatibility rehearsal remain a separate owner-approved reliability task.
+
+## Final visual simplification and last-moment safety
+Release notes are an open-text feed instead of a nested bordered card. The
+short, plain-language lines enter and exit gently (no movement for reduced
+motion). The real progress meter stays separate. The verified worker identity
+is checked again at both the success animation and immediately before
+reopening; an intervening update or cancellation cannot trigger a refresh.
+
+Cross-page audit: Discover's text introduction and empty-result helper do not
+need card frames; pagination uses a divider, retaining all touch targets.
+Home catalog and Tracking/History loading now show neutral status, without
+inventing any card counts. Settings release history uses a simple expandable
+text row. Shop/product/order cards, price and payment status separation,
+action/consent controls, error and offline warnings remain unchanged.

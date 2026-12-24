@@ -4,9 +4,10 @@
       "version": "4.1.0",
       "date": "2026-12-24",
       "changes": [
-        "Update reminders only appear when reopening is needed.",
-        "See what's included while app files are verified.",
-        "Installed version and release history in Settings."
+        "Update prompts only when needed.",
+        "Clear update notes and file checks.",
+        "Version history in Settings.",
+        "Cleaner text and loading states."
       ]
     },
     {

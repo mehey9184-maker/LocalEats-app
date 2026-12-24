@@ -325,8 +325,8 @@ export function SettingsScreen({
           <button type="button" onClick={()=>window.dispatchEvent(new Event("localeats_open_privacy_notice"))} className="block min-h-11 text-sm font-semibold text-orange-700 dark:text-orange-300">Review privacy information</button>
           <button type="button" onClick={()=>window.dispatchEvent(new Event("localeats_open_cookie_preferences"))} className="block min-h-11 text-sm font-semibold text-orange-700 dark:text-orange-300">Cookie preferences</button>
         </section>
-        <details className="le-radius-card rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4">
-          <summary className="min-h-12 flex items-center justify-between gap-3 cursor-pointer text-sm font-semibold list-none">
+        <details className="border-t border-slate-200 dark:border-slate-700 px-1">
+          <summary className="min-h-12 flex items-center justify-between gap-3 cursor-pointer rounded-lg text-sm font-semibold list-none focus-visible:outline-2 focus-visible:outline-orange-600">
             <span>What's new</span><span className="flex shrink-0 items-center gap-2 text-xs text-slate-600 dark:text-slate-300">v{CUSTOMER_RELEASE.version}<ChevronRight className="size-4" aria-hidden="true"/></span>
           </summary>
           <div className="space-y-4 pb-4">

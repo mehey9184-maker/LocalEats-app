@@ -41,6 +41,13 @@ try {
  await tab.goto(url+'/tests/app-update-preview-fixture.html');
  await tab.getByRole('button',{name:'Update app'}).click();
  const bar=tab.getByRole('progressbar',{name:'App file verification'});
+ const notes=tab.getByRole('region',{name:'Release notes'});
+ await notes.waitFor();
+ const geometry=await notes.evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth,border:getComputedStyle(el).borderTopWidth,bg:getComputedStyle(el).backgroundColor}));
+ assert.ok(geometry.scroll<=geometry.width+1,JSON.stringify(geometry));
+ assert.equal(geometry.border,'0px');
+ assert.equal(geometry.bg,'rgba(0, 0, 0, 0)');
+
  await tab.waitForFunction(()=>document.querySelector('[role=progressbar]')?.getAttribute('aria-valuenow')==='6');
  assert.equal(await tab.getByRole('heading',{name:'Getting LocalEats ready'}).count(),1,'Success is not shown before the fill arrives.');
  await tab.getByRole('heading',{name:'Ready to reopen'}).waitFor();

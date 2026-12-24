@@ -51,3 +51,11 @@ test("verified update screen receives the target worker release notes, not the o
  await verifyRootAppUpdate(container,origin,()=>{},new AbortController().signal,100,note=>received.push(note));
  assert.deepEqual(received,[release]);
 });
+test("a verified worker must still control the page at the moment of reopening",async()=>{
+ const {verifiedWorkerStillCurrent}=await import("../src/services/appUpdateVerify.ts");
+ const first={scriptURL:origin+"/sw.js"},second={scriptURL:origin+"/sw.js"};
+ const container={controller:first},ctrl=new AbortController();
+ assert.equal(verifiedWorkerStillCurrent(container,first,ctrl.signal),true);
+ container.controller=second;assert.equal(verifiedWorkerStillCurrent(container,first,ctrl.signal),false);
+ container.controller=first;ctrl.abort();assert.equal(verifiedWorkerStillCurrent(container,first,ctrl.signal),false);
+});
