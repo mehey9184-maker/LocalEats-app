@@ -197,10 +197,11 @@ export function OrderHistoryScreen({
         )}
         {!signedIn ? (
           <div className="py-8 text-center">
-            <h2 className="font-semibold">Sign in to view orders</h2>
+            <h2 className="font-semibold">Sign in to see past orders</h2>
             <button type="button" onClick={onSignIn} className="mt-4 min-h-[44px] rounded-xl bg-orange-600 px-6 text-sm font-bold text-white">
               Sign in
             </button>
+            <button type="button" onClick={onBrowse} className="block mx-auto mt-2 min-h-11 px-4 text-sm font-semibold text-orange-700 dark:text-orange-300">Browse shops</button>
           </div>
         ) : orders === null && !error ? (
           <div className="space-y-4" role="status" aria-label="Loading pickup orders">

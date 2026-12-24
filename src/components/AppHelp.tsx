@@ -47,7 +47,7 @@ export function AppHelp({
         <>
           <AnimatePresence>
             {shouldShowButton && (
-              <div className={floatingGuide ? "fixed bottom-[92px] right-4 md:right-6 md:bottom-6 z-[90]" : "le-app-guide-footer relative -mt-16 flex justify-end px-4 pt-2 pb-[calc(92px+env(safe-area-inset-bottom))] max-w-screen-xl mx-auto"}>
+              <div className={floatingGuide ? "fixed bottom-[92px] right-4 md:right-6 md:bottom-6 z-[90] hidden md:flex" : "le-app-guide-footer relative -mt-16 flex justify-end px-4 pt-2 pb-[calc(92px+env(safe-area-inset-bottom))] max-w-screen-xl mx-auto"}>
               <motion.button
                 id="tour-help-trigger"
                 initial={{ scale: 0, opacity: 0, y: 15 }}
@@ -110,7 +110,7 @@ export function AppHelp({
                     <FeatureRow icon={Store} title="1. Find a Store" desc="Browse nearby shops and their menus." />
                     <FeatureRow icon={ShoppingBag} title="2. Customize Order" desc="Choose your meals and add any special instructions." />
                     <FeatureRow icon={Map} title="3. Check location" desc="Allow location to check whether pickup is available." />
-                    <FeatureRow icon={Bike} title="4. Track pickup" desc="Check Orders for updates and collect when the shop marks it ready." />
+                    <FeatureRow icon={ShoppingBag} title="4. Track pickup" desc="Check Orders for updates and collect when the shop marks it ready." />
                   </div>
                 </div>
 

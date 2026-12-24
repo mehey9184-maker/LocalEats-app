@@ -9,7 +9,7 @@ test("customer login cannot treat remembered localStorage or unverified WebAuthn
  assert.doesNotMatch(src,/localStorage\.setItem\(\s*["']remember_me_secure_token/);
  assert.doesNotMatch(src,/localStorage\.setItem\(\s*["']biometric_credential_id/);
  assert.doesNotMatch(src,/fallback_mock_credential_id/);
- assert.match(src,/Fingerprint \/ Face ID sign-in is coming soon\. Use your password\./);
+ assert.doesNotMatch(src,/Fingerprint \/ Face ID sign-in is coming soon/);
  assert.doesNotMatch(src,/id=["']biometric-login-btn["']/);
 });
 test("customer password login, ordinary remember-email and recovery are retained",()=>{

@@ -8,19 +8,10 @@ const toast=source("src/components/AppNotificationToast.tsx");
 const app=source("src/App.tsx");
 const auth=source("src/lib/supabase.ts");
 
-test("Apple button shows proper Apple brand mark, not fruit and not a fake OAuth attempt",()=>{
+test("Unsupported Apple provider is not advertised or callable",()=>{
  assert.match(brand,/M12\.152 6\.896/);
  assert.match(brand,/viewBox="0 0 24 24"/);
- assert.match(login,/AppleBrandIcon/);
- assert.doesNotMatch(login,/<Apple className=/);
- const start=login.indexOf('id="apple-oauth-btn"');
- assert.ok(start>=0,"Apple button preserved");
- const block=login.slice(start,login.indexOf("</button>",start));
- assert.match(block,/\bdisabled\b/);
- assert.match(block,/Coming soon/);
- assert.match(block,/aria-describedby="apple-oauth-status"/);
- assert.doesNotMatch(block,/signInWithOAuth/);
- assert.doesNotMatch(block,/onClick=/);
+ assert.doesNotMatch(login,/id="apple-oauth-btn"|Continue with Apple|provider:\s*["']apple/);
  assert.match(auth,/if \(provider === 'google'\)/);
  assert.match(auth,/OAuth provider not supported/);
 });

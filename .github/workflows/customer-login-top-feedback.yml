@@ -42,11 +42,15 @@ jobs:
         env:
           LOGIN_FEEDBACK_SCREENSHOTS: /tmp/localeats-login-feedback
         run: node tests/login-feedback-browser.mjs
+      - name: First-use guest recovery and consent (fictional, network blocked)
+        run: node tests/customer-first-use-browser.mjs
       - name: Upload browser screenshots
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: login-apple-top-notice
-          path: /tmp/localeats-login-feedback
+          path: |
+            /tmp/localeats-login-feedback
+            /tmp/localeats-first-use
           if-no-files-found: ignore
           retention-days: 7

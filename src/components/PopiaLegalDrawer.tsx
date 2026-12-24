@@ -97,11 +97,11 @@ export function PopiaLegalDrawer({ onConsentChange,enabled=true }: PopiaLegalDra
         >
           <div
             id="popia-modal-container"
-            className="le-onboarding-steady le-polish-privacy-detail le-polish-dialog le-polish-settings w-full max-w-xl bg-slate-950/90 backdrop-blur-xl rounded-t-[32px] sm:rounded-[24px] max-h-[85vh] sm:max-h-[85vh] overflow-hidden flex flex-col shadow-2xl border border-slate-500/25  text-white"
+            className="le-onboarding-steady le-polish-privacy-detail le-polish-dialog le-polish-settings w-full max-w-xl bg-white dark:bg-slate-900 rounded-t-[32px] sm:rounded-[24px] max-h-[85vh] sm:max-h-[85vh] overflow-hidden flex flex-col shadow-2xl border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
           >
 
             {/* Header with South African Culinary Pride Banner */}
-            <header className="px-6 py-5 bg-gradient-to-r from-slate-900 to-slate-800 border-b border-slate-500/20 flex items-center justify-between shrink-0 relative overflow-hidden">
+            <header className="px-4 py-3 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between shrink-0 relative overflow-hidden">
               <div className="absolute right-0 top-0 opacity-10 pointer-events-none transform translate-x-4 -translate-y-4">
                 <Flame className="w-40 h-40 text-orange-400" />
               </div>
@@ -111,17 +111,15 @@ export function PopiaLegalDrawer({ onConsentChange,enabled=true }: PopiaLegalDra
                   <Scale className="w-6 h-6" />
                 </div>
                 <div>
-                  <div className="flex items-center gap-1.5">
-                    <h2 className="text-lg font-extrabold tracking-tight text-white leading-tight">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white leading-tight">
                       LocalEats privacy
                     </h2>
                     <span className="bg-[#c2410c] text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded uppercase">
                       Act 4 of 2013
                     </span>
                   </div>
-                  <p className="text-[10px] text-orange-400/80 font-black uppercase tracking-widest mt-0.5 flex items-center gap-1">
-                    <Flame className="w-3 h-3" /> Celebrating South African Township Flavours Securely
-                  </p>
+
                 </div>
               </div>
               <button
@@ -134,7 +132,7 @@ export function PopiaLegalDrawer({ onConsentChange,enabled=true }: PopiaLegalDra
             </header>
 
             {/* Quick Section Tab Switcher */}
-            <div className="flex border-b border-slate-500/15 p-2 overflow-x-auto shrink-0 bg-slate-950/40 scrollbar-none gap-1.5">
+            <div className="flex flex-wrap border-b border-slate-200 dark:border-slate-700 p-2 shrink-0 bg-slate-50 dark:bg-slate-900 gap-1.5">
               {[
                 { id: "privacy", label: "POPIA Privacy" },
                 { id: "culture", label: "Local food" },
@@ -146,10 +144,10 @@ export function PopiaLegalDrawer({ onConsentChange,enabled=true }: PopiaLegalDra
                   key={tab.id}
                   id={`popia-tab-${tab.id}`}
                   onClick={() => setActiveSection(tab.id as any)}
-                  className={`px-4 py-2.5 text-[12px] min-h-[44px] font-semibold rounded-xl transition-all cursor-pointer border shrink-0 ${
+                  className={`px-2.5 py-1 text-[12px] min-h-[44px] font-semibold rounded-xl transition-all cursor-pointer border shrink-0 ${
                     activeSection === tab.id
                       ? "bg-[#c2410c] text-white border-transparent shadow shadow-orange-500/20"
-                      : "text-slate-300 hover:text-white hover:bg-slate-900/40 border-slate-500/5"
+                      : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border-slate-200 dark:border-slate-700"
                   }`}
                 >
                   {tab.label}
@@ -157,19 +155,19 @@ export function PopiaLegalDrawer({ onConsentChange,enabled=true }: PopiaLegalDra
               ))}
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-6 space-y-4 text-sm leading-relaxed text-slate-200">
-              {activeSection==="privacy"&&<div className="space-y-3"><h3 className="font-bold text-white">Location and contact information</h3><p>Location helps find nearby shops and check pickup availability. Your account contact details and order information help the shop prepare your pickup. LocalEats currently supports pickup rather than rider delivery.</p></div>}
-              {activeSection==="culture"&&<div className="space-y-3"><h3 className="font-bold text-white">Supporting local food businesses</h3><p>Browse menus, review the total and send an order to the shop. You collect and pay at the shop.</p></div>}
-              {activeSection==="rider"&&<div><h3 className="font-bold text-white">Pickup only</h3><p className="mt-2">Rider delivery is not part of the current pickup service.</p></div>}
-              {activeSection==="merchant"&&<div><h3 className="font-bold text-white">Your order and the shop</h3><p className="mt-2">The shop needs order details and relevant contact information to prepare your meal and arrange collection.</p></div>}
-              {activeSection==="safeguards"&&<div><h3 className="font-bold text-white">Your choices</h3><p className="mt-2">Manage optional cookie preferences in Settings. Change location and notification permissions in your browser or device. Use Support to ask about your information.</p></div>}
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-4 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+              {activeSection==="privacy"&&<div className="space-y-3"><h3 className="font-bold text-slate-900 dark:text-white">Location and contact information</h3><p>Location helps find nearby shops and check pickup availability. Your account contact details and order information help the shop prepare your pickup. LocalEats currently supports pickup rather than rider delivery.</p></div>}
+              {activeSection==="culture"&&<div className="space-y-3"><h3 className="font-bold text-slate-900 dark:text-white">Supporting local food businesses</h3><p>Browse menus, review the total and send an order to the shop. You collect and pay at the shop.</p></div>}
+              {activeSection==="rider"&&<div><h3 className="font-bold text-slate-900 dark:text-white">Pickup only</h3><p className="mt-2">Rider delivery is not part of the current pickup service.</p></div>}
+              {activeSection==="merchant"&&<div><h3 className="font-bold text-slate-900 dark:text-white">Your order and the shop</h3><p className="mt-2">The shop needs order details and relevant contact information to prepare your meal and arrange collection.</p></div>}
+              {activeSection==="safeguards"&&<div><h3 className="font-bold text-slate-900 dark:text-white">Your choices</h3><p className="mt-2">Manage optional cookie preferences in Settings. Change location and notification permissions in your browser or device. Use Support to ask about your information.</p></div>}
             </div>
 
             {/* Bottom Footer with High-Trust Actions */}
-            <footer className="px-6 py-5 bg-slate-900 border-t border-slate-500/20 flex flex-col sm:flex-row items-center justify-between gap-4 shrink-0">
+            <footer className="px-4 py-3 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row items-center justify-between gap-4 shrink-0">
               <div className="flex items-center gap-2.5">
                 <CheckCircle2 className={`w-5 h-5 ${hasAcknowledged ? "text-orange-400" : "text-slate-600"}`} />
-                <span className="text-xs text-slate-200 font-bold uppercase tracking-wider">
+                <span className="text-xs text-slate-600 dark:text-slate-300 font-semibold">
                   {hasAcknowledged ? "Privacy information acknowledged" : "Review at your own pace"}
                 </span>
               </div>
@@ -179,7 +177,7 @@ export function PopiaLegalDrawer({ onConsentChange,enabled=true }: PopiaLegalDra
                   id="popia-dismiss-btn"
                   type="button"
                   onClick={() => setIsOpen(false)}
-                  className="flex-1 sm:flex-none px-4 py-3 bg-slate-950/60 hover:bg-slate-900 text-slate-200 border border-slate-500/20 text-[11px] font-black uppercase tracking-wider rounded-2xl transition-all cursor-pointer text-center"
+                  className="flex-1 sm:flex-none px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-[11px] font-black uppercase tracking-wider rounded-2xl transition-all cursor-pointer text-center"
                 >
                   Dismiss
                 </button>

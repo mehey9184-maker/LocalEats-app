@@ -19,7 +19,7 @@ test("five original navigation tabs remain with focus outlines and active-state 
  assert.match(navigation,/aria-current=/);
  assert.match(navigation,/focus-visible:outline-orange-500/);
  assert.match(navigation,/if \(screen === currentScreen\) return/);
- assert.match(navigation,/activeOrdersCount > 0/);
+ assert.match(navigation,/handleNavClick\("order-tracking"\)/);
  assert.match(navigation,/onNavigate\(screen\)/);
 });
 test("navigation badge does not run an infinite attention-grabbing pulse",()=>{
@@ -75,7 +75,7 @@ test("cart quantity animations obey reduced motion; pickup quantity guard stays"
 });
 test("settings navigation and toggles are keyboard accessible, no delivery-first copy",()=>{
  assert.match(settings,/<button\s+type="button"\s+onClick=\{\(\) => handleAction\(onProfile\)\}/);
- assert.match(settings,/aria-label=\{\`Edit profile for/);
+ assert.match(settings,/aria-label=\{signedIn\?\`Edit profile for/);
  assert.match(settings,/aria-label="Back to previous screen"/);
  assert.match(settings,/role="switch"/);
  assert.match(settings,/aria-checked=\{!!isDarkMode\}/);

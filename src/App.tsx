@@ -27,7 +27,6 @@ import {shouldPollCustomerHistory,ACTIVE_HISTORY_MS} from "./services/historyPol
  */
 
 // removed CheckoutScreen import
-import SystemStatusIndicator from "./components/SystemStatusIndicator";
 import {AppNotificationToast} from "./components/AppNotificationToast";
 import { CircuitBreaker } from "./utils/circuitBreaker";
 import { IdempotencyManager } from "./utils/idempotency";
@@ -449,6 +448,8 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const signupDraft=useRef<{fullName:string;email:string;phone:string}|undefined>(undefined);
   const [signupVerificationEmailSent, setSignupVerificationEmailSent] = useState(false);
+  const [signupCompletionEmail,setSignupCompletionEmail]=useState<string>();
+  useEffect(()=>{if(currentScreen==="setup-password"&&!signupDraft.current)setCurrentScreen("signup");},[currentScreen,setCurrentScreen]);
   const checkoutReturn = useRef(createCheckoutReturn());
   const checkoutVisited = useRef(false);
   const qrEntry = useRef(qrShopId(window.location.search));
@@ -507,14 +508,10 @@ export default function App() {
     });
   });
 
-  useEffect(() => {
-    if (userProfile && (userProfile.fullName || userProfile.email || userProfile.phone)) {
-      safeLocalStorageSet("userProfile", JSON.stringify(userProfile));
-      if (!localStorage.getItem("remember_me_secure_token")) {
-        localStorage.setItem("remember_me_secure_token", userProfile.id || userProfile.email || "true");
-      }
-    }
-  }, [userProfile]);
+  const customerAccountVerified=canManageCustomerProfile(auth.currentUser,session?.user?.id);
+  const profileVerified=customerAccountVerified&&userProfile.id===session?.user?.id;
+  const visibleCustomerProfile:UserProfile=profileVerified?userProfile:{fullName:"",email:"",phone:"",city:SUPPORTED_CITIES[0],address:"",country:"South Africa",role:"user"};
+
 
   // Always hold the first render until Firebase knows whether this is a
   // returning customer or a guest; IndexedDB auth is not synchronous.
@@ -638,6 +635,8 @@ export default function App() {
   const [shops, setShops] = useState<Shop[]>([]);
   const [loadingShops, setLoadingShops] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const [locationIssue, setLocationIssue] = useState<string | null>(null);
+  const locationRequestGeneration = useRef(0);
   const [cart, setCart] = useState<CartItem[]>(() => {
     const loadedCart = safeLocalStorageGet("cart", []) as CartItem[];
     if (Array.isArray(loadedCart)) {
@@ -649,8 +648,9 @@ export default function App() {
   const [syncError, setSyncError] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
 
-  // Network Heartbeat Monitor
-  const { metrics: heartbeatMetrics, isPinging: isPingingHeartbeat, runHeartbeatPing } = useNetworkHeartbeat(15000, currentScreen === "settings");
+  // Public Settings no longer renders network diagnostics. Do not query the legacy
+  // database on a guest visit or periodic timer; keep explicit manual recovery only.
+  const { metrics: heartbeatMetrics, isPinging: isPingingHeartbeat, runHeartbeatPing } = useNetworkHeartbeat(15000, false);
 
   // Continuous background offline cart synchronization and network state monitoring
   // Retained carts are local only. Legacy order/cancellation replay is disabled.
@@ -980,8 +980,8 @@ export default function App() {
 
   // PERSISTENCE SYNCING
   useEffect(() => {
-    safeLocalStorageSet("userProfile", JSON.stringify(userProfile));
-  }, [userProfile]);
+    if(profileVerified)safeLocalStorageSet("userProfile", JSON.stringify(userProfile));
+  }, [profileVerified,userProfile]);
 
   useEffect(() => {
     safeLocalStorageSet("cart", JSON.stringify(cart));
@@ -1383,7 +1383,6 @@ export default function App() {
         message: "Back online! Refreshing current shop information.",
         type: "success",
       });
-      runHeartbeatPing();
       processNetworkQueue(async (req) => {
         console.log("[Auto Sync on Reconnect]", req);
         return true;
@@ -1421,10 +1420,11 @@ export default function App() {
   }, [fetchShopsData, syncOfflineOrders]);
 
   const requestLocation = useCallback((silent = false) => {
+    const generation = ++locationRequestGeneration.current;
     if (!navigator.geolocation) {
-      setLoadingShops(false);
-      setFetchError("Location is unavailable in this browser. Use a browser with location access to find pickup shops.");
-      if (!silent) {
+      setUserLocation(null);
+      setLocationIssue("Location is unavailable in this browser. Use a browser with location access to find pickup shops.");
+      if (silent !== true) {
         setNotification({
           message: "Geolocation is not supported by your browser",
           type: "info",
@@ -1435,10 +1435,13 @@ export default function App() {
 
     navigator.geolocation.getCurrentPosition(
       (position) => {
+        if(generation!==locationRequestGeneration.current)return;
+        setLocationIssue(null);
         setUserLocation(previous=>previous?.lat===position.coords.latitude && previous?.lng===position.coords.longitude ? previous : {lat:position.coords.latitude,lng:position.coords.longitude});
         // Notification removed to keep it in the background as requested
       },
       (error) => {
+        if(generation!==locationRequestGeneration.current)return;
         if (error?.message && error.message.includes("permissions policy")) {
           console.log("Geolocation disabled by iframe permissions policy.");
         } else {
@@ -1447,9 +1450,8 @@ export default function App() {
         // Any denied/timed-out GPS must revoke previously displayed
         // distance/ordering claims; fall back only to public browse-only data.
         setUserLocation(null);
-        setLoadingShops(false);
-        setFetchError(error.code === error.PERMISSION_DENIED ? "Location access denied. Allow location and tap Reload shops & live data." : "Location timed out. Enable device and browser location services, then tap Reload shops & live data.");
-        if (silent) return; // Keep the existing non-intrusive automatic location behavior.
+        setLocationIssue(error.code === error.PERMISSION_DENIED ? "Location access denied. Allow location in settings, then check again." : "Location timed out. Enable location, then check again.");
+        if (silent === true) return; // Keep the existing non-intrusive automatic location behavior.
         
         let errorMsg = "Could not get your location automatically.";
         if (error.code === error.PERMISSION_DENIED) {
@@ -1551,6 +1553,7 @@ export default function App() {
   }, []);
 
   const fetchUserProfile = useCallback(async (userId: string, retries = 2) => {
+    const sameProfileOwner=(profile:UserProfile):UserProfile=>profile.id===userId?profile:{fullName:"",email:"",phone:"",city:"Johannesburg",address:"",country:"South Africa",role:"user"};
     try {
       let data: any = null;
       let error: any = null;
@@ -1583,8 +1586,9 @@ export default function App() {
         console.info("[Profile] Database query note:", error.message || error);
       }
 
+      if(auth.currentUser?.uid!==userId)return;
       if (data) {
-        setUserProfile((prev) => ({
+        setUserProfile((previous) => {const prev=sameProfileOwner(previous);return ({
           ...prev,
           id: data.user_id || data.id || userId,
           fullName: data.fullName || data.full_name || data.name || prev.fullName || "",
@@ -1597,7 +1601,7 @@ export default function App() {
           photoURL: data.photo_url || data.avatar_url || data.photoURL || prev.photoURL || "",
           latitude: data.current_latitude || data.latitude || prev.latitude,
           longitude: data.current_longitude || data.longitude || prev.longitude,
-        }));
+        });});
         if (data.favorites && Array.isArray(data.favorites)) {
           setFavorites(data.favorites);
         }
@@ -1614,12 +1618,12 @@ export default function App() {
             const userMeta=authUser.user_metadata || {};
             const fallbackName=userMeta.full_name || userMeta.fullName ||
               userMeta.name || authUser.email?.split("@")[0] || "";
-            setUserProfile(prev=>({
+            setUserProfile(previous=>{const prev=sameProfileOwner(previous);return ({
               ...prev,id:userId,
               email:authUser.email || prev.email || "",
               fullName:fallbackName || prev.fullName || "",
               phone:typeof userMeta.phone==="string" ? userMeta.phone : prev.phone,
-            }));
+            });});
           }
         } catch (authFetchErr) {
           console.warn("[Profile Sync from Auth Notice]", authFetchErr);
@@ -1707,7 +1711,7 @@ export default function App() {
         city: SUPPORTED_CITIES[0] || "Johannesburg",
         address: "",
         country: "South Africa",
-        role: uMeta.role || "customer"
+        role: "user"
       };
       setUserProfile(freshProfile);
       setCart([]);
@@ -2015,14 +2019,14 @@ export default function App() {
           // Seed user profile state immediately from session metadata
           if (session.user) {
             const uMeta = session.user.user_metadata || {};
-            setUserProfile((prev) => ({
+            setUserProfile((previous) => {const prev:UserProfile=previous.id===session.user.id?previous:{fullName:"",email:"",phone:"",city:"Johannesburg",address:"",country:"South Africa",role:"user"};return ({
               ...prev,
               id: session.user.id,
               email: session.user.email || prev.email || "",
               fullName: uMeta.full_name || uMeta.fullName || uMeta.name || prev.fullName || session.user.email?.split("@")[0] || "",
               phone: uMeta.phone || prev.phone || "",
-              role: uMeta.role || prev.role || "customer",
-            }));
+              role: prev.role || "user",
+            });});
           }
 
           fetchUserProfile(session.user.id);
@@ -2065,7 +2069,7 @@ export default function App() {
             console.info("[Auth] No active session online. Resetting unauthenticated state.");
             localStorage.removeItem("remember_me_secure_token");
             localStorage.removeItem("localeats_session");
-            if (cachedProfile?.id && !hasToken) {
+            if (cachedProfile && !hasToken) {
               localStorage.removeItem("userProfile");
               setUserProfile({
                 fullName: "",
@@ -2384,7 +2388,6 @@ export default function App() {
       return;
     }
     // Location is optional for browsing but required for pickup eligibility.
-    if(!userLocation)requestLocation(false);
     void fetchShopsData(0,true);
   };
 
@@ -2400,10 +2403,26 @@ export default function App() {
   },[fetchShopsData,catalogReadNeeded]);
 
   useEffect(() => {
-    if (currentScreen === "home" || currentScreen === "explore" || currentScreen === "discover") {
-      requestLocation(true);
-    }
-  }, [requestLocation, currentScreen]);
+    if(!catalogScreenActive || !navigator.permissions)return;
+    let active=true, permission:PermissionStatus|undefined;
+    const reconcilePermission=()=>{
+      if(!active||!permission)return;
+      if(permission.state==="granted"){requestLocation(true);return;}
+      // Revoked consent also invalidates previously verified client distance.
+      ++locationRequestGeneration.current;
+      setUserLocation(null);
+      setLocationIssue(permission.state==="denied"?"Location access denied. Allow location in settings, then check again.":null);
+    };
+    // Already granted locations can refresh silently. First-time browsers
+    // keep browsing and request permission only via the location action.
+    void navigator.permissions.query({name:"geolocation"}).then(result=>{
+      if(!active)return;
+      permission=result;
+      reconcilePermission();
+      permission.addEventListener?.("change",reconcilePermission);
+    }).catch(()=>{/* explicit check remains available */});
+    return()=>{active=false;permission?.removeEventListener?.("change",reconcilePermission);};
+  }, [requestLocation, catalogScreenActive]);
 
   // Store menus stay browsable when GPS is denied. Do not force a second
   // permission request or clear their genuine catalog while reading a menu.
@@ -2698,9 +2717,9 @@ export default function App() {
   );
 
   useEffect(() => {
-    localStorage.setItem("userProfile", JSON.stringify(userProfile));
+    if(!profileVerified)return;
 
-    // Sync with Supabase if session exists
+    // Only a verified matching customer may sync their own profile.
     if (session?.user?.id && customerProfileWritesEnabled()) {
       const timer = setTimeout(async () => {
         if (!navigator.onLine) return;
@@ -2760,7 +2779,7 @@ export default function App() {
       }, 2000);
       return () => clearTimeout(timer);
     }
-  }, [userProfile, session, favorites]);
+  }, [userProfile, session, favorites, profileVerified]);
 
   const checkoutBackground=currentScreen==="checkout"?(previousScreen==="store-info"&&selectedStore?"store-info":"home"):currentScreen;
   useScreenScrollMemory(checkoutBackground);
@@ -2968,7 +2987,6 @@ export default function App() {
                   initialDetails={signupDraft.current}
                   onNext={(data) => {
                     signupDraft.current=data;
-                    setUserProfile((prev) => ({ ...prev, ...data }));
                     setCurrentScreen("setup-password");
                   }}
                   onLogin={() => { signupDraft.current=undefined;setCurrentScreen("login"); }}
@@ -2982,7 +3000,8 @@ export default function App() {
                     setCurrentScreen(prev => completedSignInScreen(prev, checkoutReturn.current.destination()) as Screen);
                   }}
                   onSignUp={() => setCurrentScreen("signup")}
-                  onGuestBrowse={() => { checkoutReturn.current.complete(); setCurrentScreen(selectedStoreId ? "store-info" : "home"); }}
+                  onGuestBrowse={() => { signupDraft.current=undefined; checkoutReturn.current.complete(); setCurrentScreen(selectedStoreId ? "store-info" : "home"); }}
+                  onBack={() => {signupDraft.current=undefined;setCurrentScreen(previousScreen||"splash");}}
                   setNotification={setNotification}
                   biometricsEnabled={biometricsEnabled}
                   onToggleBiometrics={(val) => {
@@ -2997,10 +3016,11 @@ export default function App() {
                 />
               )}
               {/* Verify screen skipped for now */}
-              {currentScreen === "setup-password" && (
+              {currentScreen === "setup-password" && signupDraft.current && (
                 <SetupPasswordScreen
-                  signupData={userProfile}
+                  signupData={signupDraft.current}
                   onNext={(verificationEmailSent) => {
+                    setSignupCompletionEmail(signupDraft.current?.email);
                     signupDraft.current=undefined;
                     setSignupVerificationEmailSent(verificationEmailSent);
                     setCurrentScreen("success");
@@ -3012,7 +3032,7 @@ export default function App() {
               )}
               {currentScreen === "success" && (
                 <SuccessScreen
-                  email={userProfile?.email || undefined}
+                  email={signupCompletionEmail || session?.user?.email || undefined}
                   verificationEmailSent={signupVerificationEmailSent}
                   onCompleteProfile={() => navigateToProfile("complete-profile")}
                   onExplore={() => setCurrentScreen(checkoutReturn.current.destination() || "home")}
@@ -3048,11 +3068,12 @@ export default function App() {
               )}
               {checkoutBackground === "home" && (
                 <HomeScreen
-                  userProfile={userProfile}
+                  userProfile={visibleCustomerProfile}
                   session={session}
                   shops={visibleShops}
                   loadingShops={loadingShops}
                   fetchError={fetchError}
+                  locationIssue={locationIssue}
                   isOnline={isOnline}
                   onSettings={() => {
                     setCurrentScreen("settings");
@@ -3222,7 +3243,7 @@ export default function App() {
                     }
                     toggleFavorite(selectedStoreId || "");
                   }}
-                  userProfile={userProfile}
+                  userProfile={visibleCustomerProfile}
                   session={session}
                   onSignUp={() => setCurrentScreen("signup")}
                   addToCart={addToCart}
@@ -3262,7 +3283,8 @@ export default function App() {
                   <Suspense fallback={<ScreenSkeleton label="Loading…" />}>
                 <SettingsScreen
                   avatarUid={canManageCustomerProfile(auth.currentUser,session?.user?.id)?historyUserId:undefined}
-                  userProfile={userProfile}
+                  userProfile={visibleCustomerProfile}
+                  signedIn={customerAccountVerified}
                   setUserProfile={setUserProfile}
                   forcedTheme={forcedTheme}
                   onSetForcedTheme={setForcedTheme}
@@ -3280,7 +3302,7 @@ export default function App() {
                     setPreviousScreen("settings");
                     setCurrentScreen("admin-orders");
                   }}
-                  onShopDashboard={(userProfile.role==="merchant"||userProfile.role==="shop_owner"||userProfile.is_vendor===true) ? () => {
+                  onShopDashboard={profileVerified&&(userProfile.role==="merchant"||userProfile.role==="shop_owner"||userProfile.is_vendor===true) ? () => {
                     window.open("https://dashboard.localeatssa.co.za/","_blank","noopener,noreferrer");
                   } : undefined}
                   onContactUs={() => {
@@ -3358,7 +3380,7 @@ export default function App() {
                   showConfirm={showConfirm}
                   showPasswordPrompt={showPasswordPrompt}
                   isOnline={isOnline}
-                  onSubscribeToPush={subscribeToPushNotifications}
+                  onSubscribeToPush={customerAccountVerified?subscribeToPushNotifications:undefined}
                   nearbyShopAlerts={nearbyShopAlerts}
                   onNearbyShopAlertsChange={toggleNearbyShopAlerts}
                   onManualSync={handleManualSync}
@@ -3393,7 +3415,7 @@ export default function App() {
                   <Suspense fallback={<ScreenSkeleton label="Loading…" />}>
                 <ContactScreen
                   onBack={() => setCurrentScreen(previousScreen || "profile")}
-                  userProfile={userProfile}
+                  userProfile={visibleCustomerProfile}
                   showAlert={showAlert}
                 />
                   </Suspense>
@@ -3511,7 +3533,7 @@ export default function App() {
               currentScreen={currentScreen} 
               cartCount={cartCount} 
               activeOrder={orders.find(o => o.status !== "completed" && o.status !== "cancelled" && o.status !== "delivered" && o.is_delivery)} 
-              userProfile={userProfile} 
+              userProfile={visibleCustomerProfile}
             />
           </Suspense>
           
@@ -3647,6 +3669,7 @@ function HomeScreen({
   shops,
   loadingShops,
   fetchError,
+  locationIssue,
   onSettings,
   onProfile,
   onCheckout,
@@ -3688,6 +3711,7 @@ function HomeScreen({
   shops: Shop[];
   loadingShops: boolean;
   fetchError: string | null;
+  locationIssue?: string | null;
   onSettings: () => void;
   onProfile: () => void;
   onCheckout: () => void;
@@ -4208,7 +4232,7 @@ function HomeScreen({
 
   return (
     <div className="le-home-content bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen flex flex-col font-sans relative shadow-xl">
-      <SystemStatusIndicator />
+      {/* Catalog and connectivity recovery already reflect the actual pickup API. */}
       {/* TopBar - Anchored flush to the top edge with zero rounded outer borders */}
       <header
         ref={headerRef}
@@ -4699,7 +4723,7 @@ function HomeScreen({
           </div>
         </motion.div>
 
-        {!userLocation && <LocationActionCard onCheck={onRequestLocation} issue={isLocationRecoveryMessage(fetchError)?fetchError:null}/>}
+        {!userLocation && <LocationActionCard onCheck={onRequestLocation} issue={locationIssue}/>}
 
         {/* Optional permission remains an explicit user action; no automatic prompt. */}
         {session && pickupAttentionCount > 0 && notificationPermissionStatus !== "granted" && notificationPermissionStatus !== "unsupported" && !notificationBannerDismissed && (
@@ -4864,7 +4888,7 @@ function HomeScreen({
 
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-2 max-w-xs mx-auto font-medium leading-relaxed">
               {shops.length === 0
-                ? (fetchError || "No approved, available pickup shops found within 4 km of your real location.")
+                ? (fetchError || (userLocation?"No approved pickup shops are listed near you yet.":"No published menus are listed yet. Try again later."))
                 : searchQuery
                 ? `No merchants matching "${searchQuery}". Try a different keyword.`
                 : `No kitchens currently open in "${selectedCategory}".`}
@@ -4899,7 +4923,7 @@ function HomeScreen({
                   className="w-full px-6 py-3.5 bg-orange-600 hover:bg-orange-700 text-white rounded-2xl font-bold text-xs uppercase tracking-widest shadow-lg shadow-orange-600/25 active:scale-[0.98] transition-all cursor-pointer flex items-center justify-center gap-2"
                 >
                   <RefreshCw className="w-4 h-4" />
-                  Reload Shops & Live Data
+                  Refresh menus
                 </button>
               ) : (
                 <button
@@ -4933,7 +4957,7 @@ function HomeScreen({
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-normal">
-                  {pickupOrderingEnabled() ? "Pickup pilot. Use your real location. Pay at the shop; follow order status and Ready notifications in-app." : "Pickup development. Catalog reads require real location. Order submission and Ready notifications remain disabled until database activation."}
+                  {pickupOrderingEnabled() ? "Pickup pilot. Use your real location. Pay at the shop; follow order status and Ready notifications in-app." : "Browse local menus without location. Pickup ordering is not available yet."}
                 </p>
               </div>
             )}
@@ -6528,7 +6552,7 @@ function StoreInfoScreen({
           </p>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
             {locationUnknown
-              ? "Allow location in device or browser settings, then check location on Home. No ordering without a verified location."
+              ? "Browse this menu. To order, check your location on Home. No ordering without a verified location."
               : `This shop is ${shop.distance?.toFixed(1)} km away. Choose a shop within 4 km, or browse this menu for later.`}
           </p>
         </div>
@@ -6541,7 +6565,7 @@ function StoreInfoScreen({
       )}
 
       {/* Immersive Header with Carousel */}
-      <div className="relative h-48 md:h-64 w-full group overflow-hidden shrink-0">
+      <div className="relative h-36 sm:h-48 md:h-64 w-full group overflow-hidden shrink-0">
         {shop.images && shop.images.length > 0 ? (
           <ImageCarousel images={shop.images} />
         ) : (
@@ -6858,7 +6882,7 @@ function StoreInfoScreen({
                     {reviews.length > 0 ? `${reviews.length} reviews shown` : (tableMissing?"Review details unavailable":loadingReviews?"Loading reviews…":"No reviews yet")}
                   </p>
                 </div>
-                <div className="flex-1 w-full space-y-2">
+                {!tableMissing && !loadingReviews && reviews.length > 0 && <div className="flex-1 w-full space-y-2">
                   <p className="text-[10px] uppercase tracking-widest text-slate-400 font-bold mb-1">
                     Filter by Rating
                   </p>
@@ -6870,7 +6894,7 @@ function StoreInfoScreen({
                       reviews.length > 0 ? (count / reviews.length) * 100 : 0;
                     const isSelected = selectedStarFilter === rating;
                     return (
-                      <div
+                      <button type="button" aria-pressed={isSelected}
                         key={rating}
                         onClick={() => {
                           setSelectedStarFilter((prev) =>
@@ -6878,7 +6902,7 @@ function StoreInfoScreen({
                           );
                           if ("vibrate" in navigator) navigator.vibrate(5);
                         }}
-                        className={`flex items-center gap-3 cursor-pointer py-1 px-2.5 rounded-xl transition-all hover:bg-slate-100 dark:hover:bg-slate-800 border select-none ${
+                        className={`w-full flex min-h-11 items-center gap-3 cursor-pointer py-1 px-2.5 rounded-xl transition-all hover:bg-slate-100 dark:hover:bg-slate-800 border select-none ${
                           isSelected
                             ? "bg-orange-50 dark:bg-orange-950/25 border-orange-200 dark:border-orange-900/40 text-orange-600 dark:text-orange-400"
                             : "border-transparent text-slate-500 dark:text-slate-400"
@@ -6897,14 +6921,14 @@ function StoreInfoScreen({
                         <span className="text-[10px] font-bold w-12 shrink-0 tabular-nums text-right">
                           ({count}) {isSelected && "✓"}
                         </span>
-                      </div>
+                      </button>
                     );
                   })}
-                </div>
+                </div>}
               </div>
 
               {/* Dynamic Filter Notification / Badges */}
-              {selectedStarFilter !== null && (
+              {!tableMissing && !loadingReviews && selectedStarFilter !== null && (
                 <div className="flex items-center justify-between bg-orange-50 dark:bg-orange-950/15 px-4 py-3 rounded-2xl border border-orange-100 dark:border-orange-900/30">
                   <p className="text-xs font-bold text-orange-600 dark:text-orange-400 flex items-center gap-1.5">
                     <span>⭐</span>
@@ -6926,7 +6950,7 @@ function StoreInfoScreen({
               )}
 
               {/* Review Submission Form */}
-              {showReviewForm ? (
+              {!tableMissing && !loadingReviews && session?.user?.id && (showReviewForm ? (
                 <div className="bg-slate-50 dark:bg-slate-800/50 p-5 rounded-3xl border border-orange-600/10 space-y-4">
                   <div className="flex items-center justify-between">
                     <h4 className="font-bold text-sm">Write a Review</h4>
@@ -6984,7 +7008,7 @@ function StoreInfoScreen({
                     Write Review
                   </button>
                 </div>
-              )}
+              ))}
 
               <div className="space-y-4">
                 {tableMissing ? (
@@ -7378,8 +7402,8 @@ function ExploreScreen({
               <Search className="w-5 h-5 text-orange-500 mr-3 shrink-0" />
               <input
                 type="text"
-                aria-label="Search map" placeholder="Search food or shops"
-                className="flex-grow outline-none text-sm font-bold bg-transparent dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                aria-label="Search map" placeholder="Search shops"
+                className="min-w-0 flex-1 outline-none text-sm font-semibold bg-transparent dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
@@ -7390,13 +7414,14 @@ function ExploreScreen({
                     triggerHaptic(10);
                   }}
                   className="p-2 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all select-none active:scale-[0.98] cursor-pointer"
-                  title="Switch to Map View"
+                  title="Switch to Map View" aria-label="Switch to map"
                 >
                   <MapIcon className="w-4 h-4 text-orange-600 dark:text-orange-400" />
                 </button>
 
                 <button
                   onClick={() => setIsFilterOpen(!isFilterOpen)}
+                  aria-label="Map filters" aria-expanded={isFilterOpen}
                   className={`p-2 rounded-full transition-all ${isFilterOpen ? "bg-orange-600 text-white shadow-lg" : "bg-slate-100 dark:bg-slate-800 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700"}`}
                 >
                   <SlidersHorizontal className="w-4 h-4" />
@@ -7404,7 +7429,7 @@ function ExploreScreen({
                 <div className="w-px h-6 bg-slate-200 dark:bg-slate-700 mx-1"></div>
                 <button
                   className="text-orange-500 active:scale-[0.98] transition-transform p-1.5 hover:bg-orange-50 dark:hover:bg-orange-950/30 rounded-full"
-                  onClick={onRequestLocation}
+                  onClick={onRequestLocation} aria-label="Check location"
                 >
                   {userLocation ? (
                     <LocateFixed className="w-6 h-6" />
@@ -7459,7 +7484,7 @@ function ExploreScreen({
                         : "bg-white/90 dark:bg-slate-900/90 backdrop-blur-md text-slate-600 dark:text-slate-300 border-slate-200/50 dark:border-slate-800/50 hover:border-orange-300"
                     }`}
                   >
-                    {dist === null ? "All Distance" : `Within ${dist} km`}
+                    {dist === null ? "Any distance" : `${dist} km`}
                   </button>
                 );
               })}
@@ -7766,6 +7791,7 @@ function ExploreScreen({
                           toggleFavorite(shop.id);
                           triggerHaptic(10);
                         }}
+                        aria-label={isFollowing?`Remove ${shop.name} from favourites`:`Add ${shop.name} to favourites`}
                         className="absolute top-4 right-4 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md size-10 rounded-full flex items-center justify-center shadow-md active:scale-[0.98] hover:scale-115 transition-all select-none cursor-pointer border border-slate-50 dark:border-slate-800 text-slate-400 hover:text-rose-500"
                       >
                         <Heart
@@ -8046,7 +8072,7 @@ function ExploreScreen({
                     <Search className="w-4 h-4 text-orange-500 mr-2.5 shrink-0" />
                     <input
                       type="text"
-                      aria-label="Search map" placeholder="Search food or shops"
+                      aria-label="Search map" placeholder="Search shops"
                       className="w-full bg-transparent outline-none text-xs font-bold dark:text-white placeholder:text-slate-400"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}

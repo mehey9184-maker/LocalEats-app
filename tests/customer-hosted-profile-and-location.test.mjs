@@ -90,6 +90,7 @@ test("location timeout requires genuine device/browser position; no competing fi
   assert.match(app,/getCurrentPosition\(/);
   assert.match(app,/timeout: 25000/);
   assert.doesNotMatch(app,/timeout: 5000, enableHighAccuracy: false, maximumAge: 300000/);
-  assert.match(app,/Location timed out\. Enable device and browser location services/);
+  assert.match(app,/Location timed out\. Enable location, then check again/);
+  assert.match(app,/setLocationIssue/);
   assert.match(app,/setFetchError/);
 });

@@ -21,6 +21,7 @@ import { LocalAvatarBadge } from "../components/LocalAvatar";
 interface SettingsScreenProps {
   userProfile: UserProfile;
   avatarUid?:string;
+  signedIn?:boolean;
   setUserProfile?: (profile: any) => void;
   forcedTheme?: string;
   onSetForcedTheme?: (theme: any) => void;
@@ -121,6 +122,7 @@ function CustomerNotificationSettings({onEnable}: {onEnable: () => Promise<boole
 export function SettingsScreen({
   userProfile,
   avatarUid,
+  signedIn=Boolean(avatarUid),
   onBack,
   onLogout,
   onProfile,
@@ -146,7 +148,7 @@ export function SettingsScreen({
     if (cb) cb();
   };
 
-  const displayName = userProfile?.fullName || userProfile?.name || "Local Foodie";
+  const displayName = signedIn ? (userProfile?.fullName || userProfile?.name || "Local Foodie") : "Browsing as guest";
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 pb-24">
@@ -175,7 +177,7 @@ export function SettingsScreen({
         <button
           type="button"
           onClick={() => handleAction(onProfile)}
-          aria-label={`Edit profile for ${displayName}`}
+          aria-label={signedIn?`Edit profile for ${displayName}`:"Sign in to manage your account"}
           className="le-radius-card w-full text-left p-4 rounded-3xl focus-visible:outline-2 focus-visible:outline-orange-500 focus-visible:outline-offset-2 bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 shadow-sm flex items-center justify-between cursor-pointer hover:border-orange-300 dark:hover:border-orange-700 transition"
         >
           <div className="flex items-center gap-3.5">
@@ -185,7 +187,7 @@ export function SettingsScreen({
                 {displayName}
               </h3>
               <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                Edit your personal details
+                {signedIn?"Edit your personal details":"Sign in to track orders and manage your account"}
               </p>
             </div>
           </div>
@@ -358,13 +360,13 @@ export function SettingsScreen({
           <button type="button" onClick={()=>window.dispatchEvent(new Event("localeats_open_cookie_preferences"))} className="block min-h-11 text-sm font-semibold text-orange-700 dark:text-orange-300">Cookie preferences</button>
         </section>
         {/* Logout */}
-        <button
+        {signedIn && <button
           onClick={() => handleAction(onLogout)}
           className="w-full p-4 rounded-3xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/40 text-red-600 dark:text-red-400 font-bold text-sm flex items-center justify-center gap-2 hover:bg-red-100 dark:hover:bg-red-950/50 transition"
         >
           <LogOut className="w-4 h-4" />
           Log Out
-        </button>
+        </button>}
       </div>
     </div>
   );

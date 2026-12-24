@@ -11,7 +11,6 @@ import {
   ChevronLeft,
   Send,
   AlertCircle,
-  Fingerprint,
   RefreshCw,
   UserMinus,
   UserPlus,
@@ -21,7 +20,6 @@ import {
   X,
 } from "lucide-react";
 import { LocalEatsLogo } from "../../components/LocalEatsLogo";
-import {AppleBrandIcon} from "../../components/AppleBrandIcon";
 import { supabase, APP_URL } from "../../lib/supabase";
 import { UserProfile, NotificationState } from "../../types";
 import { FirestoreService } from "../../lib/firebase";
@@ -31,6 +29,7 @@ export interface LoginScreenProps {
   onLogin: () => void;
   onSignUp: () => void;
   onGuestBrowse?: () => void;
+  onBack?: () => void;
   setNotification: (n: NotificationState) => void;
   biometricsEnabled: boolean;
   onToggleBiometrics: (val: boolean) => void;
@@ -43,6 +42,7 @@ export function LoginScreen({
   onLogin,
   onSignUp,
   onGuestBrowse,
+  onBack,
   setNotification,
   triggerHaptic,
   setUserProfile,
@@ -378,8 +378,8 @@ export function LoginScreen({
   if (isForgotPassword) {
     return (
       <div className="bg-white dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100 min-h-screen">
-        <div className="relative flex min-h-screen w-full flex-col max-w-screen-xl mx-auto overflow-x-hidden p-6 md:p-12">
-          <div className="max-w-md mx-auto w-full flex-1 flex flex-col justify-center gap-6">
+        <div className="relative flex min-h-[100dvh] w-full flex-col max-w-screen-xl mx-auto overflow-x-hidden p-5 md:p-8">
+          <div className="max-w-md mx-auto w-full flex-1 flex flex-col justify-center gap-4">
             <div className="flex flex-col items-center justify-center gap-5 mt-4 text-center">
               <button
                 onClick={() => setIsForgotPassword(false)}
@@ -403,7 +403,7 @@ export function LoginScreen({
                 </h1>
                 <p className="text-slate-500 dark:text-slate-400 text-sm font-semibold max-w-xs">
                   Enter your registered email address and we will send you a
-                  password reset connection link.
+                  password reset link.
                 </p>
               </div>
             </div>
@@ -482,7 +482,7 @@ export function LoginScreen({
                       id="send-recovery-btn"
                       onClick={handleForgotPassword}
                       disabled={loadingRecovery}
-                      className="w-full bg-primary hover:bg-primary/90 disabled:opacity-50 text-white font-bold h-14 rounded-xl shadow-lg shadow-primary/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                      className="w-full bg-[#c2410c] hover:bg-orange-800 disabled:opacity-50 text-white font-bold h-14 rounded-xl shadow-lg shadow-primary/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <span>
                         {loadingRecovery
@@ -507,54 +507,19 @@ export function LoginScreen({
 
   return (
     <div className="bg-white dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100 min-h-screen">
-      <div className="relative flex min-h-screen w-full flex-col max-w-screen-xl mx-auto overflow-x-hidden p-6 md:p-12">
-        <div className="max-w-md mx-auto w-full flex-1 flex flex-col justify-center gap-6">
-          {/* Brand & Header Section */}
-          <div className="flex flex-col items-center justify-center gap-5 mt-4 text-center">
-            <div className="relative flex items-center justify-center">
-              <motion.div
-                layoutId="session-bg-glow"
-                className="absolute inset-0 bg-primary/25 dark:bg-primary/30 rounded-full blur-xl transform scale-150"
-                transition={{ type: "spring", stiffness: 80, damping: 15 }}
-              />
-              <div className="relative bg-orange-500/10 dark:bg-orange-500/15 p-5 rounded-full border-4 border-orange-500/20 shadow-lg shrink-0">
-                <Utensils
-                  className="w-10 h-10 text-primary"
-                  strokeWidth={1.5}
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <LocalEatsLogo width={180} height={46} />
-              <h1 className="text-slate-900 dark:text-slate-100 tracking-tight text-3xl font-extrabold leading-tight">
-                Welcome Back
-              </h1>
-              <p className="text-slate-500 dark:text-slate-400 text-sm font-semibold max-w-xs">
-                Log in to order your favorite local street meals, Kotas, and
-                artisanal recipes.
-              </p>
-            </div>
+      <div className="relative flex min-h-[100dvh] w-full flex-col max-w-screen-xl mx-auto overflow-x-hidden p-5 md:p-8">
+        <div className="max-w-md mx-auto w-full flex-1 flex flex-col justify-center gap-4">
+          <div className="flex items-center justify-between gap-2">
+            {onBack?<button type="button" onClick={onBack} aria-label="Go back" className="grid min-h-11 min-w-11 place-items-center rounded-xl border border-slate-200 dark:border-slate-700"><ChevronLeft className="size-5"/></button>:<span className="w-11"/>}
+            <LocalEatsLogo width={150} height={38} />
+            <span className="w-11"/>
           </div>
-
-          {/* Tabs */}
+          <div className="rounded-3xl border border-slate-200 dark:border-slate-800 px-4 py-5 text-center">
+            <div className="mx-auto mb-3 grid size-12 place-items-center rounded-full border border-orange-200 bg-orange-50 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300"><LogIn className="size-6" aria-hidden="true"/></div>
+            <h1 className="font-display text-[27px] font-bold leading-tight tracking-tight">Welcome back.</h1>
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Sign in to order and track your pickups.</p>
+          </div>
           <div className="w-full">
-            <div className="flex border-b border-slate-200 dark:border-slate-800 justify-between mb-6">
-              <button className="flex flex-col items-center justify-center border-b-[3px] border-primary text-primary pb-[13px] pt-4 flex-1 cursor-pointer">
-                <p className="text-sm font-bold leading-normal tracking-[0.015em]">
-                  Login
-                </p>
-              </button>
-              <button
-                onClick={onSignUp}
-                className="flex flex-col items-center justify-center border-b-[3px] border-transparent text-slate-500 dark:text-slate-400 pb-[13px] pt-4 flex-1 cursor-pointer"
-              >
-                <p className="text-sm font-bold leading-normal tracking-[0.015em]">
-                  Sign Up
-                </p>
-              </button>
-            </div>
-
             {/* Inline Human-Friendly Authentication Error Alert */}
             <AnimatePresence>
               {authError && (
@@ -795,24 +760,19 @@ export function LoginScreen({
                     </button>
                   </div>
 
-                  <div className="flex items-center justify-between border-t border-slate-100 dark:border-slate-800/60 pt-2.5">
-                    <p className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400 font-medium">
-                      <Fingerprint className="w-4 h-4" aria-hidden="true" />
-                      Fingerprint / Face ID sign-in is coming soon. Use your password.
-                    </p>
-                  </div>
+
                 </div>
               </div>
 
               {/* Login Button & Biometric Login Options */}
-              <div className="py-6 flex flex-col gap-3">
+              <div className="py-4 flex flex-col gap-3">
                 <button
                   type="submit"
                   id="login-submit-btn"
                   disabled={loading}
-                  className="w-full bg-primary hover:bg-primary/90 disabled:opacity-50 text-white font-bold h-14 rounded-xl shadow-lg shadow-primary/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full bg-[#c2410c] hover:bg-orange-800 disabled:opacity-50 text-white font-bold h-14 rounded-xl shadow-lg shadow-primary/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  <span>{loading ? "Logging in..." : "Login"}</span>
+                  <span>{loading ? "Signing in…" : "Sign in"}</span>
                   {loading ? (
                     <Loader2 className="w-5 h-5 animate-spin" />
                   ) : (
@@ -824,7 +784,7 @@ export function LoginScreen({
             </form>
 
             {/* Social Login Section */}
-            <div className="pb-6 space-y-3">
+            <div className="pb-2 space-y-3">
               <div className="relative flex py-3 items-center">
                 <div className="flex-grow border-t border-slate-200 dark:border-slate-800"></div>
                 <span className="flex-shrink mx-4 text-slate-400 text-xs font-semibold uppercase tracking-widest text-center">
@@ -874,29 +834,12 @@ export function LoginScreen({
                   </span>
                 </button>
 
-                {/* Firebase OAuth adapter supports Google only. Display the genuine
-                    Apple brand icon, but never let an unsupported button create
-                    a misleading authentication attempt. */}
-                <button
-                  id="apple-oauth-btn"
-                  type="button"
-                  disabled
-                  title="Apple sign-in is not available yet"
-                  aria-describedby="apple-oauth-status"
-                  className="flex h-14 w-full cursor-not-allowed items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 text-slate-600 opacity-75 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
-                >
-                  <AppleBrandIcon className="h-5 w-5 shrink-0 text-slate-800 dark:text-white" />
-                  <span className="text-sm font-bold">Continue with Apple</span>
-                  <span id="apple-oauth-status" className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-extrabold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                    Coming soon
-                  </span>
-                </button>
               </div>
             </div>
           </div>
 
           {/* Footer Redirect & Guest Option */}
-          <div className="mt-auto pb-10 px-6 text-center space-y-4">
+          <div className="mt-4 pb-4 px-4 text-center space-y-3">
             <p className="text-slate-500 dark:text-slate-400 text-sm">
               Don't have an account?
               <button
@@ -917,7 +860,7 @@ export function LoginScreen({
                   className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-primary dark:hover:text-primary transition-colors cursor-pointer py-1.5 px-4 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/50 dark:border-slate-800/50"
                 >
                   <Utensils className="w-3.5 h-3.5 text-primary" />
-                  <span>Skip sign-in & explore menus as guest</span>
+                  <span>Browse menus as a guest</span>
                 </button>
               </div>
             )}
