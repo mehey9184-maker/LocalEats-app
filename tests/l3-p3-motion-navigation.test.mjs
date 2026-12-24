@@ -78,8 +78,9 @@ test("settings navigation and toggles are keyboard accessible, no delivery-first
  assert.match(settings,/aria-label=\{signedIn\?\`Edit profile for/);
  assert.match(settings,/aria-label="Back to previous screen"/);
  assert.match(settings,/role="switch"/);
- assert.match(settings,/aria-checked=\{!!isDarkMode\}/);
- assert.match(settings,/aria-checked=\{!!dataSaverEnabled\}/);
+ assert.match(settings,/aria-checked=\{enabled\}/);
+ assert.match(settings,/<PreferenceSwitch label="Dark Mode"[^>]*enabled=\{!!isDarkMode\}/);
+ assert.match(settings,/<PreferenceSwitch label="Data Saver Mode"[^>]*enabled=\{!!dataSaverEnabled\}/);
  assert.doesNotMatch(settings,/Manage delivery profile/);
 });
 test("combined P1 P2 P3 retains pickup gate and no API or cart caching",()=>{

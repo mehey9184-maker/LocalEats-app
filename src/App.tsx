@@ -10,7 +10,7 @@ import {AppUpdateExperience} from "./components/AppUpdateExperience";
 import type { PickupOrder } from "./pickup/client";
 import {MAX_PICKUP_ITEM_QUANTITY, retryPickupDiscovery, isOutsidePickupArea, isWithinPickupArea} from "./services/pickupMapping";
 import {readPickupCatalog, readPublicBrowseCatalogProgressive, customerPickupApi, pickupOrderingEnabled, cancelCustomerPickup, hasPendingPickupCancellation, capturePickupSession} from "./services/customerPickup";
-import {DATA_SAVER_CHANGE_EVENT,readDataSaverEnabled} from "./services/dataSaverPreference";
+import {DATA_SAVER_CHANGE_EVENT} from "./services/dataSaverPreference";
 import {saveOfflineShopDirectory} from "./services/offlineShopDirectory";
 import {OfflineShopDirectory} from "./components/OfflineShopDirectory";
 import {createNotificationInbox,unreadNotificationCount} from "./services/notificationInbox";
@@ -207,7 +207,8 @@ import {
 
 import { SplashScreen } from "./screens/SplashScreen";
 
-import { AppSkeletonLoader } from "./components/AppSkeletonLoader";
+import { CustomerThemeButton } from "./components/CustomerThemeButton";
+import { AppSkeletonLoader, CatalogLoadingCard } from "./components/AppSkeletonLoader";
 import { AuthSkeleton } from "./components/AuthSkeleton";
 import { AdminErrorLogsSection } from "./components/AdminErrorLogsSection";
 import { FirestoreDiagnosticComponent } from "./components/FirestoreDiagnosticComponent";
@@ -287,6 +288,8 @@ import {CustomerInstallOffer} from "./components/CustomerInstallOffer";
 import {createMenuInstallInvite} from "./services/menuInstallInvite";
 import {qrShopId, withoutShopLink, createCheckoutReturn, signedInCustomer, checkoutNavigationStack, completedSignInScreen} from "./services/customerEntry";
 import { BottomNavigation } from "./components/BottomNavigation";
+import { useCustomerPreference } from "./hooks/useCustomerPreference";
+import { buildOrderAgainSuggestions, resolveCustomerPreference } from "./services/customerDefaults";
 import { ScreenSkeleton } from "./components/ScreenSkeleton";
 import { useScreenScrollMemory } from "./hooks/useScreenScrollMemory";
 import { ActiveOrderMiniTracker } from "./components/ActiveOrderMiniTracker";
@@ -553,15 +556,7 @@ export default function App() {
     (window as any).__pushDebugLog = pushDebugLog;
   }, []);
 
-  const [isDarkMode, setIsDarkMode] = useState(() => {
-    try {
-      const saved = localStorage.getItem("dark_mode");
-      if (saved === null) return false;
-      return saved === "true";
-    } catch {
-      return false;
-    }
-  });
+  const [isDarkMode, setIsDarkMode] = useCustomerPreference("dark_mode","theme");
 
   const [hapticEnabled, setHapticEnabled] = useState(() => {
     try {
@@ -573,16 +568,11 @@ export default function App() {
     }
   });
 
-  const [dataSaverEnabled, setDataSaverEnabled] = useState(readDataSaverEnabled);
+  const [dataSaverEnabled, setDataSaverEnabled, systemDataSaver] = useCustomerPreference("data_saver_enabled","data");
 
   const [orderAgainEnabled, setOrderAgainEnabled] = useState(() => {
-    try {
-      const saved = localStorage.getItem("order_again_enabled");
-      if (saved === null) return false;
-      return saved === "true";
-    } catch {
-      return false;
-    }
+    try { return resolveCustomerPreference(localStorage.getItem("order_again_enabled"),true); }
+    catch { return true; }
   });
 
   const [hapticButtonPress, setHapticButtonPress] = useState(() => {
@@ -992,18 +982,12 @@ export default function App() {
   }, [favorites]);
 
   useEffect(() => {
-    safeLocalStorageSet("order_again_enabled", String(orderAgainEnabled));
-  }, [orderAgainEnabled]);
-
-  useEffect(() => {
-    safeLocalStorageSet("data_saver_enabled", String(dataSaverEnabled));
     syncNotificationDataSaver(dataSaverEnabled);
     // Shared photo components react immediately without persisting image data.
     window.dispatchEvent(new Event(DATA_SAVER_CHANGE_EVENT));
   }, [dataSaverEnabled]);
 
-  useEffect(() => {
-    safeLocalStorageSet("dark_mode", String(isDarkMode));
+  useLayoutEffect(() => {
     try {
       const root = window.document.documentElement;
       const body = window.document.body;
@@ -1034,7 +1018,7 @@ export default function App() {
     pattern: number | number[] = 10,
     actionType?: "button_press" | "order_update" | "cart_animation"
   ) => {
-    if (!hapticEnabled) return;
+    if (!hapticEnabled || reduceScreenMotion) return;
     if (actionType === "button_press" && !hapticButtonPress) return;
     if (actionType === "order_update" && !hapticOrderUpdate) return;
     if (actionType === "cart_animation" && !hapticCartAnimation) return;
@@ -1042,7 +1026,7 @@ export default function App() {
     if ("vibrate" in navigator) {
       navigator.vibrate(pattern);
     }
-  }, [hapticEnabled, hapticButtonPress, hapticOrderUpdate, hapticCartAnimation]);
+  }, [hapticEnabled, hapticButtonPress, hapticOrderUpdate, hapticCartAnimation, reduceScreenMotion]);
 
   const handleQRScanSuccess = useCallback((text: string) => {
     const id=resolveMenuFlyer(text, visibleShops);
@@ -2785,11 +2769,11 @@ export default function App() {
   useScreenScrollMemory(checkoutBackground);
 
   if (isRestoringSession) {
-    // Keep one Home-shaped loading view in place until the persisted account
+    // Keep one branded loading view in place until the persisted account
     // is resolved. Do not flash Splash, Login, or unverified customer data.
     return (
       <div aria-busy="true" aria-label="Loading LocalEats home" className="min-h-screen relative">
-        <AppSkeletonLoader userProfile={{fullName:"",city:"",address:""}} />
+        <AppSkeletonLoader />
         {authRestoreSlow && (
           <div role="status" className="fixed bottom-24 inset-x-4 z-50 max-w-sm mx-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg p-4 text-center">
             <p className="text-sm font-semibold">Checking your account is taking longer than usual.</p>
@@ -3072,6 +3056,8 @@ export default function App() {
                   session={session}
                   shops={visibleShops}
                   loadingShops={loadingShops}
+                  isDarkMode={isDarkMode}
+                  onToggleTheme={()=>{setIsDarkMode(!isDarkMode);triggerHaptic(5);}}
                   fetchError={fetchError}
                   locationIssue={locationIssue}
                   isOnline={isOnline}
@@ -3118,7 +3104,7 @@ export default function App() {
                   isUpdateAvailable={isUpdateAvailable}
                   triggerHaptic={triggerHaptic}
                   orderAgainEnabled={orderAgainEnabled}
-                  onEnableOrderAgain={() => setOrderAgainEnabled(true)}
+                  orderAgainHistory={currentPickupHistory?.orders ?? []}
                   onEnableNotifications={() => subscribeToPushNotifications()}
                   dataSaverEnabled={dataSaverEnabled}
                   pickupAttentionCount={pickupAttention}
@@ -3315,6 +3301,8 @@ export default function App() {
                     setIsDarkMode(!isDarkMode);
                     triggerHaptic(10);
                   }}
+                  systemDataSaver={systemDataSaver}
+                  onUseSystemDataSaver={()=>setDataSaverEnabled(null)}
                   triggerHaptic={triggerHaptic}
                   hapticEnabled={hapticEnabled}
                   onToggleHaptic={() => {
@@ -3323,7 +3311,7 @@ export default function App() {
                     try {
                       localStorage.setItem("haptic_enabled", String(next));
                     } catch {}
-                    if (next) {
+                    if (next && !reduceScreenMotion) {
                       if ("vibrate" in navigator) {
                         navigator.vibrate(15);
                       }
@@ -3358,7 +3346,9 @@ export default function App() {
                   }}
                   orderAgainEnabled={orderAgainEnabled}
                   onToggleOrderAgain={() => {
-                    setOrderAgainEnabled(!orderAgainEnabled);
+                    const next=!orderAgainEnabled;
+                    setOrderAgainEnabled(next);
+                    safeLocalStorageSet("order_again_enabled",String(next));
                     triggerHaptic(10, "button_press");
                   }}
                   dataSaverEnabled={dataSaverEnabled}
@@ -3430,7 +3420,7 @@ export default function App() {
                       shops={visibleShops}
                       isOnline={isOnline}
                       onBack={() => setCurrentScreen(checkoutBackground)}
-                      onConfirm={() => {setOrderAgainEnabled(true);setCurrentScreen("home");}}
+                      onConfirm={() => setCurrentScreen("home")}
                   onVerifiedPickupPlaced={(orderId: string) => {
                     // Only the authenticated, successful API submission calls this.
                     const uid = session?.user?.id;
@@ -3668,6 +3658,8 @@ function HomeScreen({
   session,
   shops,
   loadingShops,
+  isDarkMode,
+  onToggleTheme,
   fetchError,
   locationIssue,
   onSettings,
@@ -3699,7 +3691,7 @@ function HomeScreen({
   triggerHaptic,
   isOnline,
   orderAgainEnabled = true,
-  onEnableOrderAgain,
+  orderAgainHistory = [],
   onEnableNotifications,
   dataSaverEnabled,
   pickupAttentionCount = 0,
@@ -3710,6 +3702,8 @@ function HomeScreen({
   session: Session | null;
   shops: Shop[];
   loadingShops: boolean;
+  isDarkMode:boolean;
+  onToggleTheme:()=>void;
   fetchError: string | null;
   locationIssue?: string | null;
   onSettings: () => void;
@@ -3746,7 +3740,7 @@ function HomeScreen({
   triggerHaptic: (pattern?: number | number[], actionType?: "button_press" | "order_update" | "cart_animation") => void;
   isOnline: boolean;
   orderAgainEnabled?: boolean;
-  onEnableOrderAgain?: () => void;
+  orderAgainHistory?: PickupOrder[];
   onEnableNotifications: () => Promise<boolean>;
   dataSaverEnabled?: boolean;
   pickupAttentionCount?: number;
@@ -3812,8 +3806,7 @@ function HomeScreen({
   }, [isHeaderSearching]);
 
   useLayoutEffect(() => {
-    // The initial catalog skeleton has no header. Observe after it is replaced
-    // by Home, and measure synchronously before painting the first real cards.
+    // The actual header stays mounted during catalog loading.
     const header=headerRef.current;
     if(!header)return;
     const measure=()=>setHeaderHeight(header.offsetHeight);
@@ -3822,7 +3815,7 @@ function HomeScreen({
     const observer=new ResizeObserver(measure);
     observer.observe(header);
     return()=>observer.disconnect();
-  }, [homeSkeletonVisible]);
+  }, []);
 
   const [showFilters, setShowFilters] = useState(true);
   const lastScrollYRef = useRef(0);
@@ -4109,64 +4102,10 @@ function HomeScreen({
       .filter(Boolean) as Shop[];
   }, [orders, shops]);
 
-  const mostFrequentItems = useMemo(() => {
-    const itemCounts: {
-      [key: string]: {
-        count: number;
-        name: string;
-        variantId: string;
-        shopId: string;
-        price: number;
-        customizations: any[];
-      };
-    } = {};
-
-    orders.forEach((o) => {
-      if (o.status.toLowerCase() === "cancelled") return;
-      const key = `${o.shop_id}_${o.product_name}`;
-      if (!itemCounts[key]) {
-        itemCounts[key] = {
-          count: 0,
-          name: o.product_name,
-          variantId: o.product_variant || o.id,
-          shopId: o.shop_id,
-          price: o.price || 0,
-          customizations: o.customizations || [],
-        };
-      }
-      itemCounts[key].count += o.quantity || 1;
-    });
-
-    const sorted = Object.values(itemCounts).sort((a, b) => b.count - a.count);
-
-    return sorted
-      .map((entry) => {
-        const shop = shops.find((s) => s.id === entry.shopId);
-        const originalMenuItem = shop?.menu?.find(
-          (m) =>
-            m.name.toLowerCase() === entry.name.toLowerCase() ||
-            m.id === entry.variantId,
-        );
-
-        const menuItem: MenuItem = originalMenuItem || {
-          id: entry.variantId || entry.name,
-          name: entry.name,
-          price: entry.price,
-          displayPrice: `R ${entry.price.toFixed(2)}`,
-          image: shop?.logo || DEFAULT_SHOP_LOGO,
-          description: "Delicious local favorite",
-          customizations: entry.customizations,
-        };
-
-        return {
-          menuItem,
-          shopId: entry.shopId,
-          shopName: shop?.name || "Local Kitchen",
-          count: entry.count,
-        };
-      })
-      .slice(0, 10);
-  }, [orders, shops]);
+  const mostFrequentItems = useMemo(
+    ()=>buildOrderAgainSuggestions(session?.user?.id,orderAgainHistory,shops),
+    [session?.user?.id,orderAgainHistory,shops],
+  );
 
   const cartCount = cart.reduce((sum, item) => sum + (item?.quantity || 0), 0);
   const cartTotal = cart.reduce(
@@ -4224,11 +4163,6 @@ function HomeScreen({
       </div>
     );
   }, [sortedShops, favorites, onStoreInfo, triggerHaptic, dataSaverEnabled, userLocation]);
-
-  // Use the same Home-shaped shell during initial discovery.
-  if (homeSkeletonVisible) {
-    return <AppSkeletonLoader userProfile={userProfile} />;
-  }
 
   return (
     <div className="le-home-content bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen flex flex-col font-sans relative shadow-xl">
@@ -4339,6 +4273,7 @@ function HomeScreen({
                   </span>
                 )}
               </button>
+              <CustomerThemeButton dark={isDarkMode} onToggle={onToggleTheme}/>
               <button
                 id="settings-menu-toggle-btn"
                 type="button"
@@ -4752,7 +4687,9 @@ function HomeScreen({
             <div className="relative w-full max-w-[100vw] overflow-x-hidden">
               <div className="flex overflow-x-auto gap-3 no-scrollbar pb-1 pt-0.5 touch-pan-x -mx-4 px-4">
                 {mostFrequentItems.map(({ menuItem, shopId, shopName, count }) => (
-                  <motion.div
+                  <motion.button
+                    type="button"
+                    aria-label={`View ${menuItem.name} at ${shopName}`}
                     key={`again-item-${shopId}-${menuItem.id}`}
                     whileTap={{ scale: 0.98 }}
                     onClick={() => onStoreInfo(shopId)}
@@ -4783,25 +4720,11 @@ function HomeScreen({
 
                     <div className="flex items-center gap-1.5 pl-2 border-l border-slate-100 dark:border-slate-800/60 flex-shrink-0 z-10">
                       <span className="text-[10px] font-black text-slate-900 dark:text-white whitespace-nowrap">
-                        R {menuItem.price.toFixed(0)}
+                        R {menuItem.price.toFixed(2)}
                       </span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          addToCart(menuItem, shopId);
-                          triggerHaptic(10);
-                          toast.success(`Added ${menuItem.name} to cart`, {
-                            description: `From ${shopName}`
-                          });
-                        }}
-                        className="bg-orange-500 hover:bg-orange-600 text-white p-1 rounded-md transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center shadow-xs"
-                        title="Add to cart"
-                      >
-                        <Plus className="w-3 h-3 font-bold" />
-                      </button>
+                      <ChevronRight aria-hidden="true" className="w-4 h-4 text-orange-600"/>
                     </div>
-                  </motion.div>
+                  </motion.button>
                 ))}
               </div>
             </div>
@@ -4818,11 +4741,11 @@ function HomeScreen({
                 </h3>
                 <div className="h-1 w-8 bg-orange-600 rounded-full"></div>
               </div>
-              {loadingShops ? (
+              {homeSkeletonVisible ? null : isSyncing ? (
                 <div className="flex items-center gap-1.5 px-3 py-1 bg-amber-50 dark:bg-amber-950/40 rounded-full border border-amber-100 dark:border-amber-900/40">
                   <Loader2 className="w-3 h-3 text-amber-600 animate-spin" />
                   <span className="text-[9px] font-black text-amber-600 uppercase tracking-widest animate-pulse">
-                    Syncing...
+                    Updating menus…
                   </span>
                 </div>
               ) : (
@@ -4855,7 +4778,7 @@ function HomeScreen({
           {fetchError && shops.length > 0 && (userLocation || !isLocationRecoveryMessage(fetchError)) && (
             <CatalogRecoveryActionCard message={fetchError} onRetry={onRetry}/>
           )}
-          {renderedShopList}
+          {homeSkeletonVisible ? <CatalogLoadingCard /> : renderedShopList}
         </section>
         {/* Optional alerts belong below browsing; an active pickup keeps recovery above. */}
         {session && pickupAttentionCount === 0 && notificationPermissionStatus !== "granted" && notificationPermissionStatus !== "unsupported" && !notificationBannerDismissed && (

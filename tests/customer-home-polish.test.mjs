@@ -22,8 +22,8 @@ test("pickup tracker reserves separate cart and non-cart positions and remains s
  assert.match(read("src/components/AppHelp.tsx"),/const floatingGuide = currentScreen === "explore"/);
 });
 
-test("Home measures the real sticky header after the skeleton exits",()=>{
+test("Home measures the same real header before and after catalog loading",()=>{
  assert.match(app,/const homeSkeletonVisible=loadingShops&&shops.length===0&&!fetchError/);
- assert.match(app,/useLayoutEffect\(\(\) *=>[\s\S]*?header\.offsetHeight[\s\S]*?\}, \[homeSkeletonVisible\]\)/);
- assert.match(app,/if \(homeSkeletonVisible\) \{[\s\S]*?<AppSkeletonLoader/);
+ assert.match(app,/useLayoutEffect\(\(\) *=>[\s\S]*?header\.offsetHeight[\s\S]*?\}, \[\]\)/);
+ assert.match(app,/homeSkeletonVisible \? <CatalogLoadingCard/);
 });

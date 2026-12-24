@@ -14,6 +14,7 @@ import {
   Smartphone,
   BellRing,
   Info,
+  Repeat,
 } from "lucide-react";
 import { UserProfile } from "../types";
 import { LocalAvatarBadge } from "../components/LocalAvatar";
@@ -35,6 +36,12 @@ interface SettingsScreenProps {
   onUpdateProfile?: (updates: any, optimistic?: boolean, cb?: () => void) => void;
   isDarkMode?: boolean;
   onToggleDarkMode?: () => void;
+  systemDataSaver?:boolean;
+  onUseSystemDataSaver?:()=>void;
+  orderAgainEnabled?:boolean;
+  onToggleOrderAgain?:()=>void;
+  hapticEnabled?:boolean;
+  onToggleHaptic?:()=>void;
   dataSaverEnabled?: boolean;
   onToggleDataSaver?: () => void;
   triggerHaptic?: (duration?: number) => void;
@@ -92,7 +99,7 @@ function CustomerNotificationSettings({onEnable}: {onEnable: () => Promise<boole
 
   return (
     <section aria-label="Pickup notification settings" className="le-radius-card rounded-3xl border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-800 p-4 space-y-3">
-      <div className="flex items-center gap-3">
+      <div className="flex min-w-0 items-center gap-3">
         <div className="p-2 rounded-xl bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400">
           <BellRing className="w-5 h-5" aria-hidden="true"/>
         </div>
@@ -119,6 +126,18 @@ function CustomerNotificationSettings({onEnable}: {onEnable: () => Promise<boole
   );
 }
 
+/** Whole row is the touch target; painted capsule stays proportional. */
+function PreferenceSwitch({label,detail,enabled,onToggle,Icon}:{label:string;detail:string;enabled:boolean;onToggle?:()=>void;Icon:React.ComponentType<{className?:string}>}){
+  return <button type="button" role="switch" aria-label={label} aria-checked={enabled} onClick={onToggle}
+    className="flex min-h-[64px] w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-orange-600 motion-reduce:transition-none">
+    <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300"><Icon className="size-5"/></span>
+    <span className="min-w-0 flex-1"><span className="block text-sm font-bold text-slate-900 dark:text-white">{label}</span><span className="block text-xs font-medium text-slate-600 dark:text-slate-300">{detail}</span></span>
+    <span aria-hidden="true" className={`relative flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors duration-200 motion-reduce:transition-none ${enabled?"bg-orange-600":"bg-slate-300 dark:bg-slate-600"}`}>
+      <span className={`size-5 rounded-full bg-white shadow-sm transition-transform duration-200 ease-out motion-reduce:transition-none ${enabled?"translate-x-5":"translate-x-0"}`}/>
+    </span>
+  </button>;
+}
+
 export function SettingsScreen({
   userProfile,
   avatarUid,
@@ -134,6 +153,12 @@ export function SettingsScreen({
   onToggleDarkMode,
   dataSaverEnabled,
   onToggleDataSaver,
+  systemDataSaver,
+  onUseSystemDataSaver,
+  orderAgainEnabled,
+  onToggleOrderAgain,
+  hapticEnabled,
+  onToggleHaptic,
   triggerHaptic,
   isOnline = true,
   onSubscribeToPush,
@@ -154,7 +179,7 @@ export function SettingsScreen({
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 pb-24">
       {/* Header */}
       <div className="sticky top-0 z-30 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 py-3.5 flex items-center justify-between">
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
             onClick={onBack}
@@ -200,73 +225,13 @@ export function SettingsScreen({
             Display & data
           </h2>
           <div className="le-radius-card bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 rounded-3xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-700/50">
-            {/* Dark Mode Toggle */}
-            <div className="p-4 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400">
-                  {isDarkMode ? <Moon className="w-5 h-5" /> : <Sun className="w-5 h-5" />}
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                    Dark Mode
-                  </h4>
-                  <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                    Switch between dark and light themes
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-label="Dark Mode"
-                aria-checked={!!isDarkMode}
-                onClick={onToggleDarkMode}
-                className={`w-12 h-6 rounded-full transition-colors relative p-0.5 ${
-                  isDarkMode ? "bg-orange-500" : "bg-slate-300 dark:bg-slate-600"
-                }`}
-              >
-                <div
-                  className={`w-5 h-5 rounded-full bg-white transition-transform ${
-                    isDarkMode ? "translate-x-6" : "translate-x-0"
-                  }`}
-                />
-              </button>
-            </div>
-
-            {/* Data Saver Mode */}
-            {onToggleDataSaver && (
-              <div className="p-4 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400">
-                    <Smartphone className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                      Data Saver Mode
-                    </h4>
-                    <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                      Hides shared food photos until you choose to view them
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-label="Data Saver Mode"
-                  aria-checked={!!dataSaverEnabled}
-                  onClick={onToggleDataSaver}
-                  className={`w-12 h-6 rounded-full transition-colors relative p-0.5 ${
-                    dataSaverEnabled ? "bg-orange-500" : "bg-slate-300 dark:bg-slate-600"
-                  }`}
-                >
-                  <div
-                    className={`w-5 h-5 rounded-full bg-white transition-transform ${
-                      dataSaverEnabled ? "translate-x-6" : "translate-x-0"
-                    }`}
-                  />
-                </button>
-              </div>
-            )}
+            <PreferenceSwitch label="Dark Mode" detail={isDarkMode?"Dark appearance":"Light appearance"} enabled={!!isDarkMode} onToggle={onToggleDarkMode} Icon={isDarkMode?Moon:Sun}/>
+            {onToggleDataSaver && <div>
+              <PreferenceSwitch label="Data Saver Mode" detail={systemDataSaver?"Follows your device":"Photos on request when enabled"} enabled={!!dataSaverEnabled} onToggle={onToggleDataSaver} Icon={Smartphone}/>
+              {onUseSystemDataSaver&&systemDataSaver===false&&<button type="button" className="ml-14 mb-1 min-h-11 px-2 text-xs font-semibold text-orange-700 dark:text-orange-300" onClick={onUseSystemDataSaver} aria-label="Use device data preference">Use device setting</button>}
+            </div>}
+            {onToggleOrderAgain&&<PreferenceSwitch label="Order again" detail="Show previously collected meals" enabled={!!orderAgainEnabled} onToggle={onToggleOrderAgain} Icon={Repeat}/>}
+            {onToggleHaptic&&<PreferenceSwitch label="Touch feedback" detail="Gentle vibration on supported phones" enabled={!!hapticEnabled} onToggle={onToggleHaptic} Icon={Smartphone}/>}
           </div>
         </div>
 
@@ -291,7 +256,7 @@ export function SettingsScreen({
                 onClick={() => handleAction(onShopDashboard)}
                 className="w-full p-4 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-700/30 transition text-left"
               >
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 items-center gap-3">
                   <div className="p-2 rounded-xl bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400">
                     <Store className="w-5 h-5" />
                   </div>
@@ -313,7 +278,7 @@ export function SettingsScreen({
                 onClick={() => handleAction(onAdminOrders)}
                 className="w-full p-4 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-700/30 transition text-left"
               >
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 items-center gap-3">
                   <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400">
                     <Shield className="w-5 h-5" />
                   </div>
@@ -335,7 +300,7 @@ export function SettingsScreen({
                 onClick={() => handleAction(onContactUs)}
                 className="w-full p-4 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-700/30 transition text-left"
               >
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 items-center gap-3">
                   <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400">
                     <HelpCircle className="w-5 h-5" />
                   </div>

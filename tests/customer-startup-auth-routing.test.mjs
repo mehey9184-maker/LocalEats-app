@@ -50,5 +50,6 @@ test("slow auth shows Retry instead of guessing or bypassing authentication",()=
  assert.match(gate,/authRestoreSlow &&/);
  assert.match(gate,/window\.location\.reload\(\)/);
  assert.doesNotMatch(gate,/setIsRestoringSession\(false\)/);
- assert.match(gate,/userProfile=\{\{fullName:"",city:"",address:""\}\}/);
+ assert.match(gate,/<AppSkeletonLoader \/>/);
+ assert.doesNotMatch(gate,/userProfile=/);
 });

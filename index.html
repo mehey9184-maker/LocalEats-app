@@ -38,110 +38,47 @@
       });
     </script>
     <style>
-      #startup-shell {
-        --shell-line: #e2e8f0;
-        --shell-soft: #f1f5f9;
-        min-height: 100vh;
-        background: white;
+      .le-opening-shell {
+        min-height: 100vh; min-height: 100dvh;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 16px; padding: 24px; box-sizing: border-box;
+        background: #fff; color: #334155;
       }
       body:has(#startup-shell) { margin: 0; }
-      #startup-shell * { box-sizing: border-box; }
-      #startup-shell .startup-header {
-        padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px;
-        border-bottom: 1px solid var(--shell-line);
-      }
-      #startup-shell .startup-row, #startup-shell .startup-nav, #startup-shell .startup-main {
-        max-width: 1280px;
-        margin-inline: auto;
-      }
-      #startup-shell .startup-row { display: flex; gap: 6px; overflow: hidden; align-items: center; }
-      #startup-shell .startup-row + .startup-row { margin-top: 8px; }
-      #startup-shell .startup-shape {
-        display: block;
-        flex-shrink: 0;
-        height: 32px;
-        width: 60px;
-        border-radius: 16px;
-        background: var(--shell-soft);
-      }
-      #startup-shell .startup-brand { width: 105px; background: var(--shell-line); }
-      #startup-shell .startup-location { width: 96px; margin-right: auto; }
-      #startup-shell .startup-dot { width: 36px; height: 36px; border-radius: 50%; }
-      #startup-shell .startup-main { padding: 42px 16px 112px; }
-      #startup-shell .startup-title { width: 208px; background: var(--shell-line); border-radius: 8px; }
-      #startup-shell .startup-subtitle { width: 160px; height: 16px; margin-top: 8px; }
-      #startup-shell .startup-accent { width: 32px; height: 4px; margin: 67px 0 53px; background: #ea580c; }
-      #startup-shell .startup-message {
-        margin: 0;
-        padding: 12px 16px;
-        color: #334155;
-        font: 500 14px system-ui, sans-serif;
-        text-align: center;
-      }
-      #startup-shell .startup-message a { color: #9a3412; }
-      #startup-shell .startup-cards { display: grid; gap: 12px; }
-      #startup-shell .startup-card { border: 1px solid var(--shell-line); border-radius: 28px; overflow: hidden; }
-      #startup-shell .startup-photo { aspect-ratio: 16 / 10; background: var(--shell-line); }
-      #startup-shell .startup-copy { padding: 16px; min-height: 110px; }
-      #startup-shell .startup-copy .startup-shape { width: 60%; height: 20px; }
-      #startup-shell .startup-nav {
-        position: fixed;
-        inset: auto 12px calc(12px + env(safe-area-inset-bottom, 0px));
-        max-width: 448px;
-        height: 62px;
-        display: flex;
-        align-items: center;
-        justify-content: space-around;
-        background: white;
-        border: 1px solid var(--shell-line);
-        border-radius: 24px;
-      }
-      @media (min-width: 640px) {
-        #startup-shell .startup-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-        #startup-shell .startup-photo { aspect-ratio: 16 / 9; }
-        #startup-shell .startup-accent { margin-bottom: 14px; }
-      }
-      @media (min-width: 768px) {
-        #startup-shell .startup-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-        #startup-shell .startup-nav { max-width: 512px; }
-      }
+      .le-opening-shell[data-theme="dark"], .dark .le-opening-shell { background: #0f172a; color: #e2e8f0; }
+      .le-opening-copy { display: grid; gap: 5px; text-align: center; }
+      .le-loading-title { margin:0; font: 650 17px system-ui, sans-serif; }
+      .le-loading-detail { margin:0; font: 500 13px/1.5 system-ui, sans-serif; }
+      .le-opening-shell .startup-message a { color: #c2410c; }
+      .le-opening-shell[data-theme="dark"] .startup-message a, .dark .le-opening-shell .startup-message a {color:#fdba74}
+      .le-loading-track {display:block;position:relative;width:min(144px,100%);height:4px;border-radius:999px;background:#ffedd5;overflow:hidden;flex-shrink:0;}
+      .le-loading-track>span {display:block;position:absolute;width:40%;height:100%;border-radius:999px;background:#ea580c;animation:le-wait 1.8s cubic-bezier(.45,0,.55,1) infinite;}
+      .le-opening-shell[data-theme="dark"] .le-loading-track, .dark .le-loading-track {background:#432619;}
+      @keyframes le-wait {0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
+      @media (prefers-reduced-motion: reduce) {.le-loading-track>span{animation:none;left:30%;}}
     </style>
   </head>
   <body>
     <div id="root">
-      <div id="startup-shell" aria-label="Loading LocalEats Home">
-        <p id="startup-message" class="startup-message" role="status">
-          <span id="startup-copy">Opening LocalEats…</span>
-          <a id="startup-retry" href="" hidden>Retry</a>
-        </p>
+      <div id="startup-shell" aria-label="Loading LocalEats Home" class="le-opening-shell">
+        <img src="/pwa-icon-192.png" width="64" height="64" alt="LocalEats">
+        <div class="le-opening-copy">
+          <p id="startup-message" class="startup-message le-loading-title" role="status">
+            <span id="startup-copy">Opening LocalEats…</span>
+            <a id="startup-retry" href="" hidden>Retry</a>
+          </p>
+          <p class="le-loading-detail">Getting your app ready.</p>
+        </div>
+        <span class="le-loading-track" aria-hidden="true"><span></span></span>
         <noscript><p class="startup-message">Enable JavaScript to open LocalEats.</p></noscript>
-        <div class="startup-header" aria-hidden="true">
-          <div class="startup-row">
-            <span class="startup-shape startup-brand"></span><span class="startup-shape startup-location"></span>
-            <span class="startup-shape startup-dot"></span><span class="startup-shape startup-dot"></span><span class="startup-shape startup-dot"></span>
-          </div>
-          <div class="startup-row">
-            <span class="startup-shape"></span><span class="startup-shape"></span><span class="startup-shape"></span>
-            <span class="startup-shape"></span><span class="startup-shape"></span><span class="startup-shape"></span>
-          </div>
-        </div>
-        <div class="startup-main" aria-hidden="true">
-          <span class="startup-shape startup-title"></span><span class="startup-shape startup-subtitle"></span>
-          <span class="startup-shape startup-accent"></span>
-          <div class="startup-cards">
-            <div class="startup-card"><div class="startup-photo"></div><div class="startup-copy"><span class="startup-shape"></span></div></div>
-            <div class="startup-card"><div class="startup-photo"></div><div class="startup-copy"><span class="startup-shape"></span></div></div>
-            <div class="startup-card"><div class="startup-photo"></div><div class="startup-copy"><span class="startup-shape"></span></div></div>
-          </div>
-        </div>
-        <div class="startup-nav" aria-hidden="true">
-          <span class="startup-shape startup-dot"></span><span class="startup-shape startup-dot"></span><span class="startup-shape startup-dot"></span>
-          <span class="startup-shape startup-dot"></span><span class="startup-shape startup-dot"></span>
-        </div>
       </div>
     </div>
     <script>
       (() => {
+        try {
+          const theme=localStorage.getItem('dark_mode');
+          if(theme==='true'||theme==='false')document.getElementById('startup-shell').dataset.theme=theme==='true'?'dark':'light';
+        } catch {}
         const retry = document.getElementById('startup-retry');
         const showRetry = () => {
           if (!retry.isConnected || !retry.hidden) return;

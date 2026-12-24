@@ -80,7 +80,7 @@ html:has(#persistent-bottom-navigation){scrollbar-gutter:stable}
 .dark .le-home-polish .le-home-content section:has(#shop-sort-dropdown)>div:first-child span[class*="text-orange-600"]{color:#fdba74}
 
 @media(max-width:340px){
- .le-home-polish #home-sticky-header>div:first-child>div:first-child svg{width:112px}
+ .le-home-polish #home-sticky-header>div:first-child>div:first-child svg{width:100px}
  .le-home-polish .le-home-content main:has(#tour-pickup-details) h2{font-size:22px}
  .le-bottom-nav-shell{padding-inline:8px}
  #persistent-bottom-navigation button>span{font-size:11px}
@@ -92,3 +92,6 @@ html:has(#persistent-bottom-navigation){scrollbar-gutter:stable}
 
 /* Guide occupies the reserved route footer rather than covering content or adding a second blank footer. */
 .le-home-polish:has([data-home-pickup-tracker="true"]) .le-app-guide-footer{padding-bottom:calc(180px + env(safe-area-inset-bottom,0px))}
+
+/* Four equal top actions still fit at 320px. */
+.le-home-polish #home-sticky-header #customer-theme-toggle{width:44px;height:44px;min-width:44px;min-height:44px;border-radius:12px}
