@@ -14,7 +14,7 @@ import {readPickupCatalog, readPublicBrowseCatalogProgressive, customerPickupApi
 import {DATA_SAVER_CHANGE_EVENT} from "./services/dataSaverPreference";
 import {saveOfflineShopDirectory} from "./services/offlineShopDirectory";
 import {OfflineShopDirectory} from "./components/OfflineShopDirectory";
-import {createNotificationInbox,unreadNotificationCount} from "./services/notificationInbox";
+import {createNotificationInbox,unreadNotificationCount,latestUnreadPickupEventId} from "./services/notificationInbox";
 import {trackingPickups,pickupAttentionCount} from "./services/pickupOrderViews";
 import {usePickupReadyReminder} from "./hooks/usePickupReadyReminder";
 import {compareShopUpdates, type ShopUpdateBaseline, readShopUpdatesPreference, saveShopUpdatesPreference, reserveShopUpdate, consumePickupAlert, isCustomerPushOpenMessage, syncCustomerAppBadge, closeReadPickupNotifications} from "./services/customerNotificationExperience";
@@ -3135,7 +3135,7 @@ export default function App() {
                     setCurrentScreen("notifications");
                   }}
                   unreadCount={unreadNotificationCount(notifications,isReadyAcknowledged)}
-                  orderAttention={customerAccountVerified&&unreadNotificationCount(notifications.filter(n=>n.type==="order"),isReadyAcknowledged)>0}
+                  orderAttentionKey={customerAccountVerified?latestUnreadPickupEventId(notifications,isReadyAcknowledged):undefined}
                   onStoreInfo={(id) => {
                     setSelectedStoreId(id);
                     setCurrentScreen("store-info");
@@ -3744,7 +3744,7 @@ function HomeScreen({
   onRequestLocation,
   onNotifications,
   unreadCount,
-  orderAttention=false,
+  orderAttentionKey,
   orders,
   showAlert,
   appVersion,
@@ -3793,7 +3793,7 @@ function HomeScreen({
   onRequestLocation: () => void;
   onNotifications: () => void;
   unreadCount: number;
-  orderAttention?: boolean;
+  orderAttentionKey?: string;
   orders: Order[];
   showAlert: (title: string, message: string) => void;
   appVersion: string;
@@ -4311,7 +4311,7 @@ function HomeScreen({
           {/* Three compact, equally tappable quick actions. */}
           <div inert={isHeaderSearching} className={`flex items-center shrink-0 transition-opacity duration-300 ${isHeaderSearching ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
             <CustomerHeaderActions dark={isDarkMode} onToggleTheme={onToggleTheme}
-              unreadCount={unreadCount} orderAttention={orderAttention&&!dataSaverEnabled&&!isHeaderSearching} onNotifications={onNotifications}
+              unreadCount={unreadCount} orderAttentionKey={!dataSaverEnabled&&!isHeaderSearching?orderAttentionKey:undefined} onNotifications={onNotifications}
               onSearch={()=>{
                 setIsHeaderSearching(true);
                 setShowSuggestions(true);

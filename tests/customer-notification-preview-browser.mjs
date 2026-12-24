@@ -15,6 +15,7 @@ for(const width of [320,390,1440]){
  if(width!==1440){assert.equal(first.name,'localeats-order-bell-ring');assert.equal(first.duration,'8s');assert.equal(first.iterations,'3');}
  else assert.equal(first.name,'none');
  await p.getByRole('button',{name:'Shop update example'}).click();assert.equal((await motion()).name,'none','optional updates must not ring');
+ await p.getByText('LocalEats · Shop update',{exact:true}).waitFor();assert.equal(await p.getByRole('button',{name:'View pickup',exact:true}).count(),0);
  await p.getByRole('button',{name:'Replay pickup alert'}).click();
  if(width!==1440){
    assert.equal((await motion()).name,'localeats-order-bell-ring');
@@ -29,6 +30,8 @@ for(const width of [320,390,1440]){
    assert.notEqual(frames.moving,frames.still,'bell moves only during its short burst');
    assert.deepEqual(frames.before,frames.after,'button geometry remains unchanged');
    assert.equal(await badge.count(),1,'unread badge remains after motion finishes');
+   await p.getByRole('button',{name:'Replay pickup alert'}).click();
+   assert.equal(await bell.evaluate(e=>e.getAnimations()[0]?.playState),'running','new pickup replay restarts motion even with an unread badge');
  }
  await badge.click();
  await p.getByRole('heading',{name:'Notifications',exact:true}).waitFor();
