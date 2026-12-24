@@ -2,6 +2,7 @@ import {menuHelpResponse} from "./src/services/menuHelpResponse";
 import {ownsProfile, customerProfileFields} from "./src/services/profileOwnership";
 import {legacyOrderGuard} from "./legacyOrderGuards";
 import express from "express";
+import helmet from "helmet";
 import path from "path";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
@@ -40,6 +41,7 @@ export const supabaseAdmin = (SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY)
 const app = express();
 const PORT = 3000;
 
+app.use(helmet());
 app.use(legacyOrderGuard);
 app.use(express.json({ limit: "10mb" }));
 
