@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "4.2.0",
+      "date": "2026-12-24",
+      "changes": [
+        "Our promise in About LocalEats.",
+        "A clearer, welcoming introduction for new customers."
+      ]
+    },
+    {
       "version": "4.1.0",
       "date": "2026-12-24",
       "changes": [

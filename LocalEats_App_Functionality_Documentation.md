@@ -1,3 +1,7 @@
+## Customer promise (2026-12-24; v4.2.0 release candidate)
+- Approved brand statement “Good food. Closer to home.” appears in the existing optional new-account welcome, and an expandable About LocalEats row in Settings lists four promises without extra decorative frames. Existing signup/consent flow, privacy notice, cookie controls, optional social links and skip remain unchanged. No new request, analytics, privacy collection, terms, ordering or payment change.
+- Isolated Cloudflare preview https://e4fb764d.localeats-ui-stress-preview.pages.dev/ tested in light/dark; owner approved checked merge. The Merchant legal wording refresh is a separate task.
+
 ## First-use audit refinements (2026-12-24; candidate)
 - Separate GPS permission/errors from catalog read/loading state; browsing uses the verified public catalog without requesting fresh location until the user asks. A previously granted location can refresh silently; revoked permission clears distances. Refresh menus without GPS; retain strict 4 km ordering.
 - Remove legacy automatic OneSignal initialization (Firebase explicit, account-scoped alerts remain). Do not unregister live workers or enable new push events.
