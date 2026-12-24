@@ -64,17 +64,19 @@ try {
   assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('dark')),false);
   assert.equal(await page.evaluate(()=>localStorage.getItem('dark_mode')),null);
   const headerBounds=await page.locator('#home-sticky-header').evaluate(el=>{
-   const ids=['#tour-search-bar','button[aria-label="Notifications"]','#customer-theme-toggle','#settings-menu-toggle-btn'];
+   const ids=['#tour-search-bar','button[aria-label^="Notifications"]','#customer-theme-toggle'];
    const boxes=ids.map(id=>el.querySelector(id).getBoundingClientRect());
    const logo=el.querySelector('svg').getBoundingClientRect();
-   return {valid:boxes.every((box,i)=>box.width>=44&&box.height>=44&&box.right<=innerWidth&&box.left>=0&&(i===0?box.left>=logo.right:box.left>=boxes[i-1].right)),scroll:document.documentElement.scrollWidth,viewport:innerWidth};
+   const group=el.querySelector("[data-home-action-group]");
+   return {groupWidth:group.getBoundingClientRect().width,actionCount:group.querySelectorAll("button").length,valid:boxes.every((box,i)=>box.width>=44&&box.height>=44&&box.right<=innerWidth&&box.left>=0&&(i===0?box.left>=logo.right:box.left>=boxes[i-1].right)),scroll:document.documentElement.scrollWidth,viewport:innerWidth};
   });
-  assert.ok(headerBounds.valid&&headerBounds.scroll<=headerBounds.viewport+1,JSON.stringify(headerBounds));
+  assert.ok(headerBounds.valid&&headerBounds.actionCount===3&&headerBounds.groupWidth<=140&&headerBounds.scroll<=headerBounds.viewport+1,JSON.stringify(headerBounds));
+  assert.equal(await page.locator("#settings-menu-toggle-btn").count(),0);
   await page.getByRole('button',{name:'Switch to dark mode'}).click();
   await page.waitForFunction(()=>document.documentElement.classList.contains('dark'));
   assert.equal(await page.evaluate(()=>localStorage.getItem('dark_mode')),'true');
   await page.screenshot({path:shots+'/home-'+width+'.png',fullPage:true});
-  await page.locator('#settings-menu-toggle-btn').click();
+  await page.locator('#nav-tab-profile').click();
   await page.getByText('Browsing as guest',{exact:true}).waitFor();
   assert.equal(await page.getByText('Abandoned Example',{exact:true}).count(),0);
   assert.equal(await page.getByText('Log Out',{exact:true}).count(),0);

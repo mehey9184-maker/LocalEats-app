@@ -208,7 +208,7 @@ import {
 
 import { SplashScreen } from "./screens/SplashScreen";
 
-import { CustomerThemeButton } from "./components/CustomerThemeButton";
+import { CustomerHeaderActions } from "./components/CustomerHeaderActions";
 import { AppSkeletonLoader, CatalogLoadingCard } from "./components/AppSkeletonLoader";
 import { AuthSkeleton } from "./components/AuthSkeleton";
 import { AdminErrorLogsSection } from "./components/AdminErrorLogsSection";
@@ -255,7 +255,7 @@ import {
 } from "./utils";
 import { auth, onForegroundMessage, registerAndSyncPushToken, revokePickupPushSubscription, FirestoreService } from "./lib/firebase";
 import {CustomerPostOrderPushPrompt} from "./components/CustomerPostOrderPushPrompt";
-import { canManageCustomerProfile, profileDestination, shouldRedirectProtectedProfile } from "./lib/profileAccess";
+import { canManageCustomerProfile, profileDestination, profileTabDestination, shouldRedirectProtectedProfile } from "./lib/profileAccess";
 import { upsertProfileWithRPC, customerProfileWritesEnabled } from "./lib/profileService";
 import { hostedProfileRequest } from "./services/customerProfileApi";
 
@@ -3067,9 +3067,6 @@ export default function App() {
                   fetchError={fetchError}
                   locationIssue={locationIssue}
                   isOnline={isOnline}
-                  onSettings={() => {
-                    setCurrentScreen("settings");
-                  }}
                   onProfile={() => {
                     navigateToProfile("profile");
                   }}
@@ -3558,7 +3555,7 @@ export default function App() {
             onNavigate={(targetScreen) => {
               if(targetScreen==="order-tracking")setPickupTrackingTarget(null);
               setPreviousScreen(currentScreen);
-              setCurrentScreen(targetScreen);
+              setCurrentScreen(targetScreen==="profile"?profileTabDestination(auth.currentUser,session?.user?.id):targetScreen);
             }}
             activeOrdersCount={trackedPickupCount}
             attentionOrdersCount={pickupAttention}
@@ -3668,7 +3665,6 @@ function HomeScreen({
   onToggleTheme,
   fetchError,
   locationIssue,
-  onSettings,
   onProfile,
   onCheckout,
   onDiscover,
@@ -3712,7 +3708,6 @@ function HomeScreen({
   onToggleTheme:()=>void;
   fetchError: string | null;
   locationIssue?: string | null;
-  onSettings: () => void;
   onProfile: () => void;
   onCheckout: () => void;
   onDiscover: () => void;
@@ -4252,44 +4247,17 @@ function HomeScreen({
             </div>
           </div>
 
-          {/* Right Action Icons Grouped in a sleek ergonomic pill container */}
-          <div className={`flex items-center gap-1 shrink-0 transition-opacity duration-300 ${isHeaderSearching ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
-            <div className="flex items-center gap-1 bg-slate-100/90 dark:bg-slate-800/90 p-1 rounded-full border border-slate-200/60 dark:border-slate-700/60 backdrop-blur-sm shadow-2xs">
-              <button
-                onClick={() => {
-                  setIsHeaderSearching(true);
-                  setShowSuggestions(true);
-                  triggerHaptic(10);
-                  setTimeout(() => document.getElementById("header-search-input")?.focus(), 100);
-                }}
-                className="w-9 h-9 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full hover:bg-white dark:hover:bg-slate-700 transition-all cursor-pointer text-slate-700 dark:text-slate-300"
-                id="tour-search-bar"
-                aria-label="Search stores"
-              >
-                <Search className="w-4.5 h-4.5" />
-              </button>
-              <button
-                onClick={onNotifications}
-                className="relative w-9 h-9 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full hover:bg-white dark:hover:bg-slate-700 transition-all cursor-pointer text-slate-700 dark:text-slate-300"
-                aria-label={unreadCount>0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
-              >
-                <Bell className="w-4.5 h-4.5" />
-                {unreadCount > 0 && (
-                  <span className="absolute top-1 right-1 w-3.5 h-3.5 bg-orange-500 text-white text-[10px] whitespace-nowrap font-black rounded-full flex items-center justify-center border border-white dark:border-slate-900">
-                    {unreadCount > 9 ? "9+" : unreadCount}
-                  </span>
-                )}
-              </button>
-              <CustomerThemeButton dark={isDarkMode} onToggle={onToggleTheme}/>
-              <button
-                id="settings-menu-toggle-btn"
-                type="button"
-                onClick={()=>{triggerHaptic?.(5);onSettings();}}
-                aria-label="App settings"
-                className="w-9 h-9 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full hover:bg-white dark:hover:bg-slate-700 transition-all cursor-pointer text-slate-700 dark:text-slate-300"
-              ><Settings className="w-5 h-5" aria-hidden="true"/></button>
+          {/* Three compact, equally tappable quick actions. */}
+          <div inert={isHeaderSearching} className={`flex items-center shrink-0 transition-opacity duration-300 ${isHeaderSearching ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
+            <CustomerHeaderActions dark={isDarkMode} onToggleTheme={onToggleTheme}
+              unreadCount={unreadCount} onNotifications={onNotifications}
+              onSearch={()=>{
+                setIsHeaderSearching(true);
+                setShowSuggestions(true);
+                triggerHaptic(10);
+                setTimeout(()=>document.getElementById("header-search-input")?.focus(),100);
+              }}/>
           </div>
-        </div>
       </div>
 
         {/* Float Suggestions relative to header */}

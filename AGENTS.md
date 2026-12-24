@@ -1,3 +1,7 @@
+## Compact Home quick actions (2026-12-24; v4.2.1 release candidate)
+- Owner approved removing duplicate Home Settings icon. Shared three-control capsule is 138px wide with three 44px targets regardless of unread badge. Search, notification and theme actions still use original handlers. Registered Profile keeps its Settings action; the bottom Profile tab opens existing guest-safe Settings for signed-out/anonymous customers so privacy and preferences remain accessible. Protected direct profile routes remain login-gated. No extra request, order, payment or data-collection changes.
+- Isolated Cloudflare preview https://31988687.localeats-ui-stress-preview.pages.dev/ approved. Existing actual-app browser gate measures group width, tap targets, non-overlap and guest Settings at 320,390,1440px.
+
 ## Customer promise (2026-12-24; v4.2.0 release candidate)
 - Approved brand statement “Good food. Closer to home.” appears in the existing optional new-account welcome, and an expandable About LocalEats row in Settings lists four promises without extra decorative frames. Existing signup/consent flow, privacy notice, cookie controls, optional social links and skip remain unchanged. No new request, analytics, privacy collection, terms, ordering or payment change.
 - Isolated Cloudflare preview https://e4fb764d.localeats-ui-stress-preview.pages.dev/ tested in light/dark; owner approved checked merge. The Merchant legal wording refresh is a separate task.

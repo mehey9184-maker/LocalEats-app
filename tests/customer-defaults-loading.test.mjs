@@ -45,7 +45,8 @@ test("first visit is light regardless of device dark preference; existing choice
  const hook=readFileSync("src/hooks/useCustomerPreference.ts","utf8");
  assert.doesNotMatch(html,/#startup-shell:not\(\[data-theme\]\)/);
  assert.match(hook,/kind\s*===\s*"theme"\s*\?\s*false/);
- assert.match(app,/<CustomerThemeButton/);
+ assert.match(app,/<CustomerHeaderActions/);
+ assert.match(readFileSync("src/components/CustomerHeaderActions.tsx","utf8"),/<CustomerThemeButton/);
 });
 test("preferences use one accessible switch pattern and loading has truthful feedback",()=>{
  const settings=readFileSync("src/screens/SettingsScreen.tsx","utf8");
