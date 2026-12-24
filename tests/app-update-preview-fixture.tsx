@@ -1,13 +1,15 @@
 import React,{useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {AppUpdateActionCard} from '../src/components/CustomerActionCards';
+import {CUSTOMER_RELEASE,type CustomerReleaseInfo} from "../src/services/customerRelease";
 import {isPageBuildCurrent} from '../src/services/appUpdate';
 import {AppUpdateExperience} from '../src/components/AppUpdateExperience';
 import {verifyPrecachedAssets,type UpdateProgress} from '../src/services/appUpdateVerify';
 import '../src/index.css';
 function Preview(){
  const [open,setOpen]=useState(false),[missing,setMissing]=useState(false),[done,setDone]=useState(false),[sameBuild,setSameBuild]=useState(false),[filter,setFilter]=useState("All");
- const verify=async(progress:(p:UpdateProgress)=>void,signal:AbortSignal)=>{
+ const verify=async(progress:(p:UpdateProgress)=>void,signal:AbortSignal,onRelease:(release:CustomerReleaseInfo)=>void)=>{
+  onRelease(CUSTOMER_RELEASE);
   const paths=["index.html","assets/app.js","assets/app.css","assets/chunk.js","assets/icon.svg","assets/font.woff2"];
   await verifyPrecachedAssets(paths,window.location.origin,async(path)=>{await new Promise(resolve=>setTimeout(resolve,280));signal.throwIfAborted();return missing&&path.endsWith("chunk.js")?undefined:new Response('fictional cached file',{headers:{'content-type':path.endsWith('.js')?'text/javascript':path.endsWith('.css')?'text/css':path.endsWith('.html')?'text/html':'application/octet-stream'}})},progress);
  };

@@ -1,0 +1,22 @@
+{
+  "releases": [
+    {
+      "version": "4.1.0",
+      "date": "2026-12-24",
+      "changes": [
+        "Update reminders only appear when reopening is needed.",
+        "See what's included while app files are verified.",
+        "Installed version and release history in Settings."
+      ]
+    },
+    {
+      "version": "4.0.0",
+      "date": "2026-12-24",
+      "changes": [
+        "Light mode default and a quick theme button.",
+        "Clearer loading without imaginary shop cards.",
+        "Customer preferences are remembered."
+      ]
+    }
+  ]
+}

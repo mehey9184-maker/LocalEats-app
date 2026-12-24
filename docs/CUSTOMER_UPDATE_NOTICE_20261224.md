@@ -21,3 +21,24 @@ entry assets is picked up normally on the next navigation.
 The existing worker install/recovery browser test now compares the real built
 HTML entry assets to the actual worker. It also verifies the fictional preview
 hides its action when the running release is current.
+
+## Release versioning and honest update feedback
+The former internal 4.0 label becomes Customer **4.1.0**, a minor release because
+it adds visible version history and target-worker release notes. This is the
+first formal version ledger. The 4.0.0 baseline normalises the previous internal 4.0 label and documents only the verified PR #217 release; no earlier history was invented. Version is
+source-controlled in the customer release ledger and checked against package
+and lock. The baseline PR gate enforces a higher version and preserves previous
+entries whenever runtime source changes. Documentation-only changes do not
+require a release bump. Major = incompatible changes; minor = new backward-
+compatible features; patch = fixes. Each independently deployed app has its own
+version.
+
+The new worker supplies the actual target release's bounded text notes before
+its cache checks. Notes describe what is included; ticks on the notes are not
+claims that individual features were tested on a customer's device. The
+verification percent remains actual cached-file counts, and success appears
+only after all files pass. Missing metadata remains quiet for old workers.
+Users can reread notes in Settings. Existing install gate retains the old
+worker on failed candidate download/format checks. This is not a complete
+post-activation crash rollback guarantee: release rollback/promotion and
+compatibility rehearsal remain a separate owner-approved reliability task.

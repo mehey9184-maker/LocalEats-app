@@ -6,6 +6,7 @@ import {usePickupMealReview} from "./hooks/usePickupMealReview";
 import {LocationActionCard,OrderAlertActionCard,CatalogRecoveryActionCard,AppUpdateActionCard,isLocationRecoveryMessage} from "./components/CustomerActionCards";
 import {shopWarningGuidance} from "./services/shopCardTrustState";
 import {isRootAppWorker,observeRootUpdate,rootPageEntryAssets} from "./services/appUpdate";
+import {CUSTOMER_RELEASE} from "./services/customerRelease";
 import {AppUpdateExperience} from "./components/AppUpdateExperience";
 import type { PickupOrder } from "./pickup/client";
 import {MAX_PICKUP_ITEM_QUANTITY, retryPickupDiscovery, isOutsidePickupArea, isWithinPickupArea} from "./services/pickupMapping";
@@ -494,7 +495,7 @@ export default function App() {
     }
   }, [currentScreen, session?.user?.id, setCurrentScreen]);
   const [isUpdateAvailable, setIsUpdateAvailable] = useState(false);
-  const appVersion = "4.0";
+  const appVersion = CUSTOMER_RELEASE.version;
   const [isOnline, setIsOnline] = useState(navigator.onLine);
 
   const [isCartDrawerOpen, setIsCartDrawerOpen] = useState(false);

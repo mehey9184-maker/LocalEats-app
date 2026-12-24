@@ -23,6 +23,14 @@ jobs:
         with:
           node-version: "22"
           cache: npm
+      - name: Require a new version and preserve previous release notes
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          node --experimental-strip-types --test tests/customer-release-history.test.mjs
+          node scripts/check-customer-release.mjs "$BASE_SHA"
       - name: Install locked dependencies
         run: npm ci
       - name: Validate client pickup, checkout, pricing and receipt regressions
