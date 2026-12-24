@@ -21,8 +21,10 @@ test("no legacy browser write can assign a rider through a conversion action",()
 });
 
 test("Customer checkout stays collection-only and pay-at-shop",()=>{
-  assert.match(checkout,/Counter Pickup/);
-  assert.match(checkout,/R0\.00 Pickup Fee/);
+  const sheet=readFileSync(new URL("../src/components/PickupCheckoutSheet.tsx",import.meta.url),"utf8");
+  assert.match(checkout,/return <PickupCheckoutSheet/);
+  assert.match(sheet,/Pay at the shop/);
+  assert.doesNotMatch(checkout,/deliveryFee|rider_profiles/);
   assert.doesNotMatch(checkout,/Bicycle Courier/);
   assert.doesNotMatch(checkout,/setDeliveryType\("delivery"\)/);
   assert.match(pickup,/VITE_PICKUP_ORDERING_ENABLED === "true"/);

@@ -31,7 +31,8 @@ test("existing page-level errors and loading UX remain in place",()=>{
 });
 
 test("pickup remains review-only and map discovery plus QR and cropper lazy paths survive",()=>{
-  assert.match(checkout,/await handlePickupAction\(\); return;/);
+  assert.match(checkout,/return <PickupCheckoutSheet/);
+  assert.doesNotMatch(checkout,/processCheckout|FirestoreService|offline_orders_queue/);
   assert.match(checkout,/if \(!pickupOrderingEnabled\(\) \|\| quoteLock\.current\) return;/);
   assert.match(pickup,/VITE_PICKUP_ORDERING_ENABLED === "true"/);
   assert.match(app,/const sameLocation=!!key && key===displayedCatalogKeyRef\.current/);

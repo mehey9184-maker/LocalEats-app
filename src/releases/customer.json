@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "4.3.1",
+      "date": "2026-12-24",
+      "changes": [
+        "Recovered pickup orders keep unrelated cart items safe.",
+        "Removed obsolete delivery checks during pickup checkout."
+      ]
+    },
+    {
       "version": "4.3.0",
       "date": "2026-12-24",
       "changes": [

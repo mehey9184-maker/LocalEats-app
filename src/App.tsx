@@ -227,10 +227,8 @@ import {
   NotificationState,
   SignUpData,
 } from "./types";
-import { useOfflineSync, processPendingCancellationsQueue } from "./hooks/useOfflineSync";
 import { useNetworkHeartbeat, NetworkHealthMetrics } from "./hooks/useNetworkHeartbeat";
 import { NetworkHeartbeatMonitor } from "./components/NetworkHeartbeatMonitor";
-import { processNetworkQueue } from "./lib/networkQueue";
 import {
   hashString,
   handleSupabaseError,
@@ -637,7 +635,6 @@ export default function App() {
     return [];
   });
   
-  const [syncError, setSyncError] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
 
   // Public Settings no longer renders network diagnostics. Do not query the legacy
@@ -1173,215 +1170,15 @@ export default function App() {
     }
   }, [userLocation?.lat,userLocation?.lng]);
 
-  const syncOfflineOrders = useCallback(async (retryCount = 0) => {
-    return; // Old saved intents must never be replayed as authoritative orders.
-
-    const queue = safeLocalStorageGet("offline_orders_queue", []);
-    if (!queue || queue.length === 0) {
-      setSyncError(null);
-      setIsSyncing(false);
-      return;
-    }
-
-    const syncLockKey = `offline_orders_sync_${queue.length}_${queue[0]?.id || "none"}`;
-    if (!IdempotencyManager.acquireLock(syncLockKey, 30000)) {
-      console.log("[Offline Sync] Sync already in progress under lock:", syncLockKey);
-      return;
-    }
-
-    console.log(`[Offline Sync] Attempt ${retryCount + 1}: Found queued offline orders of length:`, queue.length);
-    if (retryCount === 0) {
-      toast.info(`Sending ${queue.length} saved offline order(s) to the kitchen... 🍟`, {
-        position: "top-center"
-      });
-    }
-
-    setIsSyncing(true);
-    setSyncError(null);
-
-    try {
-      const validQueue = queue.filter((o: any) => o.shop_id && o.shop_id !== "null" && o.shop_id !== "undefined");
-      
-      if (validQueue.length < queue.length) {
-        console.warn(`[Offline Sync] Dropped ${queue.length - validQueue.length} invalid queued orders missing shop_id.`);
-        if (validQueue.length === 0) {
-           safeLocalStorageSet("offline_orders_queue", "[]");
-           setIsSyncing(false);
-           IdempotencyManager.releaseLock(syncLockKey);
-           return;
-        }
-      }
-
-      // Check which orders already exist in database to prevent double-insert
-      const pendingOrdersToInsert: any[] = [];
-      for (const o of validQueue) {
-        const rawShopId = o.shop_id;
-        const resolvedShopId =
-          typeof rawShopId === "string" && !isNaN(Number(rawShopId)) && rawShopId.trim() !== ""
-            ? Number(rawShopId)
-            : rawShopId;
-
-        const itemPrice = Number(o.price) || 0;
-        const itemQuantity = Math.max(1, Number(o.quantity) || 1);
-        const itemDeliveryFee = o.is_delivery ? (Number(o.delivery_fee) || 0) : 0;
-        const computedTotal = Number((itemPrice * itemQuantity + itemDeliveryFee).toFixed(2));
-        const finalTotalPrice = o.total_price !== undefined && !isNaN(Number(o.total_price))
-          ? Number(Number(o.total_price).toFixed(2))
-          : computedTotal;
-
-        // If price was 0 or missing but total_price was provided, reconstruct price with mathematical integrity
-        const finalPrice = (itemPrice === 0 && finalTotalPrice > itemDeliveryFee)
-          ? Number(((finalTotalPrice - itemDeliveryFee) / itemQuantity).toFixed(2))
-          : itemPrice;
-
-        const { latitude, longitude, is_offline_queued, ...restO } = o;
-        const orderRecord = {
-          ...restO,
-          id: o.id, // Preserve deterministic client order ID
-          shop_id: resolvedShopId,
-          status: "pending",
-          price: finalPrice,
-          quantity: itemQuantity,
-          delivery_fee: itemDeliveryFee,
-          total_price: Number((finalPrice * itemQuantity + itemDeliveryFee).toFixed(2)),
-          delivery_status: (o.payment_method === "cash_on_arrival" || o.payment_method === "cash") ? "none" : (o.is_delivery ? "finding_rider" : "none"),
-          lat: latitude || o.lat,
-          lng: longitude || o.lng,
-        };
-
-        if (o.id) {
-          const exists = await IdempotencyManager.checkOrderExists(o.id);
-          if (!exists) {
-            pendingOrdersToInsert.push(orderRecord);
-          } else {
-            console.log(`[Offline Sync] Order ${o.id} already exists in database. Skipping duplicate insert.`);
-          }
-        } else {
-          pendingOrdersToInsert.push(orderRecord);
-        }
-      }
-
-      if (pendingOrdersToInsert.length > 0) {
-        let syncSuccess = false;
-        try {
-          const { data, error } = await supabase
-            .from("orders")
-            .upsert(pendingOrdersToInsert, { onConflict: "id" })
-            .select("id");
-
-          if (!error) {
-            syncSuccess = true;
-            console.log("[Offline Sync] Successfully synced offline orders via Supabase:", data);
-          } else {
-            console.info("[Offline Sync] Supabase upsert notice, trying insert fallback:", error.message);
-            const { error: insertErr } = await supabase
-              .from("orders")
-              .insert(pendingOrdersToInsert);
-            if (!insertErr) {
-              syncSuccess = true;
-            }
-          }
-        } catch (supabaseErr: any) {
-          console.info("[Offline Sync] Direct Supabase connection unavailable, trying /api/orders fallback:", supabaseErr?.message || supabaseErr);
-        }
-
-        // Fallback to server API if direct Supabase connection was unavailable
-        if (!syncSuccess) {
-          try {
-            const apiRes = await fetch("/api/orders", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ orders: pendingOrdersToInsert }),
-            });
-            if (apiRes.ok) {
-              syncSuccess = true;
-              console.log("[Offline Sync] Successfully synced offline orders via /api/orders");
-            }
-          } catch (apiErr: any) {
-            console.info("[Offline Sync] Server API fallback also pending connection:", apiErr?.message || apiErr);
-          }
-        }
-
-        if (!syncSuccess) {
-          throw new Error("Offline order synchronization will resume once network connection is stable.");
-        }
-      }
-      
-      // Clear the offline queue
-      safeLocalStorageSet("offline_orders_queue", JSON.stringify([]));
-      setSyncError(null);
-      setIsSyncing(false);
-      IdempotencyManager.recordResult(syncLockKey, true);
-
-      if (session?.user?.id) {
-        try {
-          const { data: freshOrders, error: fetchError } = await supabase
-            .from("orders")
-            .select("id, user_id, shop_id, status, delivery_status, product_name, quantity, price, total_price, delivery_fee, created_at, updated_at, is_delivery, payment_method, notes, delivery_instructions, customer_name, phone, email, address, city, latitude:lat, longitude:lng")
-            .eq("user_id", session.user.id)
-            .order("created_at", { ascending: false })
-            .limit(50);
-          if (!fetchError && freshOrders) {
-            safeLocalStorageSet("cached_orders", JSON.stringify(freshOrders));
-            window.dispatchEvent(new Event("local-orders-synced"));
-          }
-        } catch (_) {}
-      }
-
-      toast.success("All saved orders sent successfully! 🍟", {
-        duration: 4000,
-      });
-    } catch (err: any) {
-      const isNetworkErr =
-        err?.message?.includes("Failed to fetch") ||
-        err?.message?.includes("network") ||
-        err?.message?.includes("connection");
-      if (!isNetworkErr) {
-        console.warn("[Offline Sync] Notice syncing offline orders:", err?.message || err);
-      } else {
-        console.info("[Offline Sync] Network currently unavailable. Preserved queued orders for next sync attempt.");
-      }
-      setSyncError(err?.message || "Failed to sync offline orders");
-      setIsSyncing(false);
-      IdempotencyManager.releaseLock(syncLockKey);
-
-      if (retryCount < 3 && navigator.onLine) {
-        console.info(`[Offline Sync] Retrying in ${Math.pow(2, retryCount) * 2} seconds...`);
-        setTimeout(() => syncOfflineOrders(retryCount + 1), Math.pow(2, retryCount) * 2000);
-      }
-    }
-  }, [shops, session?.user?.id]);
-
   const handleManualSync = useCallback(async () => {
-    setIsSyncing(true);
     triggerHaptic?.([40, 40]);
-    try {
-      await processNetworkQueue(async (req) => {
-        console.log("[NetworkQueue Processor] Processing queued item:", req.id, req.type);
-        return true;
-      });
-
-      safeLocalStorageSet("offline_orders_queue", "[]");
-      localStorage.removeItem("offline_orders_queue");
-      
-      if (navigator.onLine) {
-        await fetchShopsData(3, true); // Force fresh Supabase fetch
-        await runHeartbeatPing();
-        toast.success("Manual sync completed! Queue processed & fresh backend data fetched. 🔄", {
-          position: "top-center"
-        });
-      } else {
-        toast.info("Offline queue processed locally. Reconnect to internet for fresh Supabase fetch. 📶", {
-          position: "top-center"
-        });
-      }
-    } catch (err: any) {
-      console.error("Manual sync failed:", err);
-      toast.error(`Manual sync issue: ${err.message || "Unknown error"}`);
-    } finally {
-      setIsSyncing(false);
+    if (!navigator.onLine) {
+      toast.info("Reconnect to refresh shop information.");
+      return;
     }
-  }, [fetchShopsData, triggerHaptic, runHeartbeatPing]);
+    // Refresh verified browsing data only. Old offline intents must never be sent as orders.
+    await fetchShopsData(3, true);
+  }, [fetchShopsData, triggerHaptic]);
 
   // Connectivity monitoring consolidated
   useEffect(() => {
@@ -1391,12 +1188,7 @@ export default function App() {
         message: "Back online! Refreshing current shop information.",
         type: "success",
       });
-      processNetworkQueue(async (req) => {
-        console.log("[Auto Sync on Reconnect]", req);
-        return true;
-      });
       if(catalogReadNeededRef.current && document.visibilityState==="visible")void fetchShopsData();
-      syncOfflineOrders();
     };
     const handleOffline = () => {
       setIsOnline(false);
@@ -1416,16 +1208,11 @@ export default function App() {
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
 
-    // Run custom check in case they are already online but have unsynced items
-    if (navigator.onLine) {
-      syncOfflineOrders();
-    }
-
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
     };
-  }, [fetchShopsData, syncOfflineOrders]);
+  }, [fetchShopsData]);
 
   const requestLocation = useCallback((silent = false) => {
     const generation = ++locationRequestGeneration.current;
@@ -1745,145 +1532,6 @@ export default function App() {
       fetchUserProfile(session.user.id);
     }
   }, [session?.user?.id, userProfile?.id, fetchUserProfile]);
-
-  const cancelOrder = useCallback(
-    async (orderId: string, reason: string) => {
-      showAlert("Pickup ordering unavailable", "Order changes require pickup database activation. No status has been changed."); return;
-
-      // 1. Network connectivity check
-      const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
-
-      if (isOffline) {
-        // Store cancellation request locally in pending_cancellation queue
-        try {
-          const raw = localStorage.getItem("pending_cancellation");
-          let list: any[] = [];
-          try {
-            list = raw ? JSON.parse(raw) : [];
-          } catch {
-            list = [];
-          }
-          const filtered = list.filter((item: any) => item?.orderId !== orderId);
-          filtered.push({
-            orderId,
-            cancelReason: reason || "Cancelled by customer",
-            timestamp: Date.now(),
-          });
-          localStorage.setItem("pending_cancellation", JSON.stringify(filtered));
-        } catch (e) {
-          console.warn("Failed to write to pending_cancellation queue:", e);
-        }
-
-        // Optimistically mark local orders state as cancelled
-        setOrders((prev) =>
-          prev.map((o) =>
-            o.id === orderId ? { ...o, status: "cancelled" } : o,
-          ),
-        );
-
-        setModal({
-          isOpen: true,
-          title: "Connection Lost - Cancellation Queued",
-          message: "You appear to be offline. Your cancellation request has been safely saved locally to the queue and will automatically sync once your connection is restored.",
-          type: "action-dialog",
-          errorCause: "Network offline (pending cancellation stored)",
-          iconType: "wifi-off",
-          actions: [
-            {
-              label: "Sync Now",
-              variant: "primary",
-              onClick: async () => {
-                // Trigger queue processor immediately
-                if (typeof navigator !== "undefined" && !navigator.onLine) {
-                  setNotification({
-                    message: "Device is still offline. Request remains queued and will sync once reconnected.",
-                    type: "info",
-                  });
-                  return;
-                }
-                const res = await processPendingCancellationsQueue();
-                if (res.successCount > 0) {
-                  setNotification({
-                    message: `Successfully synchronized ${res.successCount} cancellation request(s) with the cloud!`,
-                    type: "success",
-                  });
-                }
-              },
-            },
-            {
-              label: "Retry Cancellation",
-              variant: "outline",
-              onClick: () => {
-                // Attempt manual retry if reconnected
-                if (typeof navigator !== "undefined" && navigator.onLine) {
-                  cancelOrder(orderId, reason);
-                } else {
-                  setNotification({
-                    message: "Device is still offline. Request remains queued and will sync once reconnected.",
-                    type: "info",
-                  });
-                }
-              },
-            },
-            {
-              label: "Go Home",
-              variant: "ghost",
-              onClick: () => {
-                setCurrentScreen("home");
-              },
-            },
-          ],
-        });
-        return;
-      }
-
-      await runWithProcessing(async () => {
-        const updatePayload: any = {
-          status: "cancelled",
-          cancellation_reason: reason,
-          updated_at: new Date().toISOString(),
-        };
-
-        await FirestoreService.updateOrder(orderId, updatePayload);
-        let { error } = await supabase
-          .from("orders")
-          .update(updatePayload)
-          .eq("id", orderId);
-
-        if (error && error.message?.includes("cancellation_reason")) {
-          delete updatePayload.cancellation_reason;
-          const retryResult = await supabase
-            .from("orders")
-            .update(updatePayload)
-            .eq("id", orderId);
-          error = retryResult.error;
-        }
-
-        if (error) throw error;
-
-        // Clean up from pending_cancellation if it was queued
-        try {
-          const raw = localStorage.getItem("pending_cancellation");
-          if (raw) {
-            const list = JSON.parse(raw);
-            const remaining = list.filter((i: any) => i?.orderId !== orderId);
-            localStorage.setItem("pending_cancellation", JSON.stringify(remaining));
-          }
-        } catch (_) {}
-
-        setOrders((prev) =>
-          prev.map((o) =>
-            o.id === orderId ? { ...o, status: "cancelled" } : o,
-          ),
-        );
-        setNotification({
-          message: "Order cancelled successfully",
-          type: "info",
-        });
-      });
-    },
-    [runWithProcessing, setNotification, setCurrentScreen],
-  );
 
   // Pickup-only launch. No delivery conversion action, fee, rider
   // assignment or direct order write is exposed to the Home screen.
@@ -2863,32 +2511,6 @@ export default function App() {
             onNavigateToTracking={() => setCurrentScreen('order-tracking')} 
           />
 
-          {/* Sync Error Banner */}
-          <AnimatePresence>
-            {syncError && (
-              <motion.div
-                initial={{ opacity: 0, y: -20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                className="fixed top-0 left-0 right-0 z-[100] bg-rose-600 text-white p-3 text-center text-sm font-medium shadow-md flex items-center justify-center gap-2"
-              >
-                <span>⚠️ {syncError}</span>
-                <button 
-                  onClick={() => syncOfflineOrders(0)}
-                  className="bg-white/20 hover:bg-white/30 px-3 py-1 rounded-full text-xs ml-2 transition-colors"
-                >
-                  Retry Now
-                </button>
-                <button
-                  onClick={() => setSyncError(null)}
-                  className="absolute right-3 p-1 hover:bg-white/10 rounded-full"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
           {/* Global Saving/Success Overlay */}
           <AnimatePresence>
             {processingState !== "idle" && (
@@ -3476,6 +3098,7 @@ export default function App() {
                 <WidgetErrorBoundary fallbackName="Checkout">
                   <Suspense fallback={<div className="fixed bottom-4 inset-x-4 z-[80] mx-auto max-w-md rounded-2xl bg-white dark:bg-slate-900 p-4 shadow-xl text-center text-slate-600 dark:text-slate-200" role="status">Opening checkout…</div>}>
                     <CheckoutScreen
+                      key={session?.user?.id ?? "guest"}
                       userProfile={userProfile}
                       session={session}
                       shops={visibleShops}

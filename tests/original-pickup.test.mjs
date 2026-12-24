@@ -53,7 +53,8 @@ test('submission remains blocked regardless of quote consent and original entry 
  const entry=readFileSync(new URL('../src/main.tsx',import.meta.url),'utf8');
  assert.match(entry,/import App from '.\/App.tsx'/);assert.doesNotMatch(entry,/PickupCustomerApp/);
  const checkout=readFileSync(new URL('../src/screens/CheckoutScreen.tsx',import.meta.url),'utf8');
- assert.match(checkout,/await handlePickupAction\(\); return;/);
+ assert.match(checkout,/return <PickupCheckoutSheet/);
+  assert.doesNotMatch(checkout,/processCheckout|FirestoreService|offline_orders_queue/);
  assert.match(checkout,/if \(!pickupOrderingEnabled\(\) \|\| quoteLock\.current\) return;/);
  const app=readFileSync(new URL('../src/App.tsx',import.meta.url),'utf8');
  assert.match(app,/readPickupCatalog\(userLocation,\{force:_force,onProgress:showVerifiedProgress\}\)/);assert.doesNotMatch(app,/setShops\(DEFAULT_FALLBACK_SHOPS\)/);
