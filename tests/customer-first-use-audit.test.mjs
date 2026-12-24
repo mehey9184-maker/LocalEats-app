@@ -56,3 +56,11 @@ test('a guest Settings render never presents abandoned profile details or logout
  const member=renderToStaticMarkup(React.createElement(SettingsScreen,{...base,signedIn:true,userProfile:{fullName:'Verified Customer',email:'account@example.invalid',role:'user'}}));
  assert.match(member,/Verified Customer/);assert.match(member,/Log Out/);
 });
+
+
+test('guest Settings and reconnect never run a hidden legacy database heartbeat',()=>{
+ assert.match(app,/useNetworkHeartbeat\(15000, false\)/);
+ const online=app.slice(app.indexOf('const handleOnline ='),app.indexOf('const handleOffline ='));
+ assert.doesNotMatch(online,/runHeartbeatPing\(/);
+ assert.match(online,/fetchShopsData\(/);
+});

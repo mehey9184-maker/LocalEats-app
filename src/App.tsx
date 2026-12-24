@@ -649,8 +649,9 @@ export default function App() {
   const [syncError, setSyncError] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
 
-  // Network Heartbeat Monitor
-  const { metrics: heartbeatMetrics, isPinging: isPingingHeartbeat, runHeartbeatPing } = useNetworkHeartbeat(15000, currentScreen === "settings");
+  // Public Settings no longer renders network diagnostics. Do not query the legacy
+  // database on a guest visit or periodic timer; keep explicit manual recovery only.
+  const { metrics: heartbeatMetrics, isPinging: isPingingHeartbeat, runHeartbeatPing } = useNetworkHeartbeat(15000, false);
 
   // Continuous background offline cart synchronization and network state monitoring
   // Retained carts are local only. Legacy order/cancellation replay is disabled.
@@ -1383,7 +1384,6 @@ export default function App() {
         message: "Back online! Refreshing current shop information.",
         type: "success",
       });
-      runHeartbeatPing();
       processNetworkQueue(async (req) => {
         console.log("[Auto Sync on Reconnect]", req);
         return true;
