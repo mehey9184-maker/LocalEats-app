@@ -332,7 +332,7 @@ export const MemoizedShopMarker = React.memo(
     const shopIcon = useMemo(() => createShopMapIcon(isOpen), [isOpen]);
 
     return (
-      <Marker
+      <Marker title={shop.name} alt={shop.name}
         position={[
           shop.latitude || -25.9964,
           shop.longitude || 28.2268,

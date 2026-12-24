@@ -199,6 +199,6 @@ test("public Customer UI does not expose the removed Home address shortcut or de
  assert.doesNotMatch(app,/AddressSwitcherModal|onOpenAddressSwitcher|isAddressModalOpen|<DiagnosticTool/);
  assert.match(app,/onRequestLocation=\{requestLocation\}/);
  assert.match(app,/navigateToProfile\("profile"\)/);
- assert.match(app,/onSubscribeToPush=\{subscribeToPushNotifications\}/);
+ assert.match(app,/onSubscribeToPush=\{customerAccountVerified\?subscribeToPushNotifications:undefined\}/);
  assert.doesNotMatch(settings,/Test browser alert/);
 });

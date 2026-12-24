@@ -31,7 +31,7 @@ test('finished notification is historical and does not offer tracking',async()=>
 test('customer settings is not a second Orders or merchant dashboard',()=>{
  const settings=read('src/screens/SettingsScreen.tsx');
  assert.doesNotMatch(settings,/Past orders, receipts &amp; quick re-orders|Past orders, receipts & quick re-orders/);
- assert.match(app,/onShopDashboard=\{(?:\s*userProfile|\s*\()/);
+ assert.match(app,/onShopDashboard=\{profileVerified&&\(/);
 });
 test('Discover filters published, available menu items across shops without inventing data',async()=>{
  const {discoverMeals,resolveMenuFlyer}=await load('src/services/customerDiscovery.ts');

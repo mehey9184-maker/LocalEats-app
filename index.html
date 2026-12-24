@@ -25,39 +25,8 @@
     <meta property="twitter:image" content="https://picsum.photos/seed/localeats/1200/630" />
 
     <script>
-      // Only initialize OneSignal if we are on the production domain or allowLocalhost is set.
-      // We skip initialization in the AI Studio preview to prevent Service Worker fetch interception errors.
-      if (window.location.hostname === 'www.localeatssa.co.za' || window.location.hostname === 'localeatssa.co.za') {
-        const script = document.createElement('script');
-        script.src = "https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js";
-        script.defer = true;
-        document.head.appendChild(script);
-
-        window.OneSignalDeferred = window.OneSignalDeferred || [];
-        OneSignalDeferred.push(async function(OneSignal) {
-          await OneSignal.init({
-            appId: "9b7e9074-b5ad-4f31-b2a5-6d9fa1a31aa2",
-            notifyButton: {
-              enable: true,
-            },
-            allowLocalhostAsSecureOrigin: true
-          });
-        });
-      } else {
-        // Unregister conflicting legacy/external service workers in preview, but preserve our custom SW
-        if ('serviceWorker' in navigator) {
-          navigator.serviceWorker.getRegistrations().then(function(registrations) {
-            for(let registration of registrations) {
-              const activeWorker = registration.active || registration.installing || registration.waiting;
-              if (activeWorker && (activeWorker.scriptURL.includes('onesignal') || activeWorker.scriptURL.includes('OneSignal'))) {
-                registration.unregister();
-                console.log('Unregistered OneSignal Service Worker:', registration);
-              }
-            }
-          });
-        }
-        // Keep versioned app-shell caches; the service worker manages their lifecycle.
-      }
+      // Pickup alerts use explicit, account-scoped Firebase registration in the app.
+      // No third-party subscription prompt is initialized on anonymous entry.
 
       // Global errors are observed, never used to erase auth, offline data or PWA caches.
       // React's ErrorBoundary owns crash recovery and preserves unsent user intent.

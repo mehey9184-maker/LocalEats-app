@@ -50,7 +50,7 @@ export function DiscoverMealsScreen({shops,onHome,onExplore,onSelectShop,onScanF
       const hoursKnown=!!shop.opening_time&&!!shop.closing_time;
       const text=outside?"Outside 4 km · Browse only":!within?"Location needed · Browse only":status?.isOpen&&hoursKnown?"Open now":!hoursKnown?"Hours unavailable":"Closed now · Browse only";
       return <article key={shop.id+":"+item.id} className="le-product-card flex flex-col border border-slate-200 bg-white shadow-[0_2px_5px_rgba(15,23,42,0.06),0_8px_18px_rgba(15,23,42,0.035)] dark:border-slate-800 dark:bg-slate-900">
-       <BlurUpImage src={item.image} alt={item.name} imageWidth={singleMeal?600:320} className="le-product-bleed aspect-[4/3] w-full [&>img]:object-[center_35%]"/>
+       <BlurUpImage src={item.image} alt={item.name} imageWidth={singleMeal?600:320} className="le-product-bleed aspect-[16/10] sm:aspect-[4/3] w-full [&>img]:object-[center_35%]"/>
        <div className="le-product-body flex flex-1 flex-col gap-3">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1"><h4 className="min-w-0 font-display text-[15px] font-bold leading-snug [overflow-wrap:anywhere]">{item.name}</h4><p className="min-w-0 max-w-[5.5rem] text-right [overflow-wrap:anywhere] text-[15px] font-bold tabular-nums text-slate-900 dark:text-white">R {item.price.toFixed(2)}</p></div>
         <p className="text-sm font-medium text-slate-700 dark:text-slate-200 [overflow-wrap:anywhere]">{shop.name}</p>

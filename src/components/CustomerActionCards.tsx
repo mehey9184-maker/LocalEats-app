@@ -35,7 +35,7 @@ export function LocationActionCard({onCheck,issue}:{onCheck:()=>void;issue?:stri
  const denied=!!issue&&/^Location access denied/i.test(issue);
  const timedOut=!!issue&&/^Location timed out/i.test(issue);
  const unavailable=!!issue&&/^Location is unavailable/i.test(issue);
- return <ActionCard title={denied?"Location blocked":timedOut?"Location timed out":unavailable?"Location unavailable":"Location needed to order"} description={denied?"Allow location in settings. You can still browse.":timedOut?"Turn on location, then retry. Browsing still works.":unavailable?"Try a browser with location access.":"Pickup within 4 km. Browse anytime."} icon={MapPin} tone="required" primary={{label:denied||timedOut||unavailable?"Check again":"Check location",run:onCheck}}/>;
+ return <ActionCard title={denied?"Location blocked":timedOut?"Location timed out":unavailable?"Location unavailable":"Location needed to order"} description={denied?"Allow location in settings. You can still browse.":timedOut?"Turn on location, then retry. Browsing still works.":unavailable?"Browse menus here. To order, use a browser with location access.":"Pickup within 4 km. Browse anytime."} icon={MapPin} tone="required" primary={{label:denied||timedOut||unavailable?"Check again":"Check location",run:onCheck}}/>;
 }
 export function OrderAlertActionCard({activeCount,permission,onEnable,onDismiss}:{activeCount:number;permission:string;onEnable:()=>void;onDismiss:()=>void}){
  const denied=permission==="denied";

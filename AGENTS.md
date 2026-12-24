@@ -1,3 +1,10 @@
+## First-use audit refinements (2026-12-24; candidate)
+- Separate GPS permission/errors from catalog read/loading state; browsing uses the verified public catalog without requesting fresh location until the user asks. A previously granted location can refresh silently; revoked permission clears distances. Refresh menus without GPS; retain strict 4 km ordering.
+- Remove legacy automatic OneSignal initialization (Firebase explicit, account-scoped alerts remain). Do not unregister live workers or enable new push events.
+- Keep signup details in an in-memory draft, never a guest profile. Display and persist only matching authenticated account profiles; prevent stale cross-account field inheritance. Guest Settings identifies the guest and offers sign-in, not logout. Password sign-in, reset, Google and browsing remain; no unsupported Apple/biometric buttons.
+- Compact map search and accessible icon/marker names, no overlaying mobile help bubble; preserve guide on other browse pages. Shorter Discover and store hero for phones, unavailable review controls hidden; no ratings invented. Orders opens Tracking and offers History separately. Privacy notice uses the existing palette, wrapping tabs and preserves every consent choice.
+- Verify browser at 320/390/1440 with fictional catalog, denied GPS, local-only routes and no account/order/payment. No actual production auth, SQL, payment, feature switch or deployment alteration authorized.
+
 # LocalEats Agent Instructions & Architecture Document
 
 ## First-visit spacing review (2026-12-23; local candidate)

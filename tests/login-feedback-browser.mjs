@@ -15,7 +15,7 @@ let browser;
 try {
  await server.listen();
  const base=`http://127.0.0.1:${server.httpServer.address().port}`;
- browser=await chromium.launch({headless:true});
+ browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
  for(const width of [320,390,1440]){
   const height=width===320?568:width===390?844:900;
   const context=await browser.newContext({viewport:{width,height},isMobile:width<500,
@@ -33,11 +33,8 @@ try {
   page.on("pageerror",err=>errors.push(String(err)));
   await page.goto(base+"/tests/login-feedback-fixture.html",{waitUntil:"domcontentloaded"});
   await page.getByRole("heading",{name:/Welcome Back/i}).waitFor();
-  const apple=page.locator("#apple-oauth-btn");
-  assert.equal(await apple.isDisabled(),true,"Apple OAuth must remain unavailable until configured");
-  assert.match(await apple.innerText(),/Continue with Apple/);
-  assert.match(await apple.innerText(),/Coming soon/);
-  assert.equal(await apple.locator("svg path").count(),1,"Apple branding uses genuine SVG, not Lucide fruit");
+  assert.equal(await page.locator("#apple-oauth-btn").count(),0,"Unsupported Apple sign-in is not advertised");
+  assert.equal(await page.locator("#google-oauth-btn").count(),1);
   await page.locator("#login-submit-btn").waitFor();
   await page.screenshot({path:path.join(shots,`01-login-${width}.png`),fullPage:true});
   await page.locator("#trigger-test-notice").click();
