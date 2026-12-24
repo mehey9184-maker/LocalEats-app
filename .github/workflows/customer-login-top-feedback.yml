@@ -48,6 +48,8 @@ jobs:
         run: node tests/customer-journey-browser.mjs
       - name: Checkout review and disabled-ordering safeguards
         run: node tests/short-checkout-consent-browser.mjs
+      - name: Customer notification experience and opt-in preview
+        run: node tests/customer-notification-preview-browser.mjs
       - name: LocalEats customer promise responsive preview
         run: node tests/customer-promise-browser.mjs
       - name: Upload browser screenshots
@@ -59,5 +61,6 @@ jobs:
             /tmp/localeats-login-feedback
             /tmp/localeats-first-use
             /tmp/localeats-customer-journey
+            /tmp/localeats-notification-rehearsal
           if-no-files-found: ignore
           retention-days: 7

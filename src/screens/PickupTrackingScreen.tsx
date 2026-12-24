@@ -4,7 +4,7 @@ import {motion,useReducedMotion} from 'motion/react';
 import {ArrowLeft,RefreshCw,ShoppingBag,Check,Clock,ChefHat,PackageCheck,ChevronDown,ChevronUp,MapPin} from 'lucide-react';
 import type {PickupOrder} from '../pickup/client';
 import type {Shop} from '../types';
-import {requireRealLocation} from '../services/pickupMapping';
+import {pickupDirectionsUrl} from '../services/customerNotificationExperience';
 import {PickupOrderTabs} from '../components/PickupOrderTabs';
 import {trackingPickups} from '../services/pickupOrderViews';
 
@@ -14,6 +14,7 @@ interface Props {
  onCancel:(order:PickupOrder,reason:string)=>Promise<unknown>;
  onReadyReminder?:(orderId:string,action:'snooze'|'acknowledge',feedback?:{inlineFeedback?:boolean})=>boolean|void;
  isReadyAcknowledged?:(orderId:string)=>boolean;
+ attentionMotion?:boolean;
  focusedOrderId?:string;
  onBack:()=>void; onRetry:()=>void; onHistory:()=>void; onSignIn:()=>void; onBrowse:()=>void;
 }
@@ -70,14 +71,7 @@ export function PickupTrackingScreen(props:Props){
    :active.map(order=>{
     const shop=shops.find(s=>s.id===order.shop_id),index=stages.findIndex(s=>s.status===order.status);
     const pending=props.hasPendingCancellation(order),canCancel=order.status==='pending'||pending;
-    let directions: string | undefined;
-    if (shop && typeof shop.latitude==='number' && typeof shop.longitude==='number') {
-     try {
-      const {lat,lng}=requireRealLocation({lat:shop.latitude,lng:shop.longitude});
-      const params=new URLSearchParams({api:'1',destination:`${lat},${lng}`});
-      directions=`https://www.google.com/maps/dir/?${params}`;
-     } catch { /* A shop without valid published coordinates has no directions action. */ }
-    }
+    const directions=pickupDirectionsUrl(shop);
     const acknowledged=order.status==='ready_for_pickup' && props.isReadyAcknowledged?.(order.id)===true;
     const paymentLabel=order.payment_status==='paid'?'Paid at shop':order.payment_status==='unpaid'?'Unpaid · Pay at shop':'Payment status unavailable';
     if(acknowledged && expandedAcknowledged!==order.id) return (
@@ -100,7 +94,7 @@ export function PickupTrackingScreen(props:Props){
       <strong className="text-[17px] font-bold text-right tabular-nums max-w-[7rem] [overflow-wrap:anywhere]">{typeof order.total_price==='number'&&Number.isFinite(order.total_price)?`R ${order.total_price.toFixed(2)}`:'Total unavailable'}</strong>
      </div>
      <div className={`grid gap-1.5 rounded-xl border px-3.5 py-3 text-left ${order.status==='ready_for_pickup'?'border-emerald-200 bg-emerald-50/80 dark:border-emerald-900 dark:bg-emerald-950/30':'border-orange-200 bg-orange-50/80 dark:border-orange-900 dark:bg-orange-950/30'}`}>
-      <h3 className={`inline-flex items-center gap-2 font-display text-[16px] font-bold ${order.status==='ready_for_pickup'?'text-emerald-900 dark:text-emerald-200':'text-orange-900 dark:text-orange-200'}`}>{order.status==='ready_for_pickup'?<PackageCheck className="size-4" aria-hidden="true"/>:<Clock className="size-4" aria-hidden="true"/>}{order.status==='ready_for_pickup'?'Ready for pickup':stages[index]?.label||'Status unavailable'}</h3>
+      <h3 className={`inline-flex items-center gap-2 font-display text-[16px] font-bold ${order.status==='ready_for_pickup'?'text-emerald-900 dark:text-emerald-200':'text-orange-900 dark:text-orange-200'}`}>{order.status==='ready_for_pickup'?<PackageCheck className={"size-4"+(!acknowledged&&!error&&props.attentionMotion!==false?" le-ready-attention":"")} aria-hidden="true"/>:<Clock className="size-4" aria-hidden="true"/>}{order.status==='ready_for_pickup'?'Ready for pickup':stages[index]?.label||'Status unavailable'}</h3>
       <p className="text-[13px] font-medium text-slate-700 dark:text-slate-200 pl-6">{paymentLabel}</p>
      </div>
      {order.status!=='ready_for_pickup'&&order.status!=='preparing'&&<p className="text-[14px] font-medium text-slate-600 dark:text-slate-300">{descriptions[order.status]||'Refresh for current status.'}</p>}

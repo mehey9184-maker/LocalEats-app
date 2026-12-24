@@ -122,6 +122,11 @@ try {
   await page.getByRole('heading',{name:/Welcome back/i}).waitFor();
   assert.equal(await page.locator('#apple-oauth-btn').count(),0);
   await page.screenshot({path:shots+'/signin-'+width+'.png',fullPage:true});
+  await page.goto(base+'/?pickupAlert=1',{waitUntil:'domcontentloaded'});
+  await page.getByText('Sign in to track your pickup',{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>new URL(location.href).searchParams.has('pickupAlert')),false);
+  assert.equal(await page.getByText('Order sent',{exact:true}).count(),0);
+  await page.screenshot({path:shots+'/push-entry-'+width+'.png',fullPage:false});
   assert.deepEqual(mutations,[],'No non-GET request is permitted in this rehearsal');
   assert.deepEqual(errors,[]);
   await context.close();

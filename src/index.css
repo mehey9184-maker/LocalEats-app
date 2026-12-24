@@ -13,6 +13,30 @@
   .field-attention { animation: localeats-field-nudge 240ms ease-out 1; }
 }
 
+/* Order attention is visual only: short rotations of the existing SVG,
+   separated by quiet periods; opening the inbox stops the motion. */
+@keyframes localeats-order-bell-ring {
+  0%, 46%, 100% { transform: rotate(0deg); }
+  9% { transform: rotate(12deg); }
+  20% { transform: rotate(-9deg); }
+  30% { transform: rotate(5deg); }
+  38% { transform: rotate(-2deg); }
+}
+@keyframes localeats-ready-nudge {
+  0%, 100% { transform: scale(1); }
+  45% { transform: scale(1.13); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .le-order-bell-attention {
+    transform-origin: 50% 25%;
+    animation: localeats-order-bell-ring 3s 1s ease-in-out infinite;
+  }
+  .le-ready-attention { animation: localeats-ready-nudge 700ms ease-out 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .le-order-bell-attention, .le-ready-attention { animation: none; }
+}
+
 @theme {
   --color-brand-orange: #f97316;
   --color-brand-coral: #FF5A36;

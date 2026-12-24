@@ -1,6 +1,8 @@
 import React from "react";
 import {isFinishedPickup} from "../services/pickupOrderViews";
 import type {PickupOrder} from "../pickup/client";
+import type {Shop} from "../types";
+import {pickupDirectionsUrl} from "../services/customerNotificationExperience";
 import { ArrowLeft, Bell, Trash2, CheckCircle2, ShoppingBag, Info, AlertTriangle, MoreHorizontal, Settings } from "lucide-react";
 
 interface NotificationItem {
@@ -20,6 +22,7 @@ interface NotificationsScreenProps {
   onDelete: (id: string) => void;
   onTrackPickup?: (orderId: string) => void;
   pickupOrders?: PickupOrder[];
+  shops?: Shop[];
   onViewOrderHistory?: () => void;
   acknowledgedPickupIds?: string[];
   onSettings?: () => void;
@@ -32,6 +35,7 @@ export function NotificationsScreen({
   onDelete,
   onTrackPickup,
   pickupOrders = [],
+  shops = [],
   onViewOrderHistory,
   acknowledgedPickupIds = [],
   onSettings,
@@ -131,6 +135,8 @@ export function NotificationsScreen({
                     <button type="button" className="le-polish-primary min-h-[44px] flex-1 sm:flex-none rounded-xl bg-[#c2410c] hover:bg-orange-800 text-white px-4 text-[14px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
                       onClick={()=>{onRead(n.id);onTrackPickup(n.orderId!);}}>{order?.status==="ready_for_pickup"?"Track pickup":"View order"}</button>
                   ):!n.read&&<button type="button" onClick={()=>onRead(n.id)} className="min-h-[44px] rounded-xl px-3 text-[14px] text-slate-700 dark:text-slate-100 font-semibold">Mark read</button>}
+                  {order?.status==="ready_for_pickup"&&order.delivery_type==="collection"&&pickupDirectionsUrl(shops.find(s=>s.id===order.shop_id))&&
+                    <a href={pickupDirectionsUrl(shops.find(s=>s.id===order.shop_id))} target="_blank" rel="noopener noreferrer" onClick={()=>onRead(n.id)} className="min-h-11 inline-flex items-center justify-center rounded-xl border border-slate-300 px-3 text-sm font-semibold dark:border-slate-600">Directions</a>}
                   <details className="group">
                     <summary aria-label="More notification actions" className="list-none cursor-pointer min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"><MoreHorizontal aria-hidden="true" className="size-5"/></summary>
                     <div className="mt-2 space-y-1">

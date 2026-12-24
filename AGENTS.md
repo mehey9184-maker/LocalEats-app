@@ -1,3 +1,6 @@
+## Customer notification experience (2026-12-24; v4.3.0 candidate)
+- Device Ready alerts retain existing sender check, approved logo/cover, text-only fallback and server inbox authority. Use opaque stable order tags and a fixed internal View pickup route, never untrusted payload URLs/IDs. Do not duplicate SDK notifications or echo provider text. Optional app badge and exact read-alert closure fail safely. Separate device-local authenticated shop update opt-in; complete verified browsing catalog only, one update per seven days with origin Web Lock, 08:00–20:00 SAST, no extra polling. Do not enable background marketing without separate durable consent/event/outbox activation.
+
 ## Security consolidation (2026-12-24; v4.2.3 candidate)
 - Use only the authoritative npm lock (CI/Vercel use npm); validate security upgrades with locked install, audit, release gate and browser regressions. Scoped overrides for Firestore gRPC and Workbox glob require compatibility evidence. No unsafe raw-body major override. Dev iframe compatibility and Firebase auth paths preserved; production/static response headers use the same narrow policy. Dormant photo upload remains disabled; local presets unchanged. See docs/CUSTOMER_SECURITY_CONSOLIDATION_20261224.md.
 

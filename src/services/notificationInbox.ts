@@ -42,3 +42,14 @@ export function createNotificationInbox(storage?:StoragePort){
 export function unreadNotificationCount(events:AppNotification[],isAcknowledged:(id:string)=>boolean){
  return events.filter(n=>!n.read&&!(n.type==="order"&&n.orderId&&isAcknowledged(n.orderId))).length;
 }
+
+/** Stable identity for visual attention only. A repeated inbox fetch does not
+ * restart animation; a genuinely newer unread pickup event does. */
+export function latestUnreadPickupEventId(events:AppNotification[],isAcknowledged:(id:string)=>boolean):string|undefined{
+ let latest:AppNotification|undefined;
+ for(const event of events){
+  if(event.read||event.type!=="order"||!event.orderId||!event.id||!Number.isFinite(event.timestamp)||isAcknowledged(event.orderId))continue;
+  if(!latest||event.timestamp>latest.timestamp||event.timestamp===latest.timestamp&&event.id>latest.id)latest=event;
+ }
+ return latest?.id;
+}
