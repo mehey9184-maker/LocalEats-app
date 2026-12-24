@@ -21,14 +21,18 @@ for(const width of [320,390,1440]){
    assert.equal((await motion()).name,'localeats-order-bell-ring');
    const frames=await bell.evaluate(e=>{
      const a=e.getAnimations()[0],before=e.parentElement.getBoundingClientRect().toJSON();
-     a.pause();a.currentTime=1240;const moving=getComputedStyle(e).transform;
+     a.pause();a.currentTime=900;const delayed=getComputedStyle(e).transform;
+     a.currentTime=1240;const moving=getComputedStyle(e).transform;
+     a.currentTime=2050;const settling=getComputedStyle(e).transform;
      const after=e.parentElement.getBoundingClientRect().toJSON();
      a.currentTime=2500;const still=getComputedStyle(e).transform;
      a.currentTime=4240;const repeated=getComputedStyle(e).transform;
      a.currentTime=7240;const again=getComputedStyle(e).transform;
-     return {moving,still,repeated,again,before,after};
+     return {delayed,moving,settling,still,repeated,again,before,after};
    });
-   assert.notEqual(frames.moving,frames.still,'bell moves only during its short burst');
+   assert.ok(frames.delayed==='none'||frames.delayed===frames.still,'first swing waits one second');
+   assert.notEqual(frames.moving,frames.still,'bell moves during its burst');
+   assert.notEqual(frames.settling,frames.still,'gentler swing continues beyond one second');
    assert.equal(frames.repeated,frames.moving,'ring repeats after three seconds');assert.equal(frames.again,frames.moving,'ring repeats again until seen');
    assert.deepEqual(frames.before,frames.after,'button geometry remains unchanged');
    assert.equal(await badge.count(),1,'unread badge remains during motion');
