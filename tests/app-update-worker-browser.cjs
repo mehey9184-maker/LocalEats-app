@@ -13,6 +13,24 @@ assert.equal((await check()).at(-1).status,'legacy');
 const update=()=>page.evaluate(async()=>{const reg=await navigator.serviceWorker.getRegistration();await reg.update();const pending=reg.installing||reg.waiting;if(!pending)return {state:'none'};return new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('worker state timeout '+pending.state)),25000);const report=()=>{if(['redundant','activated'].includes(pending.state)){clearTimeout(timer);resolve({state:pending.state});}};pending.addEventListener('statechange',report);report();});});
 mode='broken';const failure=await update();assert.equal(failure.state,'redundant');assert(badHits>0);assert.equal((await check()).at(-1).status,'legacy');console.log('PASS: wrong-format candidate rejected; previous controller retained.');
 mode='repaired';const repaired=await update();assert.equal(repaired.state,'activated');await page.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated');const result=await check();assert.equal(result.at(-1).status,'ready');const counts=result.filter(x=>x.status==='progress');assert(counts.length>=2);assert.equal(counts[0].checked,0);assert.equal(counts.at(-1).checked,counts.at(-1).total);console.log('PASS: repaired candidate activated, actual worker verified '+counts.at(-1).total+' cached assets.');
+// Actual build: read the entry module and CSS from the built HTML, then ask
+// the installed worker without fetching a version endpoint or business data.
+const html=await readFile(join(dir,'index.html'),'utf8');
+const entryAssets=await page.evaluate(({html,origin})=>{
+ const doc=new DOMParser().parseFromString(html,'text/html');
+ return [...doc.querySelectorAll('head script[type="module"][src],head link[rel="stylesheet"][href]')].map(el=>new URL(el.getAttribute('src')||el.getAttribute('href'),origin).pathname).filter(p=>p.startsWith('/assets/'));
+},{html,origin});
+assert(entryAssets.some(p=>p.endsWith('.js')));
+assert(entryAssets.some(p=>p.endsWith('.css')));
+const pageBuild=assets=>page.evaluate(assets=>new Promise((resolve,reject)=>{
+ const channel=new MessageChannel();const timer=setTimeout(()=>reject(Error('build identity timeout')),5000);
+ channel.port1.onmessage=event=>{clearTimeout(timer);channel.port1.close();resolve(event.data);};
+ navigator.serviceWorker.controller.postMessage({type:'LOCALEATS_CHECK_PAGE_BUILD',assets},[channel.port2]);
+}),assets);
+assert.deepEqual(await pageBuild(entryAssets),{type:'LOCALEATS_CHECK_PAGE_BUILD',current:true});
+assert.deepEqual(await pageBuild(['/assets/index-obsolete.js',...entryAssets.filter(p=>p.endsWith('.css'))]),{type:'LOCALEATS_CHECK_PAGE_BUILD',current:false});
+assert.deepEqual(await pageBuild([]),{type:'LOCALEATS_CHECK_PAGE_BUILD',current:null});
+console.log('PASS: actual worker distinguishes the running current HTML build from an obsolete page.');
 await context.close();
 const {createServer: viteServer}=await import('vite');
 const vite=await viteServer({root:process.cwd(),server:{host:'127.0.0.1',port:0}});await vite.listen();
@@ -28,6 +46,8 @@ try {
  await tab.getByRole('heading',{name:'Ready to reopen'}).waitFor();
  assert.equal(await bar.locator('span').evaluate(el=>Math.abs(new DOMMatrix(getComputedStyle(el).transform).a-1)<0.01),true,'Success is shown only with completed bar.');
  await tab.getByText('Demo reopened. All six sample files verified.').waitFor();
+ assert.equal(await tab.getByRole('button',{name:'Update app'}).count(),0);
+ await tab.getByRole('button',{name:'Already updated'}).click();await tab.getByText('Already up to date. No update button is needed.').waitFor();assert.equal(await tab.getByRole('button',{name:'Update app'}).count(),0);
  await tab.getByRole('button',{name:'Missing file'}).click();await tab.getByRole('button',{name:'Update app'}).click();
  await tab.getByRole('heading',{name:'Update not verified'}).waitFor();assert.equal(await tab.getByRole('button',{name:'Not now'}).isVisible(),true);await tab.getByRole('button',{name:'Not now'}).click();
  assert.equal(await tab.getByRole('button',{name:'Update app'}).isVisible(),true);console.log('PASS: progress reaches end before success; failure leaves running preview available.');
