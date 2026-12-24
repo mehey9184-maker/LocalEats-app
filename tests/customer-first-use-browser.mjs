@@ -12,7 +12,7 @@ try {
  browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
  for(const [width,height] of [[320,568],[390,844],[1440,900]]){
   const context=await browser.newContext({viewport:{width,height},reducedMotion:'reduce',serviceWorkers:'block'});
-  const catalog=[],mutations=[],errors=[];
+  const catalog=[],mutations=[],errors=[],catalogResponses=[];
   await context.addInitScript(()=>{
    window.__fixtureLocationChecks=0;
    const query=navigator.permissions.query.bind(navigator.permissions);
@@ -27,7 +27,9 @@ try {
    if(u.hostname==='127.0.0.1')return route.continue();
    return route.abort();
   });
-  const page=await context.newPage();page.on('pageerror',error=>errors.push(String(error)));
+  const page=await context.newPage();page.on('pageerror',error=>errors.push(String(error)));page.on('response',response=>{if(new URL(response.url()).pathname.startsWith('/api/v1/catalog/'))catalogResponses.push([new URL(response.url()).pathname,response.status()]);});
+  const browseCard=page.getByRole('button',{name:/Example Kitchen.*Browse menu only/i});
+  const waitForCard=async()=>{try{await browseCard.waitFor({timeout:12000});}catch(error){console.error('FIRST_USE_DIAGNOSTIC',width,JSON.stringify({catalog,catalogResponses,errors,body:(await page.locator('body').innerText()).slice(0,2000)}));await page.screenshot({path:shots+'/catalog-failure-'+width+'.png',fullPage:true});throw error;}};
   await page.goto(base+'/',{waitUntil:'domcontentloaded'});
   await page.getByRole('button',{name:'Create an account',exact:true}).click();
   await page.locator('#signup-full-name').fill('Abandoned Example');
@@ -39,11 +41,11 @@ try {
   await page.getByRole('button',{name:'Go back'}).click();
   await page.getByRole('button',{name:'Go back'}).click();
   await page.getByRole('button',{name:'Explore local food'}).click();
-  await page.getByRole('heading',{name:'Example Kitchen'}).waitFor();
+  await waitForCard();
   assert.equal(await page.evaluate(()=>window.__fixtureLocationChecks),0,'Do not invoke GPS for denied first-time browsing');
   await page.getByRole('button',{name:'Check again',exact:true}).click();
   assert.equal(await page.evaluate(()=>window.__fixtureLocationChecks),1);
-  await page.getByRole('heading',{name:'Example Kitchen'}).waitFor();
+  await waitForCard();
   assert.equal(await page.getByText('Shops unavailable',{exact:true}).count(),0);
   assert.equal(catalog.filter(x=>x.endsWith('/menu')).length,1,'Location denial must not refetch the public menu');
   await page.screenshot({path:shots+'/home-'+width+'.png',fullPage:true});
