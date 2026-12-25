@@ -1,6 +1,17 @@
 {
   "releases": [
     {
+      "version": "4.4.0",
+      "date": "2026-12-25",
+      "changes": [
+        "Smooth navigation, search and item quantity feedback.",
+        "Clearer pickup location, menus, basket and order tracking.",
+        "Safer account, session and notification handling.",
+        "Verified app file updates and previous-release recovery.",
+        "Prepared support receipts and alert preferences for staged activation."
+      ]
+    },
+    {
       "version": "4.3.1",
       "date": "2026-12-24",
       "changes": [
