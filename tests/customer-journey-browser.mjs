@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {createServer} from 'vite';
-import {mkdir} from 'node:fs/promises';
-const server=await createServer({server:{host:'127.0.0.1',port:0}});
+import {mkdir,mkdtemp,rm} from 'node:fs/promises';
+const cacheDir=await mkdtemp('/tmp/localeats-journey-vite-');
+const server=await createServer({cacheDir,server:{host:'127.0.0.1',port:0}});
 const shots=process.env.JOURNEY_SHOTS||'/tmp/localeats-customer-journey';
 await mkdir(shots,{recursive:true});
 let browser;
@@ -24,7 +25,7 @@ try{
    navigator.geolocation.getCurrentPosition=(ok,fail)=>{
     window.__gpsCalls++;
     if(mode==='denied')return fail({code:1,PERMISSION_DENIED:1,TIMEOUT:3,message:'Denied in isolated fixture'});
-    ok({coords:{latitude:mode==='far'?-26.10:-26.011,longitude:28.18}});
+    ok({coords:{latitude:mode==='far'?-26.10:-26.011,longitude:28.18,accuracy:mode==='imprecise'?500:20},timestamp:mode==='stale'?Date.now()-180000:Date.now()});
    };
   });
   const shop={id:'fixture-shop',name:'Example Kitchen',location:'Example street',lat:-26.01,lng:28.18,category:'Kota',is_active:true,menu_revision:1};
@@ -48,6 +49,14 @@ try{
   await page.getByRole('button',{name:/View menu at Example Kitchen for Example Kota/}).waitFor();
   await page.locator('#nav-tab-explore').click();
   await page.getByTitle('Switch to List View').click();
+  await page.getByRole('button',{name:'On Map',exact:true}).click();
+  await page.getByRole('button',{name:'View menu at Example Kitchen',exact:true}).waitFor();
+  assert.equal(await page.getByText('120+ reviews',{exact:true}).count(),0);
+  await page.getByText('No rating available',{exact:true}).last().waitFor();
+  await page.getByRole('button',{name:'View menu at Example Kitchen',exact:true}).click();
+  await page.getByRole('heading',{name:'Example Kitchen',exact:true}).waitFor();
+  await page.locator('#nav-tab-explore').click();
+  await page.getByTitle('Switch to List View').click();
   await page.getByRole('button',{name:'Browse Menu Only',exact:true}).waitFor();
   await page.locator('#nav-tab-home').click();
   await card.click();
@@ -67,6 +76,14 @@ try{
   await page.getByText('Check pickup location',{exact:true}).waitFor({state:'hidden'});
   await page.evaluate(()=>window.scrollTo(0,0));
   await page.screenshot({path:shots+'/denied-'+width+'.png',fullPage:false});
+  for(const mode of ['stale','imprecise']){
+   await page.evaluate(mode=>window.__gpsMode(mode),mode);
+   await recovery.click();await page.getByText('Check pickup location',{exact:true}).waitFor();
+   await page.getByRole('button',{name:'Check location',exact:true}).last().click();
+   await page.getByText(/Location is not accurate or recent enough/).waitFor();
+   await recovery.waitFor();
+   await page.getByText('Check pickup location',{exact:true}).waitFor({state:'hidden'});
+  }
   await page.evaluate(()=>window.__gpsMode('far'));
   await recovery.click();await page.getByText('Check pickup location',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Check location',exact:true}).last().click();
@@ -97,4 +114,4 @@ try{
   } catch (error) { console.error('JOURNEY FAILURE',width,error, (await page.locator('body').innerText()).slice(0,2500)); await page.screenshot({path:shots+'/failure-'+width+'.png',fullPage:false}); throw error; }
   await context.close();
  }
-}finally{await browser?.close();await server.close();}
+}finally{await browser?.close();await server.close();await rm(cacheDir,{recursive:true,force:true});}

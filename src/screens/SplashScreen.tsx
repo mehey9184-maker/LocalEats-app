@@ -70,7 +70,7 @@ export function SplashScreen({
       Find your next <span className="text-[#c2410c] dark:text-orange-400">legendary kota.</span>
      </h1>
      <p className="mt-3 max-w-lg text-sm font-medium leading-relaxed text-slate-600 dark:text-slate-300 sm:text-base">
-      Discover your neighbourhood's food gems. Browse menus, then collect and pay at the shop.
+      Discover your neighbourhood's food gems. Browse menus now; when pickup ordering is available, collect and pay at the shop.
      </p>
     </motion.section>
     <div className="relative min-w-0 py-2 md:col-start-2 md:row-span-2 md:row-start-1 md:self-center">

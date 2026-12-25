@@ -1,42 +1,39 @@
 /// <reference lib="webworker" />
-import {PrecacheController,PrecacheRoute} from "workbox-precaching";
-import {registerRoute} from "workbox-routing";
-import {CHECK_PAGE_BUILD,freshAppShell,isPageBuildCurrent} from "./services/appUpdate";
+import {CHECK_PAGE_BUILD,isPageBuildCurrent,RECOVERY_STATUS} from "./services/appUpdate";
 import {CUSTOMER_RELEASE} from "./services/customerRelease";
-import {VERIFY_UPDATE,verifyPrecachedAssets,installVerifiedApp} from "./services/appUpdateVerify";
+import {VERIFY_UPDATE} from "./services/appUpdateVerify";
+import {createStaticReleaseRecovery,immutableStaticPath} from "./services/staticReleaseRecovery";
 import {initializeApp} from "firebase/app";
 import {getMessaging,onBackgroundMessage,isSupported} from "firebase/messaging/sw";
 import config from "../firebase-applet-config.json";
 declare const self:ServiceWorkerGlobalScope & {__WB_MANIFEST:any[]};
 const manifest=self.__WB_MANIFEST;
-const precache=new PrecacheController();
-precache.addToCacheList(manifest);
-// Remove only a verified-bad revisioned cache entry so a retry can fetch it again.
-const removeInvalid=async(url:string)=>{const key=precache.getCacheKeyForURL(url);if(key)await (await caches.open(precache.strategy.cacheName)).delete(key)};
-// Revalidate only root navigations; never cache private API responses.
-registerRoute(({request,url,sameOrigin}) => sameOrigin && request.mode === 'navigate' &&
-  (url.pathname === '/' || url.pathname === '/index.html'),
-  ({request}) => freshAppShell(request,fetch,()=>precache.matchPrecache('/index.html')));
-registerRoute(new PrecacheRoute(precache));
+const staticRelease=createStaticReleaseRecovery({origin:self.location.origin,storage:caches,network:fetch,manifest,release:CUSTOMER_RELEASE});
 // Business reads/writes are network-only: no cached authority or queued order success.
-// Reject a bad install before activation; the browser retains the previous active worker.
-self.addEventListener("install",event=>event.waitUntil(installVerifiedApp(
-  ()=>precache.install(event),()=>verifyPrecachedAssets(manifest,self.location.origin,url=>precache.matchPrecache(url),()=>{},removeInvalid),()=>self.skipWaiting()
-)));
-self.addEventListener("activate",event=>event.waitUntil(precache.activate(event).then(()=>self.clients.claim())));
-// Install already downloads Workbox's revisioned assets. Report actual verification,
-// rather than claiming an invented download percentage or caching business data.
+self.addEventListener("install",event=>event.waitUntil(staticRelease.install().then(()=>self.skipWaiting())));
+self.addEventListener("activate",event=>event.waitUntil(staticRelease.activate().then(()=>self.clients.claim())));
+self.addEventListener("fetch",event=>{
+ const {request}=event,url=new URL(request.url);
+ if(request.method!=="GET"||url.origin!==self.location.origin)return;
+ if(request.mode==="navigate"&&(url.pathname==="/"||url.pathname==="/index.html"))event.respondWith(staticRelease.navigate(request));
+ else if(!url.search&&immutableStaticPath(url.pathname))event.respondWith(staticRelease.asset(request));
+});
 self.addEventListener("message",event=>{
- if(event.data?.type===CHECK_PAGE_BUILD&&event.ports[0]){
-  event.ports[0].postMessage({type:CHECK_PAGE_BUILD,current:isPageBuildCurrent(event.data.assets,manifest,self.location.origin)});return;
+ const port=event.ports[0];if(!port)return;
+ if(event.data?.type===CHECK_PAGE_BUILD){
+  event.waitUntil(staticRelease.status().then(status=>port.postMessage({type:CHECK_PAGE_BUILD,current:status?isPageBuildCurrent(event.data.assets,status.selected.files.map(file=>file.path),self.location.origin):null})).catch(()=>port.postMessage({type:CHECK_PAGE_BUILD,current:null})));
+  return;
  }
- if(event.data?.type!==VERIFY_UPDATE||!event.ports[0])return;
- const port=event.ports[0];
- port.postMessage({type:VERIFY_UPDATE,status:"release",release:CUSTOMER_RELEASE});
- event.waitUntil(verifyPrecachedAssets(manifest,self.location.origin,url=>precache.matchPrecache(url),
-   progress=>port.postMessage({type:VERIFY_UPDATE,status:"progress",...progress}),removeInvalid)
-   .then(()=>port.postMessage({type:VERIFY_UPDATE,status:"ready"}))
-   .catch(()=>port.postMessage({type:VERIFY_UPDATE,status:"failed"})));
+ if(event.data?.type===RECOVERY_STATUS){
+  event.waitUntil(staticRelease.status().then(status=>port.postMessage({type:RECOVERY_STATUS,previous:status?.previous===true,version:status?.selected.release.version,matches:status?isPageBuildCurrent(event.data.assets,status.selected.files.map(file=>file.path),self.location.origin):null})).catch(()=>port.postMessage({type:RECOVERY_STATUS,previous:false})));return;
+ }
+ if(event.data?.type!==VERIFY_UPDATE)return;
+ event.waitUntil(staticRelease.checkUpdate(
+  progress=>port.postMessage({type:VERIFY_UPDATE,status:"progress",...progress}),
+  release=>port.postMessage({type:VERIFY_UPDATE,status:"release",release})
+ ).then(result=>result.kind==="current"?port.postMessage({type:VERIFY_UPDATE,status:"ready"}):
+  port.postMessage({type:VERIFY_UPDATE,status:"rollback_available",release:result.release}))
+  .catch(()=>port.postMessage({type:VERIFY_UPDATE,status:"failed"})));
 });
 void isSupported().then(supported=>{
  if(!supported)return;

@@ -1,14 +1,16 @@
+import {pickupRecipientErrors} from "../services/pickupRecipient";
 import {pickupCartMatchesIntent} from "../services/pickupMapping";
 import {pickupQuoteAmounts} from "../services/pickupSummary";
-import {quotePickupCart, capturePickupSession, pickupOrderingEnabled, submitPickupQuote} from "../services/customerPickup";
+import {quotePickupCart, capturePickupSession, pickupOrderingEnabled, submitPickupQuote, getPickupCreateRecovery, resolvePickupCreateRecovery} from "../services/customerPickup";
 import React, {useState, useEffect, useLayoutEffect, useRef, type Dispatch, type SetStateAction} from "react";
-import {supabase} from "../lib/supabase";
+import {pickupCreateRecoveryState,readLocalPickupRequest,clearLocalPickupRequest,type ServerRecoveryState} from "../services/pickupCreateRecovery";
 import type {Shop, CartItem, Screen, UserProfile} from "../types";
-import {formatSAPhone, safeLocalStorageGet} from "../utils";
+import {safeLocalStorageGet} from "../utils";
 import type {Session} from "@supabase/supabase-js";
 import {PickupCheckoutSheet} from "../components/PickupCheckoutSheet";
 
 export function CheckoutScreen({
+  recoveryOnly=false,
   userProfile,
   session,
   shops,
@@ -28,6 +30,7 @@ export function CheckoutScreen({
   isOnline,
   triggerHaptic,
 }: {
+  recoveryOnly?:boolean;
   userProfile: UserProfile;
   session: Session | null;
   shops: Shop[];
@@ -65,6 +68,20 @@ export function CheckoutScreen({
     checkoutWork === "retry" ? "Retrying pickup submission…" : "";
   const [pickupQuote,setPickupQuote]=useState<Awaited<ReturnType<typeof quotePickupCart>>|null>(null);
   const [pickupQuoteError,setPickupQuoteError]=useState("");
+  const [serverRecovery,setServerRecovery]=useState<ServerRecoveryState|null>(null);
+  const [recoveryChecking,setRecoveryChecking]=useState(false);
+  const recoveryRevision=useRef(0);
+  const refreshRecovery=async(signal?:AbortSignal)=>{
+   const revision=++recoveryRevision.current;
+   if(!pickupOrderingEnabled()||!session?.user?.id)return;
+   setRecoveryChecking(true);
+   try{
+    const state=await getPickupCreateRecovery(signal);
+    if(mounted.current&&revision===recoveryRevision.current)setServerRecovery(state);
+   }catch{
+    if(mounted.current&&revision===recoveryRevision.current)setServerRecovery(null);
+   }finally{if(mounted.current&&revision===recoveryRevision.current)setRecoveryChecking(false);}
+  };
   const [confirmedPickup,setConfirmedPickup]=useState<{id:string;shopName:string;title:string}|null>(null);
   const completionRef=useRef<(()=>void)|null>(null);
   const mounted=useRef(false);
@@ -72,14 +89,23 @@ export function CheckoutScreen({
     mounted.current=true;
     return()=>{mounted.current=false;completionRef.current=null;};
   },[]);
-  const finishVerifiedPickup=()=>{
-    const complete=completionRef.current;completionRef.current=null;complete?.();
+  const finishVerifiedPickup=async()=>{
+    if(quoteLock.current)return;
+    const complete=completionRef.current;
+    if(!complete)return;
+    const captured=capturePickupSession();
+    quoteLock.current=true;setLoading("retry");
+    try{
+     const state=await getPickupCreateRecovery();
+     if(captured.current()&&mounted.current&&state.phase==="committed"&&state.order_id===confirmedPickup?.id)await resolvePickupCreateRecovery(state,"acknowledge");
+    }catch{/* confirmed order remains successful; ledger will require review next checkout */}
+    finally{quoteLock.current=false;setLoading(false);completionRef.current=null;complete();}
   };
   useEffect(()=>{
-    if(!confirmedPickup)return;
-    const timer=setTimeout(finishVerifiedPickup,2500);
-    return()=>clearTimeout(timer);
-  },[confirmedPickup?.id]);
+   const controller=new AbortController();
+   void refreshRecovery(controller.signal);
+   return()=>{recoveryRevision.current++;controller.abort();};
+  },[session?.user?.id,isOnline]);
   const quoteLock=useRef(false);
   const quoteRevision = useRef(0);
   const activeQuote = useRef<AbortController | null>(null);
@@ -92,18 +118,12 @@ export function CheckoutScreen({
   const phoneInputRef = useRef<HTMLInputElement>(null);
 
   const handleNextToStep2 = () => {
-    setFormErrors({});
-    if (!customerName.trim()) {
-      setFormErrors({ name: "Please enter the recipient name" });
-      nameInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      nameInputRef.current?.focus();
-      return;
-    }
-    if (!customerPhone.trim() || customerPhone.replace(/\D/g, "").length < 9) {
-      setFormErrors({ phone: "Valid mobile number required" });
-      phoneInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      phoneInputRef.current?.focus();
-      return;
+    if(recoveryOnly)return;
+    const errors=pickupRecipientErrors(customerName,customerPhone);
+    setFormErrors(errors);
+    if(errors.name||errors.phone){
+      const input=errors.name?nameInputRef.current:phoneInputRef.current;
+      input?.scrollIntoView({block:"center"});input?.focus();return;
     }
     setCurrentStep(3);
     triggerHaptic(10);
@@ -111,80 +131,50 @@ export function CheckoutScreen({
     void reviewPickupQuote();
   };
 
-  const [userOrderCount, setUserOrderCount] = useState<number>(() => {
-    try {
-      const cached = localStorage.getItem("cached_orders");
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed)) return parsed.length;
-      }
-    } catch (_) {}
-    return 0;
-  });
-
-  useEffect(() => {
-    const fetchUserOrderCount = async () => {
-      if (!session?.user?.id) return;
-      try {
-        const { data, error, count } = await supabase
-          .from("orders")
-          .select("id", { count: "exact", head: true })
-          .eq("user_id", session.user.id);
-        if (!error && typeof count === "number") {
-          setUserOrderCount(count);
-        }
-      } catch (e) {
-        console.warn("Failed to fetch exact order count", e);
-      }
-    };
-    fetchUserOrderCount();
-  }, [session]);
-
   // Helper to safely get cached profile only if it belongs to the active user
   const getValidCachedProfile = () => {
     const cached = safeLocalStorageGet("userProfile", null);
     if (!cached) return null;
-    const activeId = userProfile?.id || session?.user?.id;
-    if (activeId && cached.id && cached.id !== activeId) {
+    const activeId = session?.user?.id;
+    if (!activeId || cached.id !== activeId) {
       return null;
     }
     return cached;
   };
 
-  // Recipient details editable inline to prevent block/exit funnel - auto-populates from account details
+  const currentProfile=session?.user?.id && userProfile?.id===session.user.id ? userProfile : null;
+  // Recipient details editable inline to prevent block/exit funnel - auto-populates from verified account details
   const [customerName, setCustomerName] = useState(() => {
     const cachedProfile = getValidCachedProfile();
     return (
-      userProfile?.fullName ||
-      (userProfile as any)?.name ||
+      currentProfile?.fullName ||
+      (currentProfile as any)?.name ||
       cachedProfile?.fullName ||
       cachedProfile?.name ||
-      (userProfile?.email ? userProfile.email.split("@")[0] : "") ||
       ""
     );
   });
   const [customerPhone, setCustomerPhone] = useState(() => {
     const cachedProfile = getValidCachedProfile();
-    return userProfile?.phone || cachedProfile?.phone || "";
+    return currentProfile?.phone || cachedProfile?.phone || "";
   });
 
   // Sync recipient details with userProfile updates
   useEffect(() => {
     const cachedProfile = getValidCachedProfile();
     const resolvedName =
-      userProfile?.fullName ||
-      (userProfile as any)?.name ||
+      currentProfile?.fullName ||
+      (currentProfile as any)?.name ||
       cachedProfile?.fullName ||
-      cachedProfile?.name ||
-      (userProfile?.email ? userProfile.email.split("@")[0] : "");
+      cachedProfile?.name || "";
     if (!customerName.trim() && resolvedName) {
       setCustomerName(resolvedName);
     }
-    const resolvedPhone = userProfile?.phone || cachedProfile?.phone;
+    const resolvedPhone = currentProfile?.phone || cachedProfile?.phone;
     if (!customerPhone.trim() && resolvedPhone) {
       setCustomerPhone(resolvedPhone);
     }
-  }, [userProfile]);
+  }, [currentProfile]);
 
   const primaryShopId = cart.length > 0 ? cart[0].shopId : shops[0]?.id || "";
   const primaryShop = shops.find((s) => s.id === primaryShopId);
@@ -196,30 +186,6 @@ export function CheckoutScreen({
   }, 0);
   const quotedPickup = pickupQuote ? pickupQuoteAmounts(pickupQuote.quote) : null;
   const estimatedTotalAmount = Math.max(0, subtotal - (quotedPickup?.discount ?? 0) + (quotedPickup?.serviceFee ?? 0));
-  const totalAmount = quotedPickup?.total ?? estimatedTotalAmount;
-
-  const isCashTrustActive = primaryShop
-    ? localStorage.getItem("localeats_cash_trust_" + primaryShop.id) ===
-        "true" ||
-      (primaryShop as any).cash_trust_enabled === true ||
-      (primaryShop as any).cash_trust_enabled === "true" ||
-      (primaryShop as any).localeats_cash_trust === true ||
-      (primaryShop as any).localeats_cash_trust === "true"
-    : false;
-  const isCoaDisabled =
-    isCashTrustActive && userOrderCount > 0 && totalAmount >= 350;
-
-  useEffect(() => {
-    if (isCashTrustActive && userOrderCount === 0 && !isCoaDisabled) {
-      setPaymentMethod("cash");
-    }
-  }, [userOrderCount, isCashTrustActive, isCoaDisabled]);
-
-  useEffect(() => {
-    if (isCoaDisabled && paymentMethod === "cash") {
-      setPaymentMethod("card_machine");
-    }
-  }, [isCoaDisabled, paymentMethod]);
 
   useLayoutEffect(() => {
     setPickupQuote(null);
@@ -232,6 +198,7 @@ export function CheckoutScreen({
     userLocation?.lat, userLocation?.lng, session?.user?.id, primaryShop?.id]);
 
   const reviewPickupQuote = async () => {
+    if(recoveryOnly)return;
     if (quoteLock.current) return;
     const revision = quoteRevision.current;
     const controller = new AbortController();
@@ -269,8 +236,9 @@ export function CheckoutScreen({
   };
 
   const submitReviewedPickup = async (retry: boolean) => {
+    if(recoveryOnly&&!retry)return;
     if (!pickupOrderingEnabled() || quoteLock.current) return;
-    if (!retry && (!canSubmitPickup || hasUnresolvedPickup)) return;
+    if (manualRecovery || (!retry && (!canSubmitPickup || hasUnresolvedPickup))) return;
 
     const capturedSession=capturePickupSession();
     const current=()=>mounted.current && capturedSession.uid===session?.user?.id && capturedSession.current();
@@ -300,6 +268,7 @@ export function CheckoutScreen({
       setCart(latest=>current() && pickupCartMatchesIntent(latest,submittedIntent)?[]:latest);
     } catch (error) {
       setPickupQuoteError(error instanceof Error ? error.message : "Submission remains unconfirmed.");
+      void refreshRecovery();
     } finally {
       quoteLock.current = false;
       setLoading(false);
@@ -307,26 +276,45 @@ export function CheckoutScreen({
   };
 
   const orderingEnabled = pickupOrderingEnabled();
-  const canSubmitPickup = orderingEnabled && pickupQuote?.quote.can_submit === true;
-  // Show "Retry previous submission" only when an unresolved request exists for this account
-  // (same UID-scoped key written by submitPickupQuote). Re-evaluated on every render.
-  const hasUnresolvedPickup = (()=>{try{return typeof sessionStorage !== "undefined" && !!session?.user?.id &&
-    !!sessionStorage.getItem(`pickup-create:${session.user.id}`);}catch{return false;}})();
+  const canSubmitPickup = orderingEnabled && !recoveryOnly && serverRecovery?.phase==="clear" && pickupQuote?.quote.can_submit === true;
+  const local=readLocalPickupRequest(session?.user?.id ?? "");
+  let localKey:string|undefined;
+  try{localKey=JSON.parse(local.stored??"null")?.idempotency_key;}catch{}
+  const localRecovery = pickupCreateRecoveryState(session?.user?.id);
+  const hasUnresolvedPickup = orderingEnabled&&!!serverRecovery?.key&&localKey===serverRecovery.key&&localRecovery==="retry";
+  const legacyManual=!!local.marker&&serverRecovery?.phase==="clear";
+  const manualRecovery = orderingEnabled&&(legacyManual||!serverRecovery);
+  const staleLocalDraft=orderingEnabled&&serverRecovery?.phase==="clear"&&!local.marker&&!!localKey;
+  const canResolveRecovery=orderingEnabled&&!!serverRecovery?.key;
+  const resolveServerRecovery=async(action:"acknowledge"|"discard")=>{
+   if(!serverRecovery||quoteLock.current||!canResolveRecovery)return;
+   quoteLock.current=true;setLoading("retry");setPickupQuoteError("");
+   try{
+    const state=await resolvePickupCreateRecovery(serverRecovery,action);
+    if(mounted.current){setServerRecovery(state);setPickupQuote(null);setCurrentStep(1);}
+   }catch(error){if(mounted.current)setPickupQuoteError(error instanceof Error?error.message:"Order status could not be confirmed.");void refreshRecovery();}
+   finally{quoteLock.current=false;setLoading(false);}
+  };
   return <PickupCheckoutSheet
+    recoveryOnly={recoveryOnly}
     stage={currentStep===3?"review":"details"} busy={loading} progress={checkoutProgress}
     shopName={primaryShop?.name||"Pickup shop"} address={primaryShop?.address}
     count={cart.reduce((sum,item)=>sum+item.quantity,0)} estimate={Number.isFinite(estimatedTotalAmount)?estimatedTotalAmount:0}
-    name={customerName} phone={customerPhone} payment={paymentMethod} cashDisabled={isCoaDisabled}
+    name={customerName} phone={customerPhone} payment={paymentMethod} cashDisabled={false}
     errors={formErrors} nameRef={nameInputRef} phoneRef={phoneInputRef}
     onName={value=>{setCustomerName(value);setFormErrors(v=>({...v,name:""}));}}
-    onPhone={value=>{setCustomerPhone(formatSAPhone(value));setFormErrors(v=>({...v,phone:""}));}}
+    onPhone={value=>{setCustomerPhone(value);setFormErrors(v=>({...v,phone:""}));}}
     onPayment={setPaymentMethod} onClose={onBack} onReview={handleNextToStep2}
     onEdit={()=>setCurrentStep(1)} onPlace={()=>void submitReviewedPickup(false)}
     onRetryQuote={()=>void reviewPickupQuote()}
     onStopQuote={()=>activeQuote.current?.abort(new Error("Price check stopped. Your cart is saved."))}
-    onRetryPrevious={()=>void submitReviewedPickup(true)} quote={pickupQuote?.quote??null}
+    onRetryPrevious={()=>void submitReviewedPickup(true)} quote={pickupQuote?.quote??null} reviewNotes={pickupQuote?.intent.items.map(item=>({id:item.menu_item_id,notes:item.notes??""}))}
     error={pickupQuoteError} enabled={orderingEnabled} canSubmit={canSubmitPickup}
-    unresolved={hasUnresolvedPickup} shopMissing={!primaryShop} online={isOnline}
-    confirmedPickup={confirmedPickup} onDone={finishVerifiedPickup}/>;
+    unresolved={hasUnresolvedPickup} manualRecovery={manualRecovery} recovery={orderingEnabled?serverRecovery:null} recoveryChecking={recoveryChecking} legacyManual={legacyManual} staleLocalDraft={staleLocalDraft}
+    onCheckRecovery={()=>void refreshRecovery()} onResolveRecovery={action=>void resolveServerRecovery(action)}
+    onOpenOrders={()=>setCurrentScreen("order-history")}
+    onClearStaleDraft={()=>{if(localKey&&session?.user?.id&&!local.marker&&serverRecovery?.phase==="clear"){clearLocalPickupRequest(session.user.id,localKey);setPickupQuote(null);setPickupQuoteError("");setCurrentStep(1);void refreshRecovery();}}}
+    shopMissing={!primaryShop} online={isOnline}
+    confirmedPickup={confirmedPickup} onDone={()=>void finishVerifiedPickup()}/>;
 
 }

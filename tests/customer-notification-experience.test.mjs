@@ -6,13 +6,14 @@ import {webcrypto} from 'node:crypto';
 const worker=readFileSync('public/firebase-messaging-sw.js','utf8');
 const app=readFileSync('src/App.tsx','utf8');
 const settings=readFileSync('src/screens/SettingsScreen.tsx','utf8');
+const binding="550e8400-e29b-41d4-a716-000000000003";
 const order='aabbccdd-1111-4222-8333-123456789abc';
 function harness({open=false,unsupported=false}={}){
  const handlers={},shown=[],messages=[],urls=[];
- const self={location:{origin:'https://localeatssa.co.za'},crypto:webcrypto,navigator:{},registration:{showNotification:async(t,o)=>{if(unsupported&&o.actions?.length)throw Error('No actions');shown.push({t,o})}},addEventListener:(k,h)=>handlers[k]=h};
+ const self={location:{origin:'https://localeatssa.co.za'},crypto:webcrypto,navigator:{},caches:{match:async()=>({text:async()=>binding})},registration:{showNotification:async(t,o)=>{if(unsupported&&o.actions?.length)throw Error('No actions');shown.push({t,o})}},addEventListener:(k,h)=>handlers[k]=h};
  vm.runInNewContext(worker,{self,URL,TextEncoder,Uint8Array,importScripts:()=>{},firebase:{initializeApp(){},messaging(){}},clients:{matchAll:async()=>open?[{url:'https://localeatssa.co.za/',focus:async()=>{},postMessage:m=>messages.push(m)}]:[],openWindow:async(url)=>urls.push(url)}});
  const fire=async(k,e)=>{const tasks=[];handlers[k]({...e,waitUntil:p=>tasks.push(p)});await Promise.all(tasks)};
- return {shown,messages,urls,push:async id=>fire('push',{data:{json:()=>({from:'281496568360',data:{type:'pickup_ready',event_id:id,order_id:order,url:'https://evil.invalid/'}})}}),click:async()=>fire('notificationclick',{action:'view_pickup',notification:{data:{type:'pickup_ready',url:'https://evil.invalid/'},close(){}}})};
+ return {shown,messages,urls,push:async id=>fire('push',{data:{json:()=>({from:'281496568360',data:{type:'pickup_ready',event_id:id,order_id:order,pickup_binding:binding,url:'https://evil.invalid/'}})}}),click:async()=>fire('notificationclick',{action:'view_pickup',notification:{data:{type:'pickup_ready',url:'https://evil.invalid/'},close(){}}})};
 }
 test('same verified order uses one opaque notification tag; actions fall back safely',async()=>{
  const h=harness();await h.push('event-one');await h.push('event-two');assert.equal(h.shown.length,2);

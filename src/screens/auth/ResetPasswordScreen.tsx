@@ -46,11 +46,16 @@ export function ResetPasswordScreen({
       const { error } = await supabase.auth.updateUser({ password });
       if (error) throw error;
 
+      // Report the successful provider change separately from sign-out.
+      const { error: signOutError } = await supabase.auth.signOut();
+      if (signOutError) {
+        setNotification({ message: "Password updated, but sign out failed. Please sign out and sign in again.", type: "error" });
+        return;
+      }
       setNotification({
         message: "Your password has been successfully reset! Please login.",
         type: "success",
       });
-      await supabase.auth.signOut().catch(() => {});
       onNext();
     } catch (error: any) {
       setNotification({

@@ -29,3 +29,11 @@ export function schedulePickupReminder(now: number): PickupReminderState {
 export function canAcknowledgeReadyPickup(uid:string|null|undefined,history:{userId:string;orders:Array<{id:string;user_id:string;status:string;delivery_type:string}>|null}|null,orderId:string):boolean{
  return !!uid&&history?.userId===uid&&!!history.orders?.some(order=>order.id===orderId&&order.user_id===uid&&order.status==="ready_for_pickup"&&order.delivery_type==="collection");
 }
+
+/** Next due instant only; never run a missed or acknowledged reminder forever. */
+export function pickupReminderNextCheck(state:PickupReminderState,readyAt:number|undefined,now:number):number|undefined{
+ if(state.acknowledged)return undefined;
+ if(state.snoozedUntil!==undefined)return Number.isFinite(state.snoozedUntil)&&state.snoozedUntil>now?state.snoozedUntil:undefined;
+ if(state.automaticShown||readyAt===undefined||!Number.isFinite(readyAt))return undefined;
+ const due=readyAt+automaticDelay;return due>now?due:undefined;
+}

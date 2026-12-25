@@ -17,7 +17,7 @@ const INTERACTIVE_TOUR_STEPS: TourStep[] = [
   {
     targetId: 'tour-pickup-details',
     title: 'Pickup and payment',
-    description: 'Collect at the shop and pay there by cash or card machine.',
+    description: 'When pickup ordering is available, collect and pay at the shop by cash or card machine.',
   },
   {
     targetId: 'tour-categories',
@@ -41,17 +41,39 @@ export function InteractiveTour({isActive,onComplete,onSkip}:{isActive:boolean;o
   useEffect(()=>{if(isActive)setCurrentStep(0);},[isActive]);
   const [currentStep, setCurrentStep] = useState(0);
   const [targetRect, setTargetRect] = useState<DOMRect | null>(null);
+  const [viewport,setViewport]=useState({width:typeof window!=="undefined"?window.innerWidth:375,height:typeof window!=="undefined"?window.innerHeight:667});
+  const [measuredCardHeight,setMeasuredCardHeight]=useState(0);
 
   useEffect(() => {
     if(!isActive)return;
     let frame=0;
-    const target=document.getElementById(INTERACTIVE_TOUR_STEPS[currentStep].targetId);
-    const measure=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>setTargetRect(target?.getBoundingClientRect() ?? null));};
-    target?.scrollIntoView({behavior:reducedMotion ? 'instant' : 'smooth',block:'center'});
-    measure();
-    window.addEventListener('resize',measure);
-    window.addEventListener('scroll',measure,true);
-    return ()=>{cancelAnimationFrame(frame);window.removeEventListener('resize',measure);window.removeEventListener('scroll',measure,true);};
+    let target:HTMLElement|null=null,card:HTMLElement|null=null;
+    const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(()=>schedule()):null;
+    const schedule=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(measure);};
+    function measure(){
+      const nextTarget=document.getElementById(INTERACTIVE_TOUR_STEPS[currentStep].targetId);
+      if(nextTarget!==target){
+        if(target)observer?.unobserve(target);
+        target=nextTarget;
+        if(target){observer?.observe(target);target.scrollIntoView({behavior:reducedMotion?'instant':'smooth',block:'center'});}
+      }
+      const nextCard=document.getElementById("interactive-guide-slide-card");
+      if(nextCard!==card){
+        if(card)observer?.unobserve(card);card=nextCard;if(card)observer?.observe(card);
+      }
+      const rect=target?.getBoundingClientRect();
+      const visible=rect&&rect.width>0&&rect.height>0&&rect.bottom>0&&rect.right>0&&rect.top<window.innerHeight&&rect.left<window.innerWidth?rect:null;
+      setTargetRect(previous=>previous?.top===visible?.top&&previous?.left===visible?.left&&previous?.width===visible?.width&&previous?.height===visible?.height?previous:visible);
+      setMeasuredCardHeight(card?.offsetHeight??0);
+      setViewport(previous=>previous.width===window.innerWidth&&previous.height===window.innerHeight?previous:{width:window.innerWidth,height:window.innerHeight});
+    }
+    setTargetRect(null);
+    schedule();
+    const mutations=typeof MutationObserver!=="undefined"?new MutationObserver(schedule):null;
+    mutations?.observe(document.body,{childList:true,subtree:true});
+    window.addEventListener('resize',schedule);
+    window.addEventListener('scroll',schedule,true);
+    return ()=>{cancelAnimationFrame(frame);observer?.disconnect();mutations?.disconnect();window.removeEventListener('resize',schedule);window.removeEventListener('scroll',schedule,true);};
   },[isActive,currentStep,reducedMotion]);
 
   const handleNext = () => {
@@ -71,8 +93,8 @@ export function InteractiveTour({isActive,onComplete,onSkip}:{isActive:boolean;o
   if (!isActive) return null;
 
   const currentStepData = INTERACTIVE_TOUR_STEPS[currentStep];
-  const winWidth = typeof window !== 'undefined' ? window.innerWidth : 375;
-  const winHeight = typeof window !== 'undefined' ? window.innerHeight : 667;
+  const winWidth=viewport.width;
+  const winHeight=viewport.height;
   const isMobile = winWidth < 640;
 
   // Spotlight ring calculation with strict bounding box safety
@@ -106,7 +128,7 @@ export function InteractiveTour({isActive,onComplete,onSkip}:{isActive:boolean;o
   let desktopStyle: React.CSSProperties | undefined;
   if (!isMobile && targetRect) {
     const cardWidth = 350;
-    const cardHeight = 220;
+    const cardHeight=Math.min(measuredCardHeight||220,Math.max(0,winHeight-32));
     const margin = 16;
     
     let left = targetRect.left + (targetRect.width / 2) - (cardWidth / 2);
@@ -116,7 +138,7 @@ export function InteractiveTour({isActive,onComplete,onSkip}:{isActive:boolean;o
     if (targetIsLowerHalf) {
       top = Math.max(16, targetRect.top - cardHeight - margin);
     } else {
-      top = Math.min(winHeight - cardHeight - 16, targetRect.bottom + margin);
+      top = Math.max(16,Math.min(winHeight-cardHeight-16,targetRect.bottom+margin));
     }
 
     desktopStyle = {
@@ -142,6 +164,7 @@ export function InteractiveTour({isActive,onComplete,onSkip}:{isActive:boolean;o
 
         {/* 1. Dynamic Spotlight Highlight on Target Element */}
         <div style={spotlightStyle}>
+          {targetRect&&<>
           <div className="absolute inset-0 bg-orange-500/15 rounded-[14px] animate-[ping_2s_cubic-bezier(0,0,0.2,1)_infinite]" />
           
           <div className="absolute -top-3 -right-3 flex h-6 w-6">
@@ -150,6 +173,7 @@ export function InteractiveTour({isActive,onComplete,onSkip}:{isActive:boolean;o
               {currentStep + 1}
             </span>
           </div>
+          </>}
         </div>
 
         {/* 2. Responsive Floating Guide Slide Card */}
@@ -159,7 +183,7 @@ export function InteractiveTour({isActive,onComplete,onSkip}:{isActive:boolean;o
               ? targetIsLowerHalf
                 ? 'top-3.5 pt-[env(safe-area-inset-top)]'
                 : 'bottom-3.5 pb-[env(safe-area-inset-bottom)]'
-              : ''
+              : !targetRect ? 'bottom-3.5' : ''
           }`}
           style={!isMobile ? desktopStyle : undefined}
         >

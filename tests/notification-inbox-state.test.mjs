@@ -30,7 +30,8 @@ test("live UI uses account-scoped reconciliation and a calm, separate order coun
  const app=readFileSync("src/App.tsx","utf8"),nav=readFileSync("src/components/BottomNavigation.tsx","utf8");
  assert.match(app,/notificationInbox\.reconcile\(historyUserId/);
  assert.match(app,/currentScreen !== "notifications"[\s\S]{0,800}notificationInbox\.mark/);
- assert.match(app,/trackingPickups\(currentPickupHistory\?\.orders/);
+ assert.match(app,/trackingPickups\(currentPickupTracking\?\.orders/);
+ assert.match(app,/currentPickupTracking = useMemo\(\(\)=>currentPickupHistory\?\{\.\.\.currentPickupHistory,orders:currentPickupHistory\.trackingOrders/);
  assert.match(nav,/aria-label=\{activeOrdersCount>0/);
  assert.doesNotMatch(nav,/bg-orange-400 opacity-30/);
 });

@@ -22,8 +22,6 @@ import {
 import { LocalEatsLogo } from "../../components/LocalEatsLogo";
 import { supabase, APP_URL } from "../../lib/supabase";
 import { UserProfile, NotificationState } from "../../types";
-import { FirestoreService } from "../../lib/firebase";
-import { upsertProfileWithRPC } from "../../lib/profileService";
 
 export interface LoginScreenProps {
   onLogin: () => void;
@@ -45,8 +43,6 @@ export function LoginScreen({
   onBack,
   setNotification,
   triggerHaptic,
-  setUserProfile,
-  fetchUserProfile,
 }: LoginScreenProps) {
   const [identifier, setIdentifier] = useState(() => {
     try {
@@ -68,6 +64,8 @@ export function LoginScreen({
     }
   });
   const [loading, setLoading] = useState(false);
+  const [googleBusy,setGoogleBusy]=useState(false);
+  const googleFlight=useRef(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [isForgotPassword, setIsForgotPassword] = useState(false);
   const [recoveryEmail, setRecoveryEmail] = useState("");
@@ -98,6 +96,7 @@ export function LoginScreen({
   // Never treat localStorage or an unverified browser assertion as login.
 
   const handleLogin = async () => {
+    if(googleFlight.current||loading)return;
     const next:{email?:string;password?:string}={};
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier.trim()))next.email="Enter a valid email address, e.g. name@example.com.";
     if(!password)next.password="Enter your password. If you forgot it, use Reset Password.";
@@ -110,58 +109,15 @@ export function LoginScreen({
     setLoading(true);
     setAuthError(null);
     try {
-      const { data: authData, error } =
+      const { error } =
         await supabase.auth.signInWithPassword({
           email: identifier.trim(),
           password,
         });
       if (error) throw error;
 
-      // Ensure user profile in public.profiles table exists seamlessly
-      if (authData?.user) {
-        const userMeta = authData.user.user_metadata || {};
-        const freshFullName =
-          userMeta.full_name ||
-          userMeta.fullName ||
-          userMeta.name ||
-          identifier.trim().split("@")[0];
-        const freshProfile: UserProfile = {
-          id: authData.user.id,
-          email: authData.user.email || identifier.trim(),
-          fullName: freshFullName,
-          phone: userMeta.phone || "",
-          city: "Johannesburg",
-          address: "",
-          country: "South Africa",
-          role: "user", // UI role is ordinary Customer; never a staff role from metadata.
-        };
-
-        // Immediately update localStorage and wipe any outdated cached data
-        localStorage.setItem("userProfile", JSON.stringify(freshProfile));
-        localStorage.setItem("localeats_session", authData.user.id);
-        localStorage.removeItem("offline_orders_queue");
-
-        if (setUserProfile) {
-          setUserProfile(freshProfile);
-        }
-
-        // Authoritative sync to Supabase with background Firestore mirror
-        upsertProfileWithRPC({
-          user_id: authData.user.id,
-          email: authData.user.email || identifier.trim(),
-          fullName: freshFullName,
-          phone: userMeta.phone || "",
-          role: "customer",
-          city: "Johannesburg",
-          country: "South Africa",
-        }).catch((profileErr) => {
-          console.debug("[Profile Auto-Provision Notice]", profileErr);
-        });
-
-        if (fetchUserProfile) {
-          fetchUserProfile(authData.user.id);
-        }
-      }
+      // Authentication never rewrites profile fields. The App's account-scoped
+      // auth observer hydrates the hosted record and clears prior-account state.
 
       try {
         // Remember Me stores only the identifier, never a fabricated auth token.
@@ -185,6 +141,7 @@ export function LoginScreen({
         error?.message || error?.error_description || String(error || "");
       const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
       const isNetworkErr =
+        error?.code === "AUTH_NETWORK" ||
         rawMsg === "Failed to fetch" ||
         rawMsg.toLowerCase().includes("failed to fetch") ||
         rawMsg.toLowerCase().includes("network") ||
@@ -192,6 +149,7 @@ export function LoginScreen({
         rawMsg.toLowerCase().includes("timeout") ||
         rawMsg.toLowerCase().includes("upstream connect");
       const isInvalidCreds =
+        error?.code === "AUTH_INVALID_CREDENTIALS" ||
         rawMsg.toLowerCase().includes("invalid login credentials") ||
         rawMsg.toLowerCase().includes("invalid_grant") ||
         rawMsg.toLowerCase().includes("wrong password");
@@ -202,6 +160,7 @@ export function LoginScreen({
         rawMsg.toLowerCase().includes("email not confirmed") ||
         rawMsg.toLowerCase().includes("email confirmation");
       const isRateLimited =
+        error?.code === "AUTH_RATE_LIMITED" ||
         rawMsg.toLowerCase().includes("too many requests") ||
         rawMsg.toLowerCase().includes("rate limit") ||
         error?.status === 429;
@@ -595,7 +554,7 @@ export function LoginScreen({
                             <button
                               type="button"
                               onClick={handleLogin}
-                              disabled={loading}
+                              disabled={loading||googleBusy}
                               className="px-3 py-1.5 bg-primary hover:bg-primary/90 text-white rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-sm shadow-primary/20"
                             >
                               <RefreshCw
@@ -769,7 +728,7 @@ export function LoginScreen({
                 <button
                   type="submit"
                   id="login-submit-btn"
-                  disabled={loading}
+                  disabled={loading||googleBusy}
                   className="w-full bg-[#c2410c] hover:bg-orange-800 disabled:opacity-50 text-white font-bold h-14 rounded-xl shadow-lg shadow-primary/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <span>{loading ? "Signing in…" : "Sign in"}</span>
@@ -797,7 +756,10 @@ export function LoginScreen({
                 <button
                   id="google-oauth-btn"
                   type="button"
+                  disabled={loading||googleBusy}
                   onClick={async () => {
+                    if(googleFlight.current||loading)return;
+                    googleFlight.current=true;setGoogleBusy(true);
                     try {
                       const { error } = await supabase.auth.signInWithOAuth({
                         provider: "google",
@@ -808,6 +770,7 @@ export function LoginScreen({
                       if (error) throw error;
                     } catch (error: any) {
                       const rawMsg = error?.message || "";
+                      if(/popup-closed-by-user|cancelled-popup-request/i.test(rawMsg))return;
                       const isOffline =
                         typeof navigator !== "undefined" && !navigator.onLine;
                       setAuthError({
@@ -819,7 +782,7 @@ export function LoginScreen({
                         suggestion:
                           "You can sign in with your email and password, or explore as a guest.",
                       });
-                    }
+                    }finally{googleFlight.current=false;setGoogleBusy(false);}
                   }}
                   className="w-full flex items-center justify-center gap-3 h-14 border border-slate-200 dark:border-slate-800 rounded-2xl bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-850 hover:shadow-md transition-all active:scale-[0.98] cursor-pointer text-slate-900 dark:text-white font-bold"
                 >
@@ -830,7 +793,7 @@ export function LoginScreen({
                     referrerPolicy="no-referrer"
                   />
                   <span className="text-sm font-bold">
-                    Continue with Google
+                    {googleBusy?"Connecting to Google…":"Continue with Google"}
                   </span>
                 </button>
 

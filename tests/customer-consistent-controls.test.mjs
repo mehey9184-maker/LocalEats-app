@@ -12,14 +12,17 @@ const m={exports:{}};new Function('require','module','exports',compiled.outputFi
 const {BottomNavigation}=m.exports;
 test('all five destinations use one selected visual rule and equal tap feedback on every route',()=>{
  assert.doesNotMatch(css,/\.le-home-polish\s+#persistent-bottom-navigation/);
- assert.match(css,/#persistent-bottom-navigation button\[aria-current=page\]\{color:#c2410c;background:#fff3e9\}/);
- assert.match(css,/\.dark #persistent-bottom-navigation button\[aria-current=page\]\{color:#fdba74;background:#431407\}/);
- assert.match(css,/button\[aria-current=page\]::before/);
+ assert.match(css,/#persistent-bottom-navigation button\[aria-current=page\]\{color:#c2410c;background:transparent\}/);
+ assert.match(css,/\.le-nav-indicator\{[^}]*background:#fff3e9/);
+ assert.match(css,/\.dark #persistent-bottom-navigation button\[aria-current=page\]\{color:#fdba74;background:transparent\}/);
+ assert.match(css,/\.dark \.le-nav-indicator\{background:#431407\}/);
+ assert.match(css,/\.le-nav-indicator::before/);
  assert.match(css,/scrollbar-gutter:stable/);
  assert.match(css,/grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/);
- for(const [screen,id] of [['home','home'],['discover','discover'],['explore','explore'],['order-tracking','orders'],['order-history','orders'],['profile','profile']]){
+ for(const [screen,id] of [['home','home'],['discover','discover'],['explore','explore'],['order-tracking','orders'],['order-history','orders'],['profile','profile'],['settings','profile']]){
    const html=renderToStaticMarkup(React.createElement(BottomNavigation,{currentScreen:screen,onNavigate:()=>{},activeOrdersCount:2}));
    assert.equal((html.match(/aria-current="page"/g)||[]).length,1);
+   assert.equal((html.match(/data-nav-indicator="true"/g)||[]).length,1);
    assert.match(html,new RegExp('id="nav-tab-'+id+'"[^>]*aria-current="page"'));
    assert.equal((html.match(/active:scale-\[0\.98\]/g)||[]).length,5);
  }

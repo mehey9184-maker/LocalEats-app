@@ -30,16 +30,17 @@ function ActionCard({title,description,icon:Icon,tone,tag,primary,secondary,comp
   </div>
  </section>;
 }
-export function isLocationRecoveryMessage(value:string|null|undefined){return !!value&&/^Location (access denied|timed out|is unavailable)/i.test(value);}
-export function LocationActionCard({onCheck,issue}:{onCheck:()=>void;issue?:string|null}){
+export function isLocationRecoveryMessage(value:string|null|undefined){return !!value&&/^Location (access denied|timed out|is unavailable|is not accurate|expired)/i.test(value);}
+export function LocationActionCard({onCheck,issue,checking=false}:{onCheck:()=>void;issue?:string|null;checking?:boolean}){
  const denied=!!issue&&/^Location access denied/i.test(issue);
  const timedOut=!!issue&&/^Location timed out/i.test(issue);
  const unavailable=!!issue&&/^Location is unavailable/i.test(issue);
- return <ActionCard title={denied?"Location blocked":timedOut?"Location timed out":unavailable?"Location unavailable":"Location needed to order"} description={denied?"Allow location in settings. You can still browse.":timedOut?"Turn on location, then retry. Browsing still works.":unavailable?"Browse menus here. To order, use a browser with location access.":"Pickup within 4 km. Browse anytime."} icon={MapPin} tone="required" primary={{label:denied||timedOut||unavailable?"Check again":"Check location",run:onCheck}}/>;
+ const qualityIssue=!!issue&&/^Location (is not accurate|expired)/i.test(issue);
+ return <ActionCard title={denied?"Location blocked":timedOut?"Location timed out":unavailable?"Location unavailable":qualityIssue?"Check your location":"Location needed to order"} description={denied?"Allow location in settings. You can still browse.":timedOut?"Turn on location, then retry. Browsing still works.":unavailable?"Browse menus here. To order, use a browser with location access.":qualityIssue?issue:"Pickup within 4 km. Browse anytime."} icon={MapPin} tone="required" primary={{label:checking?"Checking location…":denied||timedOut||unavailable||qualityIssue?"Check again":"Check location",run:onCheck,disabled:checking}}/>;
 }
-export function OrderAlertActionCard({activeCount,permission,onEnable,onDismiss}:{activeCount:number;permission:string;onEnable:()=>void;onDismiss:()=>void}){
- const denied=permission==="denied";
- return <ActionCard title={denied?"Alerts blocked":"Pickup alerts"} description={denied?"Allow alerts in browser and device settings. Check Orders anytime.":activeCount>0?"Get an alert when your food is ready.":"Get an alert when your food is ready."} icon={Bell} tone="optional" tag={activeCount>0?`${activeCount} active pickup${activeCount===1?"":"s"}`:"Optional"} primary={{label:denied?"Check again":"Enable alerts",run:onEnable}} secondary={{label:"Maybe later",run:onDismiss}} compact/>;
+export function OrderAlertActionCard({activeCount,permission,onEnable,onDismiss,registrationBusy=false}:{activeCount:number;permission:string;onEnable:()=>void;onDismiss:()=>void;registrationBusy?:boolean}){
+ const denied=permission==="denied",needsRegistration=permission==="granted";
+ return <ActionCard title={denied?"Alerts blocked":needsRegistration?"Pickup alerts not connected":"Pickup alerts"} description={denied?"Allow alerts in browser and device settings. Check Orders anytime.":needsRegistration?"Browser permission is allowed. Connect this device to receive alerts.":"Get an alert when your food is ready."} icon={Bell} tone="optional" tag={activeCount>0?`${activeCount} active pickup${activeCount===1?"":"s"}`:"Optional"} primary={{label:registrationBusy?"Connecting…":denied?"Check again":needsRegistration?"Retry connection":"Enable alerts",run:onEnable,disabled:registrationBusy}} secondary={{label:"Maybe later",run:onDismiss}} compact/>;
 }
 export function CatalogRecoveryActionCard({message,onRetry}:{message:string;onRetry:()=>void}){
  return <ActionCard title="Shop info unavailable" description={message} icon={AlertCircle} tone="warning" primary={{label:"Retry",run:onRetry}} compact/>;

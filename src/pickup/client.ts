@@ -1,8 +1,11 @@
+import {parseServerRecoveryState} from "../services/pickupCreateRecovery.ts";
 import type {MealReviewPrompt,MealReviewResult,MealReviewAction} from "../services/pickupMealReview";
 import {createReadBackoff} from "../services/readBackoff.ts";
 export type PickupOrder = {id:string;shop_id:string;user_id:string;status:string;delivery_type:string;delivery_status:string;
  payment_status:string;payment_method:string;revision:number;customer_name:string;phone:string;total_price:number;
  items:{menu_item_id:string;name:string;quantity:number;unit_price:number;line_total:number}[];created_at:string};
+/** Minimal authoritative pickup tracking projection: no customer phone, name or address. */
+export type PickupTrackingOrder=Pick<PickupOrder,'id'|'shop_id'|'user_id'|'status'|'delivery_type'|'payment_status'|'revision'|'total_price'|'created_at'> & {items:Pick<PickupOrder['items'][number],'name'|'quantity'>[]};
 export type PickupOrderEvent = {id:string;kind:string;revision:number;occurred_at:string;details?:{
  reason?:string;amount?:unknown;currency?:unknown;method?:unknown;
 }};
@@ -127,16 +130,20 @@ export function createPickupApi(baseUrl:string,token:()=>Promise<string>,transpo
   shops:(location:Location)=>request("/api/v1/catalog/pickup-shops?lat="+location.lat+"&lng="+location.lng,"GET",undefined,true),
   // Read-only wider visibility: only approved, non-archived public shop fields.
   // Checkout quote/create still enforce the server's strict 4 km limit.
-  approvedShops:()=>request("/api/v1/catalog/shops","GET",undefined,true),
+  approvedShops:(signal?:AbortSignal)=>request("/api/v1/catalog/shops","GET",undefined,true,signal),
   menu:(id:string,signal?:AbortSignal)=>options.batchCatalogMenus?batchedMenu(id,signal):singleMenu(id,signal),
   priorityMenu:singleMenu,
   quote:(intent:unknown,signal?:AbortSignal)=>request("/api/v1/orders/quote","POST",intent,false,signal),
+  recovery:async(signal?:AbortSignal,current?:()=>boolean)=>parseServerRecoveryState((await request("/api/v1/pickup-create-recovery","GET",undefined,false,signal,current) as ApiResponse & {recovery?:unknown}).recovery),
+  reserveRecovery:async(payload:unknown,signal?:AbortSignal,current?:()=>boolean)=>parseServerRecoveryState((await request("/api/v1/pickup-create-recovery/reserve","POST",payload,false,signal,current) as ApiResponse & {recovery?:unknown}).recovery),
+  resolveRecovery:async(payload:unknown,signal?:AbortSignal,current?:()=>boolean)=>parseServerRecoveryState((await request("/api/v1/pickup-create-recovery/resolve","POST",payload,false,signal,current) as ApiResponse & {recovery?:unknown}).recovery),
   create:async(intent:unknown,signal?:AbortSignal,current?:()=>boolean):Promise<{order:PickupOrder;replayed:boolean}>=>{
     const result=await request("/api/v1/orders","POST",intent,false,signal,current);
     if(!result.order?.id || typeof result.replayed!=="boolean") throw new PickupApiError(503,"UNCONFIRMED","Order persistence is unconfirmed. Retry the same request.");
     return {order:result.order,replayed:result.replayed};
   },
   orders:(merchant=false,signal?:AbortSignal,current?:()=>boolean)=>request(merchant ? "/api/v1/merchant/orders" : "/api/v1/orders","GET",undefined,false,signal,current),
+  activePickups:(signal?:AbortSignal,current?:()=>boolean)=>request("/api/v1/orders/active-pickups","GET",undefined,false,signal,current),
   history:async(before:PickupHistoryBefore,signal?:AbortSignal):Promise<PickupHistoryPage>=>{
     const query=new URLSearchParams({before_id:before.id,before_created_at:before.created_at});
     const result=await request("/api/v1/orders/history?"+query,"GET",undefined,false,signal);
@@ -150,11 +157,14 @@ export function createPickupApi(baseUrl:string,token:()=>Promise<string>,transpo
   notifications:(signal?:AbortSignal,current?:()=>boolean)=>request("/api/v1/notifications","GET",undefined,false,signal,current),
   mealReviewPrompt:(signal?:AbortSignal,current?:()=>boolean)=>request("/api/v1/pickup-reviews/prompt","GET",undefined,false,signal,current),
   mealReviewAction:(id:string,action:MealReviewAction,signal?:AbortSignal,current?:()=>boolean)=>request("/api/v1/pickup-reviews/"+encodeURIComponent(id),"POST",action,false,signal,current),
-  subscribe:(id:string,fcm_token:string)=>request("/api/v1/push-subscriptions/"+id,"PUT",{fcm_token,permission_granted:true}),
-  revoke:(id:string)=>request("/api/v1/push-subscriptions/"+id,"DELETE"),
+  customerAlertState:(device:{id:string;proof:string},installation:string,current?:()=>boolean)=>request("/api/v1/customer-pickup-alerts/state","POST",{device_id:device.id,device_proof:device.proof,installation_id:installation},false,undefined,current),
+  customerAlertChange:(device:{id:string;proof:string},installation:string,revision:number,action:"enable"|"connect"|"disable"|"disconnect",fcm_token:string|undefined,current?:()=>boolean)=>request("/api/v1/customer-pickup-alerts/change","PUT",{device_id:device.id,device_proof:device.proof,installation_id:installation,revision,action,...(fcm_token?{fcm_token}:{})},false,undefined,current),
+  subscribe:(id:string,fcm_token:string,current?:()=>boolean)=>request("/api/v1/push-subscriptions/"+id,"PUT",{fcm_token,permission_granted:true},false,undefined,current),
+  revoke:(id:string,current?:()=>boolean)=>request("/api/v1/push-subscriptions/"+id,"DELETE",undefined,false,undefined,current),
  };
 }
 export const pickupStatus=(order:PickupOrder,events:{kind:string}[]=[])=>{
- if(order.status==="cancelled") return events.some(e=>e.kind==="merchant_rejected") ? "Rejected" : "Cancelled";
+ if(order.status==="cancelled") return events.filter(e=>e.kind==="merchant_rejected"||e.kind==="customer_cancelled").length!==1 ? "Pickup closed" : events.some(e=>e.kind==="merchant_rejected") ? "Rejected" : "Cancelled";
+ if(order.status==="rejected"||order.status==="declined")return "Rejected";
  return ({pending:"Pending",preparing:"Preparing",ready_for_pickup:"Ready for pickup",collected:"Collected / Completed"} as Record<string,string>)[order.status] ?? "Status unavailable";
 };

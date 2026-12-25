@@ -30,7 +30,11 @@ export async function hostedProfileRequest(
   updates?:Record<string,unknown>,
   transport:typeof fetch=fetch,
   production=false,
+  deadlineMs=12000,
 ):Promise<Record<string,unknown>|null> {
+  const controller=new AbortController();
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  const request=async()=>{
   // Defense in depth: never send privileged identity/role fields even if a
   // future caller accidentally tries; API applies its own independent check.
   if(method==="POST"){
@@ -42,12 +46,13 @@ export async function hostedProfileRequest(
   }
   if(!account || !account.uid)throw new CustomerProfileApiError(401,"UNAUTHORIZED");
   const token=await account.getIdToken();
+  if(controller.signal.aborted)throw new CustomerProfileApiError(0,"PROFILE_API_TIMEOUT");
   if(!token)throw new CustomerProfileApiError(401,"UNAUTHORIZED");
   const url=hostedProfileUrl(apiBase,production);
   let response:Response;
   try {
     response=await transport(url,{
-      method,cache:"no-store",
+      method,cache:"no-store",signal:controller.signal,
       headers:{
         Authorization:"Bearer fb-"+token,
         Accept:"application/json",
@@ -76,4 +81,10 @@ export async function hostedProfileRequest(
   if(!profile || profile.user_id!==account.uid)
     throw new CustomerProfileApiError(response.status,"PROFILE_OWNER_MISMATCH");
   return profile;
+  };
+  try {
+    return await Promise.race([request(),new Promise<never>((_,reject)=>{
+      timer=setTimeout(()=>{reject(new CustomerProfileApiError(0,"PROFILE_API_TIMEOUT"));controller.abort();},deadlineMs);
+    })]);
+  } finally {if(timer!==undefined)clearTimeout(timer);}
 }

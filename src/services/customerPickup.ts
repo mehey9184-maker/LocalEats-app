@@ -1,3 +1,5 @@
+import {readLocalPickupRequest,clearLocalPickupRequest,type ServerRecoveryState} from "./pickupCreateRecovery";
+import {readPickupWithDeadline} from "./pickupRead";
 import {pickupQuoteAmounts} from "./pickupSummary";
 import {auth} from "../lib/firebase";
 import {createPickupApi} from "../pickup/client";
@@ -8,8 +10,8 @@ import {createPublicMenuCache} from "./publicMenuCache";
 import {createPublicBrowseCatalogReader} from "./publicBrowseCatalog";
 import type {CartItem} from "../types";
 import {createPickupCancellation,pickupCancellationKey} from './pickupCancellation';
-import type {PickupOrder} from '../pickup/client';
-import {boundedPickupMutation,isDefinitivePickupRejection} from "./pickupMutationRecovery";
+import type {PickupOrder,PickupTrackingOrder} from '../pickup/client';
+import {boundedPickupMutation} from "./pickupMutationRecovery";
 
 // Invalidate an in-flight mutation across sign-out/sign-in, including A→B→A.
 // The before-state hook catches local transitions; the observer also sees external changes.
@@ -30,7 +32,7 @@ export const customerPickupApi=createPickupApi(import.meta.env.VITE_LOCALEATS_AP
   return user.getIdToken();
 },fetch,{requireExplicitHttps:import.meta.env.PROD,batchCatalogMenus:true});
 
-const approvedShopReads=createApprovedShopReadCache(()=>customerPickupApi.approvedShops());
+const approvedShopReads=createApprovedShopReadCache(signal=>customerPickupApi.approvedShops(signal));
 const publicMenuCache=createPublicMenuCache(async id=>{
  const controller=new AbortController();
  const deadline=setTimeout(()=>controller.abort(),5000);
@@ -57,12 +59,14 @@ const readVerifiedNearbyCatalog=createNearbyCatalogReader({
     requireRealLocation(location);
     const listing=await approvedShopReads.read();
     if(!Array.isArray(listing.shops))throw new Error("The approved shop catalog is unavailable.");
+    let incompleteListing=false;
     const shops=listing.shops.flatMap(raw=>{
-      if(!raw || typeof raw.id!=="string" || !raw.id || typeof raw.is_active!=="boolean") return [];
+      if(isUnlocatedPickupListing(raw))return [];
+      if(!raw || typeof raw.id!=="string" || !raw.id || typeof raw.name!=="string" || typeof raw.is_active!=="boolean"){incompleteListing=true;return [];}
       try {return [{...raw,distance_km:pickupDistanceKm(location,raw)}];}
-      catch {return [];} // Missing/unverified shop GPS: do not guess a distance.
+      catch {incompleteListing=true;return [];} // Unknown malformed listing: never cache as complete.
     }).sort((a,b)=>a.distance_km-b.distance_km);
-    return {shops};
+    return {shops,incompleteListing};
   },
   priorityMenu: readPriorityMenu,
   menu: (id,revision) => publicMenuCache.read(id,undefined,revision),
@@ -105,24 +109,37 @@ export const cancelCustomerPickup=createPickupCancellation({
  identity:()=>auth.currentUser?.uid,captureSession:()=>capturePickupSession().current,enabled:pickupOrderingEnabled,command:customerPickupApi.command,
  storage:{getItem:key=>sessionStorage.getItem(key),setItem:(key,value)=>sessionStorage.setItem(key,value),removeItem:key=>sessionStorage.removeItem(key)},
 });
-export function hasPendingPickupCancellation(order:PickupOrder):boolean {
+export function hasPendingPickupCancellation(order:PickupTrackingOrder):boolean {
  const uid=auth.currentUser?.uid;
  if(!uid||order.user_id!==uid)return false;
  try{return !!sessionStorage.getItem(pickupCancellationKey(uid,order.id));}catch{return false;}
+}
+/** Explicit authenticated read; no polling or implicit replay on startup. */
+export async function getPickupCreateRecovery(signal?:AbortSignal):Promise<ServerRecoveryState>{
+ const {uid,current}=capturePickupSession();
+ if(!uid)throw Error("Sign in before checking your pickup.");
+ return readPickupWithDeadline(s=>customerPickupApi.recovery(s,current),{signal,timeoutMs:10000});
+}
+export async function resolvePickupCreateRecovery(state:ServerRecoveryState,action:"acknowledge"|"discard"){
+ if(!pickupOrderingEnabled())blockPickupSubmission();
+ const {uid,current}=capturePickupSession();
+ if(!uid||!current()||!state.key||state.phase!==(action==="acknowledge"?"committed":"reserved"))throw Error("Check your previous order again.");
+ const result=await boundedPickupMutation(signal=>customerPickupApi.resolveRecovery({revision:state.revision,key:state.key,order_id:state.order_id,action},signal,current));
+ if(!current()||result.phase!=="clear"||result.revision<=state.revision)throw Error("Order recovery remains unconfirmed. Check again.");
+ clearLocalPickupRequest(uid,state.key);
+ return result;
 }
 export async function submitPickupQuote(review:Awaited<ReturnType<typeof quotePickupCart>>|null) {
  if(!pickupOrderingEnabled())blockPickupSubmission();
  if(review && review.quote.can_submit !== true)throw new Error("Pickup ordering is not available for this quote.");
  const {uid,current}=capturePickupSession();
- if(!uid)throw new Error("Sign in before submitting an order.");
+ if(!uid||!current())throw new Error("Sign in before submitting an order.");
  const key=`pickup-create:${uid}`;
- const stored=sessionStorage.getItem(key);
+ const {marker,stored}=readLocalPickupRequest(uid);
  const payload=review ? {...review.intent,consent:{currency:"ZAR",total_minor:review.quote.total_minor,pricing_fingerprint:review.quote.pricing_fingerprint}} : null;
  const pending=stored ? JSON.parse(stored) : payload;
  if(!pending)throw new Error("Review a quote before submitting.");
  if(stored && payload && JSON.stringify(pending)!==JSON.stringify(payload))throw new Error("A previous order outcome is unresolved. Use Retry previous submission first.");
- // A recovered order must match the same original amount and payment choice.
- // Keep the unresolved request if its consent or response cannot be verified.
  const consentTotalMinor=pending?.consent?.total_minor;
  const consentPaymentMethod=pending?.payment_method;
  if(!pending || typeof pending!=="object" || Array.isArray(pending) ||
@@ -132,28 +149,41 @@ export async function submitPickupQuote(review:Awaited<ReturnType<typeof quotePi
     !Number.isSafeInteger(consentTotalMinor) || consentTotalMinor<0 ||
     !["cash","card_machine"].includes(consentPaymentMethod))
   throw new Error("The pending pickup request has invalid consent or payment details.");
+ const requestKey:string=pending.idempotency_key;
+ const active=runningCreates.get(key);if(active)return active;
  const serialized=JSON.stringify(pending);
- const active=runningCreates.get(key);
- if(active)return active;
- if(!current())throw Error("Your session changed. Retry the original submission in its account.");
- sessionStorage.setItem(key,serialized);
- const unchanged=()=>current() && sessionStorage.getItem(key)===serialized;
  const task=(async()=>{
- let result:Awaited<ReturnType<typeof customerPickupApi.create>>;
- try{result=await boundedPickupMutation(signal=>customerPickupApi.create(JSON.parse(serialized),signal,unchanged));}catch(error){
-  // A retry after an unknown outcome may race the earlier commit; an error
-  // from this attempt alone is not proof that the earlier attempt never committed.
-  if(!stored && unchanged() && isDefinitivePickupRejection(error,"create"))sessionStorage.removeItem(key);
-  throw error;
- }
- if(!unchanged())throw Error("Your session or pending submission changed. Retry the original submission in its account.");
- if(result.order.user_id!==uid || result.order.shop_id!==pending.shop_id || result.order.delivery_type!=="collection")throw new Error("Order persistence was not confirmed for your account and shop.");
- const persistedTotalMinor=result.order.total_price == null ? NaN : Math.round(Number(result.order.total_price)*100);
- if(!Number.isSafeInteger(persistedTotalMinor) || persistedTotalMinor!==consentTotalMinor ||
-    result.order.payment_method!==consentPaymentMethod)
-  throw new Error("The API returned an order that does not match the confirmed total or payment choice.");
- sessionStorage.removeItem(key);
- return result.order;
+  const state=await getPickupCreateRecovery();
+  if(!current())throw Error("Your session changed.");
+  if(state.phase!=="clear"&&state.key!==requestKey)throw Error("Previous order needs your attention. Check it before ordering again.");
+  // Never resurrect a discarded attempt via a stale tab after the account ledger is clear.
+  if(!review&&state.phase==="clear"){
+   if(!marker)clearLocalPickupRequest(uid,requestKey);
+   throw Error("Previous order is no longer reserved. Check Orders before starting a new quote.");
+  }
+  // Historical marker from before the server ledger: a clear ledger cannot resolve it.
+  if(marker&&marker!==requestKey)throw Error("Previous order recovery could not be verified. Check Orders and contact support before ordering again.");
+  // Save an optional exact retry snapshot before reserving. Never block an authority-backed
+  // request because a browser cannot store it, and never write new durable personal data.
+  try{sessionStorage.setItem(key,serialized);}catch{}
+  // Reserve the exact parsed intent + consent hash under account and revision. A stale
+  // reserve is rejected; a concurrent discard cannot be followed by a delayed create.
+  const reservation=await boundedPickupMutation(signal=>customerPickupApi.reserveRecovery({revision:state.revision,request:pending},signal,current));
+  if(!current()||reservation.key!==requestKey||!(reservation.phase==="reserved"||reservation.phase==="committed"))
+   throw Error("Previous order reservation could not be verified. Check Orders before retrying.");
+  const result=await boundedPickupMutation(signal=>customerPickupApi.create(JSON.parse(serialized),signal,current));
+  if(!current())throw Error("Your session changed. Check your order in its account.");
+  if(result.order.user_id!==uid || result.order.shop_id!==pending.shop_id || result.order.delivery_type!=="collection"||
+      (reservation.phase==="committed"&&result.order.id!==reservation.order_id))
+    throw Error("Order persistence was not confirmed for your account and shop.");
+  const persistedTotalMinor=result.order.total_price == null ? NaN : Math.round(Number(result.order.total_price)*100);
+  if(!Number.isSafeInteger(persistedTotalMinor) || persistedTotalMinor!==consentTotalMinor ||
+     result.order.payment_method!==consentPaymentMethod)
+    throw new Error("The API returned an order that does not match the confirmed total or payment choice.");
+  // Acknowledgment is a separate explicit customer action. On a lost response the
+  // server row survives all tabs/devices, even if optional retry storage is lost.
+  clearLocalPickupRequest(uid,requestKey);
+  return result.order;
  })().finally(()=>runningCreates.delete(key));
  runningCreates.set(key,task);
  return task;

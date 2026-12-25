@@ -1,3 +1,6 @@
+import {verifiedShopPoint} from "../services/mapShopFacts";
+import {shopRatingLabel} from "../services/catalogFacts";
+import {addressAccuracyLabel,boundedAddressJson,createAddressLookupController} from "../services/addressLookup";
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useMap, useMapEvents, MapContainer, TileLayer, Marker, Popup, Circle } from 'react-leaflet';
 import L from 'leaflet';
@@ -125,13 +128,16 @@ export function MapFocusTracker({
   userLocation,
   center,
   onRecenter,
+  focusRevision,
 }: {
   coords?: { lat: number; lng: number } | null;
   userLocation?: { lat: number; lng: number } | null;
   center?: [number, number];
   onRecenter?: () => void;
+  focusRevision?:number;
 }) {
-  const activeCoords = coords || userLocation || (center ? { lat: center[0], lng: center[1] } : null);
+  const activeCoords = coords || (center ? { lat: center[0], lng: center[1] } : userLocation);
+  const previousRevision=useRef(focusRevision);
   const map = useMap();
   const [hasPanned, setHasPanned] = useState(false);
   const prevCoordsRef = useRef<{ lat: number; lng: number } | null>(null);
@@ -141,7 +147,8 @@ export function MapFocusTracker({
     if (activeCoords && activeCoords.lat !== undefined && activeCoords.lng !== undefined) {
       const prev = prevCoordsRef.current;
       const isNew = !prev || Math.abs(prev.lat - activeCoords.lat) > 0.0001 || Math.abs(prev.lng - activeCoords.lng) > 0.0001;
-      if (isNew) {
+      const explicit=previousRevision.current!==focusRevision;previousRevision.current=focusRevision;
+      if (isNew||explicit) {
         map.flyTo({ lat: activeCoords.lat, lng: activeCoords.lng }, Math.max(15, map.getZoom()), {
           animate: true,
           duration: 1.0,
@@ -150,7 +157,7 @@ export function MapFocusTracker({
         setHasPanned(false);
       }
     }
-  }, [activeCoords?.lat, activeCoords?.lng, map]);
+  }, [activeCoords?.lat, activeCoords?.lng, focusRevision,map]);
 
   useMapEvents({
     dragstart: () => {
@@ -170,8 +177,8 @@ export function MapFocusTracker({
   });
 
   const handleReturnToLocation = () => {
-    if (activeCoords) {
-      map.flyTo({ lat: activeCoords.lat, lng: activeCoords.lng }, 16, {
+    if (userLocation) {
+      map.flyTo({ lat: userLocation.lat, lng: userLocation.lng }, 16, {
         animate: true,
         duration: 0.8,
       });
@@ -180,7 +187,7 @@ export function MapFocusTracker({
     }
   };
 
-  if (!activeCoords || !hasPanned) return null;
+  if (!userLocation || !hasPanned) return null;
 
   return (
     <div className="absolute top-14 left-3 z-[1000] animate-in fade-in slide-in-from-top-2 duration-200">
@@ -316,27 +323,29 @@ export const MemoizedShopMarker = React.memo(
     shop,
     isFollowed,
     isOpen,
+    statusLabel,
     onSelectShop,
   }: {
     shop: {
       id: string;
       name: string;
       rating: number;
+      reviewCount?:number;
       latitude?: number;
       longitude?: number;
     };
     isFollowed: boolean;
     isOpen: boolean;
+    statusLabel?:string;
     onSelectShop: (id: string) => void;
   }) {
     const shopIcon = useMemo(() => createShopMapIcon(isOpen), [isOpen]);
+    const point=verifiedShopPoint(shop);
+    if(!point)return null;
 
     return (
       <Marker title={shop.name} alt={shop.name}
-        position={[
-          shop.latitude || -25.9964,
-          shop.longitude || 28.2268,
-        ]}
+        position={[point.lat,point.lng]}
         icon={shopIcon}
         eventHandlers={{
           click: () => onSelectShop(shop.id),
@@ -359,14 +368,14 @@ export const MemoizedShopMarker = React.memo(
             <div className="flex items-center justify-between gap-2 mb-1.5">
               <div className="flex items-center gap-1">
                 <Star className="w-3.5 h-3.5 text-yellow-500 fill-yellow-500" />
-                <span className="text-xs font-black">{shop.rating}</span>
+                <span className="text-xs font-black">{shopRatingLabel(shop)}</span>
               </div>
               <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full ${
                 isOpen
                   ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-500/30"
                   : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
               }`}>
-                {isOpen ? "Open Now" : "Closed"}
+                {statusLabel??(isOpen ? "Open Now" : "Closed")}
               </span>
             </div>
           </motion.div>
@@ -380,6 +389,8 @@ export const MemoizedShopMarker = React.memo(
     prev.shop.longitude === next.shop.longitude &&
     prev.shop.name === next.shop.name &&
     prev.shop.rating === next.shop.rating &&
+    prev.shop.reviewCount===next.shop.reviewCount &&
+    prev.statusLabel===next.statusLabel &&
     prev.isFollowed === next.isFollowed &&
     prev.isOpen === next.isOpen
 );
@@ -407,50 +418,21 @@ export function AddressSearch({ onSelect, initialAddress, initialCoords, shopCoo
   const [isManuallyDragged, setIsManuallyDragged] = useState(false);
   const [gpsAccuracy, setGpsAccuracy] = useState<number | null>(null);
 
-  const accuracyDetails = useMemo(() => {
-    if (!markerPos) {
-      return { pct: 0, src: "Unselected", color: "text-slate-400", desc: "No coordinate selected" };
-    }
-    
-    if (isManuallyDragged) {
-      return { pct: 100, src: "Manual Rooftop Pin", color: "text-emerald-500", desc: "Manually customized exact spot" };
-    }
-    
-    // GPS Tracking Active or Location set from GPS
-    if (isTracking && gpsAccuracy !== null) {
-      const displayPct = gpsAccuracy <= 10 ? 99 : gpsAccuracy <= 20 ? 97 : gpsAccuracy <= 50 ? 92 : gpsAccuracy <= 100 ? 85 : 75;
-      return { pct: displayPct, src: `GPS Active (±${Math.round(gpsAccuracy)}m)`, color: "text-emerald-500", desc: `Estimated precision radius: ${Math.round(gpsAccuracy)}m` };
-    }
-    
-    if (gpsAccuracy !== null) {
-      const displayPct = gpsAccuracy <= 10 ? 99 : gpsAccuracy <= 20 ? 97 : gpsAccuracy <= 50 ? 92 : gpsAccuracy <= 100 ? 85 : 75;
-      return { pct: displayPct, src: `GPS Fixed (±${Math.round(gpsAccuracy)}m)`, color: "text-emerald-500", desc: `Estimated accuracy: ${Math.round(gpsAccuracy)} meters` };
-    }
-    
-    if (isTracking) {
-      return { pct: 98, src: "Live GPS Active", color: "text-emerald-500", desc: "Tracking active with high-accuracy query" };
-    }
-    
-    const addr = query.toLowerCase();
-    
-    // Direct link or manual GPS coordinate insertion
-    if (addr.includes("google maps") || addr.startsWith("location from") || addr.includes("gps:") || addr.includes("maps.app")) {
-      return { pct: 99, src: "Verified Precise GPS", color: "text-emerald-500", desc: "Coordinates parsed directly" };
-    }
-    
-    const partsCount = query.split(',').length;
-    if (partsCount >= 6) {
-      return { pct: 95, src: "Street-level Rooftop Info", color: "text-emerald-500", desc: "Detailed address with high-precision street info" };
-    } else if (partsCount >= 4) {
-      return { pct: 88, src: "Street-level Accuracy", color: "text-amber-550", desc: "Street level geographic match" };
-    } else if (partsCount >= 2) {
-      return { pct: 75, src: "Neighborhood Match", color: "text-amber-400", desc: "Zone neighborhood alignment" };
-    }
-    return { pct: 60, src: "Township Approximation", color: "text-rose-500", desc: "Sub-optimal wide lookup" };
-  }, [query, markerPos, isTracking, isManuallyDragged, gpsAccuracy]);
+  const accuracyDetails=addressAccuracyLabel(gpsAccuracy,isManuallyDragged);
+  const lookup=useRef(createAddressLookupController());
+  const [searchError,setSearchError]=useState("");
+  const stopTracking=()=>{
+    if(watchIdRef.current!==null){navigator.geolocation.clearWatch(watchIdRef.current);watchIdRef.current=null;}
+    setIsTracking(false);
+  };
+  const beginLookup=()=>{stopTracking();return lookup.current.start();};
+  const updateQuery=(value:string)=>{
+    lookup.current.cancel();stopTracking();setQuery(value);setLoading(false);setShowResults(false);setResults([]);setSearchError("");
+  };
 
   useEffect(() => {
     return () => {
+      lookup.current.cancel();
       if (watchIdRef.current !== null) {
         navigator.geolocation.clearWatch(watchIdRef.current);
       }
@@ -470,20 +452,24 @@ export function AddressSearch({ onSelect, initialAddress, initialCoords, shopCoo
         toast.error("Geolocation is not supported by your browser");
         return;
       }
+      const ticket=lookup.current.start();
+      setLoading(false);setSearchError("");setShowResults(false);
       setIsTracking(true);
-      toast.success("Real-time movement tracking active!", {
+      toast.info("Real-time movement tracking active!", {
         description: "Moving will automatically update your marker location on the map."
       });
       
       watchIdRef.current = navigator.geolocation.watchPosition(
         (position) => {
+          if(!ticket.current())return;
           const { latitude, longitude, accuracy } = position.coords;
           const newCoords = { lat: latitude, lng: longitude };
           setMarkerPos(newCoords);
-          setGpsAccuracy(accuracy);
+          setGpsAccuracy(accuracy);setIsManuallyDragged(false);
           onSelect({ address: `Live tracking: ${latitude.toFixed(6)}, ${longitude.toFixed(6)}`, lat: latitude, lng: longitude });
         },
         (error) => {
+          if(!ticket.current())return;
           console.error("watchPosition error:", error);
           toast.error("Tracking unavailable: location access denied or timeout");
           setIsTracking(false);
@@ -530,129 +516,57 @@ export function AddressSearch({ onSelect, initialAddress, initialCoords, shopCoo
   };
 
   const handleSearch = async (val: string) => {
-    setQuery(val);
-    
-    // Check if it's a URL or contains coordinates
-    const googleMapsUrlDetected = val.includes('maps.google.com') || val.includes('goo.gl/maps') || val.includes('maps.app.goo.gl') || val.includes('maps.google.co.za');
-    const plainCoordsRegex = /(-?\d{1,2}\.\d{4,})\s*,\s*(-?\d{1,3}\.\d{4,})/; // Match numeric coordinates with minimum 4 decimal place precision
-    const matchPlain = val.match(plainCoordsRegex);
-
-    if (googleMapsUrlDetected || matchPlain) {
-      const coordsRegex = /@(-?\d+\.\d+),(-?\d+\.\d+)/;
-      const llRegex = /ll=(-?\d+\.\d+),(-?\d+\.\d+)/;
-      const qRegex = /[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)/;
-      const dirRegex = /dir\/(-?\d+\.\d+),(-?\d+\.\d+)/;
-      
-      const match = val.match(coordsRegex) || val.match(llRegex) || val.match(qRegex) || val.match(dirRegex) || matchPlain;
-      
-      if (match) {
-        const lat = parseFloat(match[1]);
-        const lng = parseFloat(match[2]);
-        setMarkerPos({ lat, lng });
-        const textFromGmaps = "Location from Google Maps Link";
-        setQuery(textFromGmaps);
-        setIsConfirmed(true);
-        setShowResults(false);
-        onSelect({ address: textFromGmaps, lat, lng });
-        
-        // Reverse geocode to get a pretty address name
-        try {
-          const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`).catch(() => null);
-          if (res && res.ok) {
-            const geoData = await res.json().catch(() => null);
-            if (geoData && geoData.display_name) {
-              setQuery(geoData.display_name);
-              onSelect({ address: geoData.display_name, lat, lng });
-            }
-          }
-        } catch (err: any) {
-          console.info("Reverse geocode notice, using direct coordinates:", err?.message || err);
-        }
-        
-        toast.success("Google Maps coordinates detected!", {
-          description: `Located at ${lat.toFixed(5)}, ${lng.toFixed(5)}.`
-        });
+    const text=val.trim(), ticket=beginLookup();
+    setQuery(text);setSearchError("");setResults([]);setShowResults(false);setLoading(true);
+    const match=text.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)||text.match(/(?:ll=|[?&]q=|dir\/)(-?\d+\.\d+),(-?\d+\.\d+)/)||text.match(/^(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)$/);
+    try {
+      if(match){
+        const lat=Number(match[1]),lng=Number(match[2]);
+        if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)throw Error("Invalid coordinates");
+        const fallback="Selected coordinates: "+lat.toFixed(6)+", "+lng.toFixed(6);
+        let address=fallback;
+        try{const data=await boundedAddressJson(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`,ticket.signal) as {display_name?:string};
+          if(typeof data?.display_name==="string"&&data.display_name.trim())address=data.display_name;}catch{}
+        if(!ticket.current())return;
+        setGpsAccuracy(null);setIsManuallyDragged(true);setMarkerPos({lat,lng});setQuery(address);setIsConfirmed(true);
+        onSelect({address,lat,lng});
         return;
       }
-    }
-
-    if (val.length < 3) {
-      setResults([]);
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(val + ' South Africa')}&limit=5`).catch(() => null);
-      if (response && response.ok) {
-        const data = await response.json().catch(() => []);
-        setResults(Array.isArray(data) ? data : []);
-        setShowResults(true);
-      }
-    } catch (error: any) {
-      console.info('Nominatim search notice:', error?.message || error);
-    } finally {
-      setLoading(false);
-    }
+      if(text.length<3){setSearchError("Enter at least 3 characters to search.");return;}
+      const raw=await boundedAddressJson(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(text+' South Africa')}&limit=5`,ticket.signal);
+      if(!ticket.current())return;
+      const valid=Array.isArray(raw)?raw.filter(row=>row&&typeof row.display_name==="string"&&Number.isFinite(Number(row.lat))&&Number.isFinite(Number(row.lon))&&Math.abs(Number(row.lat))<=90&&Math.abs(Number(row.lon))<=180).slice(0,5):[];
+      setResults(valid);setShowResults(valid.length>0);
+      if(!valid.length)setSearchError("No matching address. Try another search.");
+    }catch{if(ticket.current())setSearchError("Could not find this address. Check your connection and retry.");}
+    finally{if(ticket.current())setLoading(false);}
   };
 
   const handleCurrentLocation = () => {
-    if (!navigator.geolocation) {
-      toast.error('Geolocation is not supported by your browser. Please search and select your location manually!');
-      return;
-    }
-
-    setLoading(true);
-    setIsManuallyDragged(false);
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        const { latitude, longitude, accuracy } = position.coords;
-        setGpsAccuracy(accuracy);
-        try {
-          const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`).catch(() => null);
-          if (response && response.ok) {
-            const data = await response.json().catch(() => null);
-            const address = data?.display_name || `GPS: ${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
-            setQuery(address);
-            setMarkerPos({ lat: latitude, lng: longitude });
-            setIsConfirmed(true);
-            setShowResults(false);
-            onSelect({ address, lat: latitude, lng: longitude });
-          } else {
-            throw new Error("Location service unavailable");
-          }
-        } catch (error: any) {
-          console.info('Reverse geocoding notice:', error?.message || error);
-          setMarkerPos({ lat: latitude, lng: longitude });
-          const gpsAddr = `GPS: ${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
-          setQuery(gpsAddr);
-          setIsConfirmed(true);
-          onSelect({ address: gpsAddr, lat: latitude, lng: longitude });
-        } finally {
-          setLoading(false);
-        }
-      },
-      (error) => {
-        console.info('Geolocation notice:', error?.message || error);
-        toast.error('Could not auto-retrieve your current location. Please type and search your address manually!', {
-          duration: 5000,
-          description: "Location services may be disabled or blocked by your browser container."
-        });
-        setLoading(false);
-      },
-      { timeout: 10000, enableHighAccuracy: true }
-    );
+    if (!navigator.geolocation) {setSearchError("Location is unavailable. Search for your address instead.");return;}
+    const ticket=beginLookup();
+    setLoading(true);setSearchError("");setShowResults(false);setIsManuallyDragged(false);
+    navigator.geolocation.getCurrentPosition(async position=>{
+      if(!ticket.current())return;
+      const {latitude,longitude,accuracy}=position.coords;
+      let address=`GPS: ${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
+      try{const data=await boundedAddressJson(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`,ticket.signal) as {display_name?:string};
+        if(typeof data?.display_name==="string"&&data.display_name.trim())address=data.display_name;
+      }catch{}
+      if(!ticket.current())return;
+      setGpsAccuracy(accuracy);setQuery(address);setMarkerPos({lat:latitude,lng:longitude});setIsConfirmed(true);setLoading(false);
+      onSelect({address,lat:latitude,lng:longitude});
+    },()=>{
+      if(!ticket.current())return;
+      setSearchError("Location could not be obtained. Search for your address instead.");setLoading(false);
+    },{timeout:10000,enableHighAccuracy:true});
   };
 
   const handleSelect = (res: any) => {
-    const lat = parseFloat(res.lat);
-    const lng = parseFloat(res.lon);
-    setIsManuallyDragged(false);
-    setQuery(res.display_name);
-    setMarkerPos({ lat, lng });
-    setShowResults(false);
-    setIsConfirmed(true);
-    onSelect({ address: res.display_name, lat, lng });
+    lookup.current.cancel();stopTracking();setLoading(false);setSearchError("");
+    const lat=Number(res.lat),lng=Number(res.lon);
+    setGpsAccuracy(null);setIsManuallyDragged(false);setQuery(res.display_name);setMarkerPos({lat,lng});setShowResults(false);setIsConfirmed(true);
+    onSelect({address:res.display_name,lat,lng});
   };
 
   const currentDistance = markerPos && shopCoords ? calculateDistance(markerPos.lat, markerPos.lng, shopCoords.lat, shopCoords.lng) : null;
@@ -664,22 +578,17 @@ export function AddressSearch({ onSelect, initialAddress, initialCoords, shopCoo
         const marker = markerRef.current;
         if (marker != null) {
           const newPos = marker.getLatLng();
-          setMarkerPos({ lat: newPos.lat, lng: newPos.lng });
-          setIsConfirmed(true);
-          setIsManuallyDragged(true);
-          
-          fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${newPos.lat}&lon=${newPos.lng}`)
-            .then(res => res ? res.json() : null)
-            .then(data => {
-              const address = data?.display_name || `GPS: ${newPos.lat.toFixed(6)}, ${newPos.lng.toFixed(6)}`;
-              setQuery(address);
-              onSelect({ address, lat: newPos.lat, lng: newPos.lng });
-            })
-            .catch(() => {
-              const gpsAddr = `GPS: ${newPos.lat.toFixed(6)}, ${newPos.lng.toFixed(6)}`;
-              setQuery(gpsAddr);
-              onSelect({ address: gpsAddr, lat: newPos.lat, lng: newPos.lng });
-            });
+          const ticket=beginLookup();
+          setMarkerPos({lat:newPos.lat,lng:newPos.lng});setGpsAccuracy(null);
+          setIsConfirmed(true);setIsManuallyDragged(true);setLoading(false);setShowResults(false);setSearchError("");
+          const fallback=`Selected pin: ${newPos.lat.toFixed(6)}, ${newPos.lng.toFixed(6)}`;
+          setQuery(fallback);onSelect({address:fallback,lat:newPos.lat,lng:newPos.lng});
+          void boundedAddressJson(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${newPos.lat}&lon=${newPos.lng}`,ticket.signal)
+            .then(raw=>{
+              const data=raw as {display_name?:string};
+              if(!ticket.current()||typeof data?.display_name!=="string")return;
+              setQuery(data.display_name);onSelect({address:data.display_name,lat:newPos.lat,lng:newPos.lng});
+            }).catch(()=>{});
         }
       },
     }), [onSelect]);
@@ -721,15 +630,18 @@ export function AddressSearch({ onSelect, initialAddress, initialCoords, shopCoo
             <input
               type="text"
               value={query}
-              onChange={(e) => handleSearch(e.target.value)}
-              placeholder="Start typing your address or paste GPS Maps link..."
+              onChange={(e) => updateQuery(e.target.value)}
+              onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();void handleSearch(query);}}}
+              aria-label="Address search"
+              placeholder="Enter an address or paste coordinates"
               className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-5 py-4 pl-12 text-[15px] focus:outline-none focus:ring-2 focus:ring-orange-500/50 shadow-sm transition-all text-slate-900 dark:text-white"
             />
             <div className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">
               {loading ? <div className="w-5 h-5 border-2 border-slate-300 dark:border-slate-600 border-t-orange-600 rounded-full animate-spin"></div> : <MapPin className="w-5 h-5" />}
             </div>
           </div>
-          <button
+          <button type="button" onClick={()=>void handleSearch(query)} disabled={loading} className="min-h-11 px-3 rounded-xl bg-orange-700 text-white text-sm font-semibold disabled:opacity-50">Search</button>
+          <button type="button"
             onClick={handleCurrentLocation}
             className="bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm transition-all active:scale-[0.98] flex items-center justify-center group"
             title="Use current location"
@@ -740,6 +652,7 @@ export function AddressSearch({ onSelect, initialAddress, initialCoords, shopCoo
           </button>
         </div>
 
+        {searchError&&<p role="status" className="mt-2 text-xs text-slate-700 dark:text-slate-300">{searchError}</p>}
         {showResults && results.length > 0 && (
           <div className="absolute top-full left-0 right-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl mt-2 overflow-hidden shadow-2xl z-50">
             {results.map((res: any, index: number) => (
@@ -838,33 +751,8 @@ export function AddressSearch({ onSelect, initialAddress, initialCoords, shopCoo
           {/* Map Precision Meter Widget */}
           {markerPos && (
             <div className="absolute bottom-3 left-3 z-[1000] bg-white/95 dark:bg-slate-900/95 px-3 py-2 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-md flex items-center gap-2 max-w-[195px] backdrop-blur-md animate-in fade-in zoom-in duration-200">
-              <div className="relative flex items-center justify-center shrink-0">
-                <svg className="w-9 h-9" viewBox="0 0 36 36">
-                  <path
-                    className="text-slate-100 dark:text-slate-800"
-                    strokeWidth="3.5"
-                    stroke="currentColor"
-                    fill="none"
-                    d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                  />
-                  <path
-                    className={accuracyDetails.color}
-                    strokeDasharray={`${Math.min(100, accuracyDetails.pct)}, 100`}
-                    strokeWidth="3.5"
-                    strokeLinecap="round"
-                    stroke="currentColor"
-                    fill="none"
-                    d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                  />
-                </svg>
-                <span className="absolute text-[9px] font-black leading-none text-slate-800 dark:text-slate-100">
-                  {Math.min(100, accuracyDetails.pct)}%
-                </span>
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-[10px] whitespace-nowrap font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest leading-none mb-0.5">Map Accuracy</p>
-                <p className="text-[10px] font-bold text-slate-800 dark:text-slate-200 truncate leading-tight uppercase tracking-tight">{accuracyDetails.src}</p>
-              </div>
+              <MapPin aria-hidden="true" className="w-5 h-5 shrink-0 text-orange-600"/>
+              <div className="min-w-0"><p className="text-xs font-semibold text-slate-700 dark:text-slate-200">{accuracyDetails}</p></div>
             </div>
           )}
 
@@ -991,27 +879,7 @@ export function LocationPickerMap({ coords, onCoordsChange, shopCoords }: { coor
     return () => controller.abort();
   }, [coords.lat, coords.lng]);
 
-  const accuracyDetails = useMemo(() => {
-    if (isManuallyDragged) {
-      return { pct: 100, src: "Manual Calibrated Pin", color: "text-emerald-500", desc: "Manually calibrated of doorway" };
-    }
-    
-    if (isTracking && gpsAccuracy !== null) {
-      const displayPct = gpsAccuracy <= 10 ? 99 : gpsAccuracy <= 20 ? 97 : gpsAccuracy <= 50 ? 92 : gpsAccuracy <= 100 ? 85 : 75;
-      return { pct: displayPct, src: `Live GPS (±${Math.round(gpsAccuracy)}m)`, color: "text-emerald-500", desc: `Estimated accuracy is ±${Math.round(gpsAccuracy)}m` };
-    }
-    
-    if (gpsAccuracy !== null) {
-      const displayPct = gpsAccuracy <= 10 ? 99 : gpsAccuracy <= 20 ? 97 : gpsAccuracy <= 50 ? 92 : gpsAccuracy <= 100 ? 85 : 75;
-      return { pct: displayPct, src: `GPS Fixed (±${Math.round(gpsAccuracy)}m)`, color: "text-emerald-500", desc: `Estimated precision is ±${Math.round(gpsAccuracy)}m` };
-    }
-    
-    if (isTracking) {
-      return { pct: 98, src: "Live GPS Active", color: "text-emerald-500", desc: "Live signal tracking" };
-    }
-    
-    return { pct: 92, src: "Geocoordinate Precision", color: "text-emerald-500", desc: "Standard position geometry" };
-  }, [isTracking, isManuallyDragged, gpsAccuracy]);
+  const accuracyDetails=addressAccuracyLabel(gpsAccuracy,isManuallyDragged);
 
   useEffect(() => {
     return () => {
@@ -1210,36 +1078,8 @@ export function LocationPickerMap({ coords, onCoordsChange, shopCoords }: { coor
           
           {/* Map Precision Meter Widget */}
           <div className="absolute bottom-3 left-3 z-[1000] bg-white/95 dark:bg-slate-900/95 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-md flex items-center gap-2 backdrop-blur-md animate-in fade-in zoom-in duration-200">
-            <div className="relative flex items-center justify-center shrink-0">
-              <svg className="w-7 h-7" viewBox="0 0 36 36">
-                <path
-                  className="text-slate-100 dark:text-slate-800"
-                  strokeWidth="3.5"
-                  stroke="currentColor"
-                  fill="none"
-                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                />
-                <path
-                  className={accuracyDetails.color}
-                  strokeDasharray={`${accuracyDetails.pct}, 100`}
-                  strokeWidth="3.5"
-                  strokeLinecap="round"
-                  stroke="currentColor"
-                  fill="none"
-                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                />
-              </svg>
-              <span className="absolute text-[10px] whitespace-nowrap font-black leading-none text-slate-800 dark:text-slate-100">
-                {accuracyDetails.pct}%
-              </span>
-            </div>
-            <div className="min-w-0 pr-1">
-              <p className="text-[7px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest leading-none mb-0.5">accuracy</p>
-              <p className="text-[9px] font-extrabold text-slate-800 dark:text-slate-200 truncate leading-tight uppercase tracking-tight">{accuracyDetails.src}</p>
-              {accuracyDetails.desc && (
-                <p className="text-[7px] text-slate-500 dark:text-slate-400 font-bold truncate leading-none mt-0.5">{accuracyDetails.desc}</p>
-              )}
-            </div>
+            <MapPin aria-hidden="true" className="w-5 h-5 shrink-0 text-orange-600"/>
+            <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">{accuracyDetails}</p>
           </div>
           
           <div className="absolute bottom-2 left-1/2 -translate-x-1/2 max-w-[85%] bg-black/80 backdrop-blur-md px-3 py-1.5 rounded-full text-white text-[9px] text-center z-[1000] pointer-events-none font-bold uppercase tracking-wider shadow-md whitespace-nowrap">

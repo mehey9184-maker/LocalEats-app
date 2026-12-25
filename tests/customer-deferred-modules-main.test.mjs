@@ -15,9 +15,10 @@ test("QR scanner is loaded only while optional scanner modal is open",()=>{
   assert.match(modal,/if \(!isOpen\) return;/);
   assert.match(modal,/const \{ Html5Qrcode \} = await import\("html5-qrcode"\)/);
   assert.match(modal,/if \(!isMounted\) return;/);
-  assert.match(modal,/scannerRef\.current = html5QrCode/);
+  assert.match(modal,/currentScanner=html5QrCode/);
   assert.match(modal,/!isMounted && html5QrCode\.isScanning/);
-  assert.match(modal,/html5QrCode\.stop\(\)/);
+  assert.match(modal,/currentScanner\.stop\(\)/);
+  assert.match(modal,/let stopping=false/);
   assert.match(modal,/manualCode\.trim\(\)/);
 });
 

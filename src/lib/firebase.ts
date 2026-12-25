@@ -1,3 +1,4 @@
+import {customerAlertDeviceId,readCustomerAlertPreference,saveCustomerAlertPreference,parseCustomerAlertState, type CustomerAlertState, type CustomerAlertDevice,writeCustomerPushBinding,clearCustomerPushBinding} from "../services/customerAlertPreference";
 import {rejectLegacyOrderWrite} from "./legacyOrderWrite";
 import { initializeApp, getApps, getApp, FirebaseApp } from "firebase/app";
 import {
@@ -299,19 +300,6 @@ export const FirestoreService = {
     } catch (e) {
       console.warn("[FirestoreService] getFollowedShops notice:", e);
       return [];
-    }
-  },
-
-  async submitContactMessage(messageData: any): Promise<void> {
-    try {
-      const { collection, addDoc } = await import('firebase/firestore');
-      await addDoc(collection(db, 'contact_messages'), {
-        ...messageData,
-        created_at: new Date().toISOString()
-      });
-    } catch (e) {
-      console.warn("[FirestoreService] submitContactMessage notice:", e);
-      throw e;
     }
   },
 
@@ -985,36 +973,65 @@ function pickupPushInstallationId(uid: string): string | null {
   } catch { return null; }
 }
 
-/** Server-owned pickup push subscription: only success after API persistence. */
-export async function syncPushTokenToSupabase(userId: string, fcmToken: string): Promise<boolean> {
-  if (!userId || !fcmToken || auth.currentUser?.uid !== userId) return false;
-  const installationId = pickupPushInstallationId(userId);
-  if (!installationId) return false;
-  try {
-    const {customerPickupApi} = await import("../services/customerPickup");
-    const result = await customerPickupApi.subscribe(installationId, fcmToken);
-    return result?.success === true;
-  } catch { return false; }
+/** Server-owned device/account binding. Old API responses fail closed. */
+export async function syncPushTokenToSupabase(userId:string,fcmToken:string,stillCurrent:()=>boolean=()=>true,explicit=false,prepared?:{device:CustomerAlertDevice;installation:string;state:CustomerAlertState}):Promise<boolean>{
+ if(!userId||!fcmToken||auth.currentUser?.uid!==userId||!stillCurrent())return false;
+ const device=prepared?.device??customerAlertDeviceId(),installation=prepared?.installation??pickupPushInstallationId(userId);
+ if(!device||!installation)return false;
+ try{
+  const {customerPickupApi,capturePickupSession}=await import("../services/customerPickup");
+  const ticket=capturePickupSession();const current=()=>ticket.uid===userId&&ticket.current()&&stillCurrent()&&customerAlertDeviceId()?.id===device.id&&(explicit||!['disabled','unknown'].includes(readCustomerAlertPreference(userId)));
+  if(!current())return false;
+  const initial=prepared?.state??parseCustomerAlertState(await customerPickupApi.customerAlertState(device,installation,current));
+  if(!initial||!current())return false;
+  if(initial.preference==='disabled'&&!explicit){saveCustomerAlertPreference(userId,'disabled');await clearCustomerPushBinding();return false;}
+  const next=parseCustomerAlertState(await customerPickupApi.customerAlertChange(device,installation,initial.revision,explicit?'enable':'connect',fcmToken,current));
+  if(!next?.binding||next.preference!=='enabled'||!current())return false;
+  if(explicit&&!saveCustomerAlertPreference(userId,'enabled'))return false;
+  return await writeCustomerPushBinding(next.binding,current)&&current();
+ }catch{return false;}
 }
 
-/** Explicitly revoke the current account's server subscription before logout. */
-export async function revokePickupPushSubscription(userId: string): Promise<boolean> {
-  if (!userId || auth.currentUser?.uid !== userId) return false;
-  let installationId: string | null = null;
-  try { installationId = localStorage.getItem(pickupPushInstallationKey(userId)); }
-  catch { return false; }
-  if (!installationId) return true;
-  try {
-    const {customerPickupApi} = await import("../services/customerPickup");
-    const result = await customerPickupApi.revoke(installationId);
-    return result?.success === true;
-  } catch { return false; }
+/** Local opt-out immediately prevents renewal; report server confirmation separately. */
+export async function disableCustomerPickupAlerts(userId:string,stillCurrent:()=>boolean=()=>true):Promise<{local:boolean;server:boolean}>{
+ const saved=saveCustomerAlertPreference(userId,'disabled');const marker=await clearCustomerPushBinding();
+ const server=await changeCustomerAlertConnection(userId,'disable',stillCurrent);
+ return {local:saved&&marker,server};
 }
-
-/** Returns an FCM token only after the protected pickup API registered it. */
-export async function registerAndSyncPushToken(userId?: string): Promise<string | null> {
-  if (!userId || auth.currentUser?.uid !== userId) return null;
-  const token = await requestNotificationPermissionAndGetToken();
-  if (!token) return null;
-  return await syncPushTokenToSupabase(userId, token) ? token : null;
+async function changeCustomerAlertConnection(userId:string,action:'disable'|'disconnect',stillCurrent:()=>boolean):Promise<boolean>{
+ if(!userId||auth.currentUser?.uid!==userId||!stillCurrent())return false;
+ const device=customerAlertDeviceId(),installation=pickupPushInstallationId(userId);if(!device||!installation)return false;
+ try{
+  const {customerPickupApi,capturePickupSession}=await import("../services/customerPickup");const ticket=capturePickupSession();
+  const current=()=>ticket.uid===userId&&ticket.current()&&stillCurrent();
+  if(!current())return false;
+  // Retry a conflicting revision once, but only while the same explicit intent/session remains valid.
+  for(let attempt=0;attempt<2;attempt++){
+   const initial=parseCustomerAlertState(await customerPickupApi.customerAlertState(device,installation,current));if(!initial||!current())return false;
+   if(action==='disable'&&initial.preference==='disabled'&&initial.binding===null)return true;
+   try{const next=parseCustomerAlertState(await customerPickupApi.customerAlertChange(device,installation,initial.revision,action,undefined,current));
+    return !!next&&current()&&next.binding===null&&(action!=='disable'||next.preference==='disabled');
+   }catch(error){if(attempt!==0||!current()||(error as {code?:unknown}).code!=='ALERT_REVISION_CONFLICT')return false;}
+  }
+ }catch{return false;}
+ return false;
+}
+/** Sign-out clears the worker marker before server disconnection; preference is retained. */
+export async function revokePickupPushSubscription(userId:string,stillCurrent:()=>boolean=()=>true):Promise<boolean>{
+ await clearCustomerPushBinding();return changeCustomerAlertConnection(userId,'disconnect',stillCurrent);
+}
+/** Returns a token only after authoritative binding and local worker marker are both verified. */
+export async function registerAndSyncPushToken(userId?:string,stillCurrent:()=>boolean=()=>true,explicit=false):Promise<string|null>{
+ if(!userId||auth.currentUser?.uid!==userId||!stillCurrent()||(!explicit&&['disabled','unknown'].includes(readCustomerAlertPreference(userId))))return null;
+ const {capturePickupSession,customerPickupApi}=await import("../services/customerPickup");const ticket=capturePickupSession();
+ const device=customerAlertDeviceId(),installation=pickupPushInstallationId(userId);
+ if(!device||!installation)return null;
+ const current=()=>ticket.uid===userId&&ticket.current()&&stillCurrent()&&customerAlertDeviceId()?.id===device.id&&(explicit||!['disabled','unknown'].includes(readCustomerAlertPreference(userId)));
+ if(!current())return null;
+ // Do not even acquire/renew a provider token until the server has checked the durable opt-out.
+ let state:CustomerAlertState|null;try{state=parseCustomerAlertState(await customerPickupApi.customerAlertState(device,installation,current));}catch{return null;}
+ if(!state||!current())return null;
+ if(state.preference==='disabled'&&!explicit){saveCustomerAlertPreference(userId,'disabled');await clearCustomerPushBinding();return null;}
+ const token=await requestNotificationPermissionAndGetToken();if(!token||!current())return null;
+ return await syncPushTokenToSupabase(userId,token,current,explicit,{device,installation,state})&&current()?token:null;
 }

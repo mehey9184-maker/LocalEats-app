@@ -9,7 +9,7 @@ export interface MapLegendProps {
   shopCount?: number;
   riderCount?: number;
   onFocusCustomer?: () => void;
-  onFocusShop?: () => void;
+  onFocusShop?: (filter:"shop"|"closed_shop") => void;
   onFocusRider?: () => void;
   className?: string;
 }
@@ -62,13 +62,13 @@ export const MapLegend: React.FC<MapLegendProps> = ({
           <span className="absolute -bottom-0.5 w-1.5 h-1.5 bg-orange-600 rounded-full"></span>
         </div>
       ),
-      action: onFocusShop,
+      action: onFocusShop?()=>onFocusShop("shop"):undefined,
     },
     {
       id: 'closed_shop' as const,
-      title: 'Closed Kitchen',
+      title: 'Closed / Hours unknown',
       badge: 'Gray Pin',
-      desc: 'Muted Slate Pins — Vendors currently offline/closed',
+      desc: 'Gray pins — closed, offline or hours unavailable',
       color: 'bg-slate-500',
       borderColor: 'border-slate-400',
       lightBg: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300',
@@ -80,7 +80,7 @@ export const MapLegend: React.FC<MapLegendProps> = ({
           <span className="absolute -bottom-0.5 w-1.5 h-1.5 bg-slate-500 rounded-full"></span>
         </div>
       ),
-      action: onFocusShop,
+      action: onFocusShop?()=>onFocusShop("closed_shop"):undefined,
     },
     {
       id: 'rider' as const,

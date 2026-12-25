@@ -23,6 +23,8 @@ export function isRootAppWorker(worker: ServiceWorker | null | undefined, origin
 }
 
 export const CHECK_PAGE_BUILD="LOCALEATS_CHECK_PAGE_BUILD";
+export const RECOVERY_STATUS="LOCALEATS_RECOVERY_STATUS";
+export const ROLLBACK_PARAM="localeats-recovery";
 type ManifestAsset=string|{url:string};
 const validAsset=(value:unknown):value is string=>typeof value==="string" &&
  /^\/assets\/[A-Za-z0-9_./-]+\.(js|css)$/.test(value) && !value.includes("..");
@@ -71,25 +73,32 @@ function readPageBuild(worker:ServiceWorker,assets:readonly string[],timeoutMs:n
 }
 
 // New HTML can already be running when its root worker finishes installing.
-// Only a replacement worker that proves the running page is behind can ask
-// the user to reopen. No server requests, no automatic reload, no fake first-install prompt.
+// A controlling root worker must prove actual page mismatch, including when
+// it replaced its predecessor before this observer mounted. A first claim
+// after observing no controller stays quiet; no automatic reload.
 export function observeRootUpdate(
  container:Pick<ServiceWorkerContainer,"controller"|"addEventListener"|"removeEventListener">,
  origin:string,assets:readonly string[],onAvailability:(available:boolean)=>void,timeoutMs=1500,
 ):()=>void{
  let previous=container.controller,generation=0,active=true;
+ const check=(worker:ServiceWorker|null)=>{
+  const ticket=++generation;
+  onAvailability(false);
+  if(!worker||!isRootAppWorker(worker,origin)||!validBuild(assets))return;
+  void readPageBuild(worker,assets,timeoutMs).then(current=>{
+   if(active&&generation===ticket&&container.controller===worker&&current===false)onAvailability(true);
+  });
+ };
  const changed=()=>{
   const next=container.controller;
   if(next===previous)return;
   const replaced=previous&&isRootAppWorker(previous,origin)&&isRootAppWorker(next,origin);
-  previous=next;const ticket=++generation;
-  onAvailability(false);
-  if(!replaced||!next||!validBuild(assets))return;
-  void readPageBuild(next,assets,timeoutMs).then(current=>{
-   if(active&&generation===ticket&&container.controller===next&&current===false)onAvailability(true);
-  });
+  previous=next;
+  if(replaced)check(next);else{generation++;onAvailability(false);}
  };
  container.addEventListener("controllerchange",changed);
+ // Already-controlled page: compare its actual entry files promptly.
+ if(isRootAppWorker(previous,origin))check(previous);
  return()=>{active=false;generation++;container.removeEventListener("controllerchange",changed);};
 }
 

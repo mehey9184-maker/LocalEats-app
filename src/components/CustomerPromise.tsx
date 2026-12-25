@@ -3,7 +3,7 @@ import { ChevronRight, Clock3, HeartHandshake, ShieldCheck, Compass } from "luci
 export const CUSTOMER_PROMISE_TAGLINE = "Good food. Closer to home.";
 export const CUSTOMER_PROMISE_MISSION = "LocalEats exists to make local food easier to find and help independent businesses grow.";
 const promises = [
-  { Icon: Clock3, title: "Your time matters.", detail: "Simple ordering, clear prices and useful updates." },
+  { Icon: Clock3, title: "Your time matters.", detail: "Clear prices and useful updates; simple pickup when ordering is available." },
   { Icon: Compass, title: "Your choice matters.", detail: "Discover local businesses without unnecessary distractions." },
   { Icon: ShieldCheck, title: "Your privacy matters.", detail: "We explain why information is needed and give you control over optional preferences." },
   { Icon: HeartHandshake, title: "Your community matters.", detail: "Every order supports a local business." },

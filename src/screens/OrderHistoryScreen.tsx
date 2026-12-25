@@ -1,11 +1,11 @@
 import {ScreenSkeleton} from "../components/ScreenSkeleton";
 import { ArrowLeft, ShoppingBag, Clock, Receipt, PackageCheck, MapPin, ChevronRight } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Shop } from "../types";
 import { pickupStatus, type PickupOrder, type PickupOrderDetail, type PickupHistoryBefore, type PickupHistoryPage } from "../pickup/client";
 import { readPickupWithDeadline } from "../services/pickupRead";
 import { PickupOrderTabs } from "../components/PickupOrderTabs";
-import { historyPickups,isAcknowledgedReady,isFinishedPickup } from "../services/pickupOrderViews";
+import { historyPickups,isAcknowledgedReady,isFinishedPickup,readableHistoryItems,retainOlderHistoryOnArrival } from "../services/pickupOrderViews";
 import { requireRealLocation } from "../services/pickupMapping";
 import { pickupReceipt, type PickupReceipt } from "../services/pickupReceipt";
 
@@ -90,6 +90,21 @@ function PickupReceiptPanel({ order, readOrder }: { order: PickupOrder; readOrde
   );
 }
 
+function PickupClosureReason({order,readOrder}:{order:PickupOrder;readOrder:ReadOrder}){
+ const [result,setResult]=useState<string|null>(null),[busy,setBusy]=useState(false);
+ const request=useRef<AbortController|null>(null);
+ useEffect(()=>()=>request.current?.abort(),[]);
+ const read=async()=>{if(request.current)return;const controller=new AbortController();request.current=controller;setBusy(true);
+ try{const detail=await readPickupWithDeadline(signal=>readOrder(order.id,signal),{signal:controller.signal});
+ const verified=detail.order;
+ if(!verified||verified.id!==order.id||verified.user_id!==order.user_id||verified.shop_id!==order.shop_id||verified.revision!==order.revision||verified.status!=="cancelled"||verified.delivery_type!=="collection")throw Error("Unverified closure");
+ const events=(detail.events??[]).filter(event=>event.revision===order.revision);
+ if(!controller.signal.aborted){const label=pickupStatus(verified,events);setResult(label==="Pickup closed"?"Closure reason unavailable":label);}
+ }catch{if(!controller.signal.aborted)setResult("Closure reason unavailable");}
+ finally{request.current=null;if(!controller.signal.aborted)setBusy(false);}};
+ return <div className="text-xs"><button type="button" disabled={busy} onClick={()=>void read()} className="min-h-11 font-semibold text-orange-700 dark:text-orange-300 underline disabled:opacity-50">{busy?"Checking…":result?"Check reason again":"Check closure reason"}</button>{result&&<p role="status">{result}</p>}</div>;
+}
+
 interface OrderHistoryScreenProps {
   signedIn: boolean;
   orders: PickupOrder[] | null;
@@ -107,10 +122,11 @@ interface OrderHistoryScreenProps {
   onTracking?: () => void;
   onViewPickup?: (id:string) => void;
   isReadyAcknowledged?: (id:string) => boolean;
+  activePickupIds?: readonly string[];
 }
 
 export function OrderHistoryScreen({
-  signedIn, orders, error, refreshing, shops, readOrder, readOlder, historyCursor, onBack, onRetry, onSignIn, onBrowse, onStoreInfo, onTracking, onViewPickup,isReadyAcknowledged,
+  signedIn, orders, error, refreshing, shops, readOrder, readOlder, historyCursor, onBack, onRetry, onSignIn, onBrowse, onStoreInfo, onTracking, onViewPickup,isReadyAcknowledged,activePickupIds=[],
 }: OrderHistoryScreenProps) {
   const initialBefore = historyCursor ?? ((orders?.length ?? 0) >= 50 ? orders?.at(-1) : undefined);
   const anchor = signedIn
@@ -119,17 +135,28 @@ export function OrderHistoryScreen({
   const scope = useRef(anchor);
   scope.current = anchor;
   const pendingPage = useRef<AbortController | null>(null);
+  const previousWindow=useRef<{anchor:string;rows:PickupOrder[];cursor?:PickupHistoryBefore&{user_id:string}}|null>(null);
   const [older, setOlder] = useState<{anchor:string;rows:PickupOrder[];more:boolean;busy:boolean;failed:boolean}>({
     anchor:"",rows:[],more:true,busy:false,failed:false,
   });
-  useEffect(() => {
-    pendingPage.current?.abort();
-    pendingPage.current = null;
-    return () => pendingPage.current?.abort();
-  }, [anchor]);
+  useLayoutEffect(() => {
+    const previous=previousWindow.current;
+    previousWindow.current={anchor,rows:orders??[],cursor:initialBefore};
+    if(previous?.anchor===anchor)return;
+    pendingPage.current?.abort();pendingPage.current=null;
+    const uid=initialBefore?.user_id;
+    if(previous&&uid&&previous.cursor?.user_id===uid&&previous.rows.at(-1)?.id===previous.cursor.id&&orders?.at(-1)?.id===initialBefore?.id){
+      setOlder(state=>{
+        if(state.anchor!==previous.anchor)return state;
+        const retained=retainOlderHistoryOnArrival(previous.rows,orders,state.rows,uid);
+        return retained?{anchor,rows:retained,more:state.more,busy:false,failed:false}:state;
+      });
+    }
+  }, [anchor,orders,initialBefore]);
+  useEffect(()=>()=>pendingPage.current?.abort(),[]);
   const extra = older.anchor === anchor ? older.rows : [];
   const history = [...(orders ?? []), ...extra]; // raw cursor and deduplication, not filtered UI
-  const displayedHistory=historyPickups(orders,extra);
+  const displayedHistory=historyPickups(orders,extra).filter(order=>!activePickupIds.includes(order.id));
   const loadingOlder = older.anchor === anchor && older.busy;
   const failedOlder = older.anchor === anchor && older.failed;
   const hasOlder = older.anchor === anchor ? older.more : Boolean(initialBefore);
@@ -269,16 +296,10 @@ export function OrderHistoryScreen({
                 </div>
                 {acknowledged&&<p className="text-xs text-slate-600 dark:text-slate-300">Older pickup. Reminder hidden on this device; collection not confirmed.</p>}
 
-                {order.items && Array.isArray(order.items) && (
-                  <div className="text-[14px] [overflow-wrap:anywhere] leading-relaxed text-slate-700 dark:text-slate-200">
-                    {order.items.map((it: any, idx: number) => (
-                      <span key={idx}>
-                        {it.quantity || 1}x {it.name || "Menu item"}
-                        {idx < order.items.length - 1 ? ", " : ""}
-                      </span>
-                    ))}
-                  </div>
-                )}
+                <div className="text-[14px] [overflow-wrap:anywhere] leading-relaxed text-slate-700 dark:text-slate-200">
+                  {readableHistoryItems(order.items)?.join(", ")??"Item details unavailable"}
+                </div>
+                {order.status==="cancelled"&&<PickupClosureReason key={JSON.stringify([order.id,order.user_id,order.revision])} order={order} readOrder={readOrder}/> }
 
                 {order.status === "collected" && order.delivery_type === "collection" && (
                   <PickupReceiptPanel key={JSON.stringify([order.id, order.user_id, order.shop_id, order.revision])}

@@ -1,3 +1,4 @@
+import {withSessionDeadline} from "../services/startupSafety";
 
 import { auth } from "./firebase";
 import { 
@@ -123,10 +124,16 @@ export const supabase: any = {
         const session = await formatSession(userCredential.user);
         return { data: { session, user: session.user }, error: null };
       } catch (e) {
-        let msg = "Invalid email or password";
-        if (e.code === 'auth/user-not-found') msg = "Invalid login credentials";
-        if (e.code === 'auth/wrong-password') msg = "Invalid login credentials";
-        return { data: { session: null, user: null }, error: { message: msg } };
+        // Keep only allowlisted categories; never expose provider internals or
+        // identify whether a particular email exists.
+        const failure = e?.code === "auth/network-request-failed"
+          ? { code: "AUTH_NETWORK", message: "Unable to connect to the sign-in service." }
+          : e?.code === "auth/too-many-requests"
+          ? { code: "AUTH_RATE_LIMITED", message: "Too many requests. Please wait before trying again." }
+          : ["auth/invalid-credential","auth/user-not-found","auth/wrong-password","auth/user-disabled","auth/invalid-email"].includes(e?.code)
+          ? { code: "AUTH_INVALID_CREDENTIALS", message: "Invalid login credentials" }
+          : { code: "AUTH_UNAVAILABLE", message: "Sign-in is currently unavailable." };
+        return { data: { session: null, user: null }, error: failure };
       }
     },
     signInWithOAuth: async ({ provider }) => {
@@ -159,10 +166,15 @@ export const supabase: any = {
     },
     updateUser: async ({ password }) => {
       try {
-        if (auth.currentUser && password) {
-          await updatePassword(auth.currentUser, password);
+        if (!auth.currentUser || !password) {
+          return { data: null, error: { message: "Password update requires a valid signed-in account." } };
         }
-        return { data: { user: auth.currentUser }, error: null };
+        const account = auth.currentUser;
+        await updatePassword(account, password);
+        if (auth.currentUser !== account) {
+          return { data: null, error: { message: "Your session changed. Sign in again." } };
+        }
+        return { data: { user: account }, error: null };
       } catch (e) {
         return { data: null, error: { message: e.message } };
       }
@@ -187,8 +199,10 @@ export const supabase: any = {
       authStateListeners.push(listener);
       // Do not emit a misleading INITIAL_SESSION(null) while Firebase is still
       // restoring a valid user from persistence. Respect unsubscribed listeners.
-      void auth.authStateReady().then(() => formatSession(auth.currentUser)).then(session => {
-        if (active) listener('INITIAL_SESSION', session);
+      void auth.authStateReady().then(async () => {
+        const account=auth.currentUser;
+        const session=await formatSession(account);
+        if (active && auth.currentUser===account) listener('INITIAL_SESSION', session);
       }).catch(() => {
         // The App handles restoration failures without treating them as logout.
       });
@@ -214,5 +228,5 @@ export function getFreshChannel(channelName) {
 }
 
 export async function getResilientSession(timeoutMs = 3000) {
-  return supabase.auth.getSession();
+  return withSessionDeadline(supabase.auth.getSession(), timeoutMs);
 }

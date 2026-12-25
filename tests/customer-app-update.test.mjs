@@ -3,20 +3,16 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const sw=readFileSync('src/sw.ts','utf8');
 const app=readFileSync('src/App.tsx','utf8');
-test('Customer navigation revalidates HTML ahead of Workbox cache; API requests stay outside shell',async()=>{
- assert.match(sw,/registerRoute\(/);
- assert.ok(sw.indexOf('registerRoute(')<sw.indexOf('registerRoute(new PrecacheRoute(precache))'));
+test('Customer navigation serves a verified static release; API requests stay outside shell',()=>{
  assert.equal((sw.match(/self\.__WB_MANIFEST/g)||[]).length,1,'Workbox injection point is unique');
- assert.match(sw,/request\.mode === 'navigate'/);
- assert.match(sw,/url\.pathname === '\/' \|\| url\.pathname === '\/index\.html'/);
- const {freshAppShell}=await import('../src/services/appUpdate.ts');
- const request=new Request('https://customer.example/');
- const latest=new Response('fresh'),offline=new Response('cached'),forbidden=new Response('forbidden',{status:403});
- let reads=0;
- assert.equal(await freshAppShell(request,async(req,init)=>{assert.equal(req,request);assert.equal(init.cache,'no-cache');return latest},async()=>{reads++;return offline}),latest);
- assert.equal(reads,0);
- assert.equal(await freshAppShell(request,async()=>{throw Error('offline')},async()=>offline),offline);
- assert.equal(await freshAppShell(request,async()=>forbidden,async()=>offline),forbidden);
+ assert.match(sw,/request.method!=="GET"\|\|url.origin!==self.location.origin/);
+ assert.match(sw,/request.mode==="navigate"&&\(url.pathname==="\/"\|\|url.pathname==="\/index.html"\)/);
+ assert.match(sw,/event.respondWith\(staticRelease.navigate\(request\)\)/);
+ assert.match(sw,/immutableStaticPath\(url.pathname\)/);
+ const store=readFileSync('src/services/staticReleaseRecovery.ts','utf8');
+ assert.match(store,/await healthy\(selected\)/);
+ assert.match(store,/response.redirected/);
+ assert.match(store,/return unavailable\(previous,/);
 });
 test('one native install manifest uses real square icons and stable root identity',()=>{
  const doc=readFileSync('index.html','utf8');
@@ -45,9 +41,11 @@ test('only a root worker replacement offers update; never reload automatically',
  assert.match(readFileSync('src/components/WidgetErrorBoundary.tsx','utf8'),/isChunkLoadError/);
 });
 
-test('root worker gates skipWaiting on successful precache and local verification',()=>{
- assert.match(sw,/installVerifiedApp\([\s\S]*?precache\.install\(event\)[\s\S]*?verifyPrecachedAssets[\s\S]*?self\.skipWaiting\(\)/);
- assert.match(sw,/precache\.activate\(event\)\.then\(\(\)=>self\.clients\.claim\(\)\)/);
+test('root worker gates skipWaiting on successful isolated install and verification',()=>{
+ assert.match(sw,/staticRelease.install\(\).then\(\(\)=>self.skipWaiting\(\)\)/);
+ assert.match(sw,/staticRelease.activate\(\).then\(\(\)=>self.clients.claim\(\)\)/);
+ const store=readFileSync('src/services/staticReleaseRecovery.ts','utf8');
+ assert.match(store,/await verify\(record\);signal.throwIfAborted\(\)/);
 });
 test("same document build never offers another update after root worker replacement",async()=>{
  const {observeRootUpdate,CHECK_PAGE_BUILD}=await import('../src/services/appUpdate.ts');

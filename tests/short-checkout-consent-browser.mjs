@@ -6,12 +6,12 @@ try{await server.listen();b=await chromium.launch({headless:true,...(process.env
  await p.getByRole('button',{name:/View cart/}).click();await p.getByRole('dialog',{name:'Your cart'}).waitFor();await p.getByRole('button',{name:/Proceed to Checkout/}).click();
  const review=p.getByRole('button',{name:'Review order',exact:true});await review.waitFor();assert.equal(await p.getByRole("progressbar",{name:"Order progress"}).getAttribute("aria-valuenow"),"2");
  assert.ok(await p.getByLabel('Cash',{exact:true}).isVisible());assert.equal(await p.getByText('Enter Credit / Debit Card Payment Details').count(),0);
- await p.getByLabel('Card',{exact:true}).check();await review.click();
+ await p.getByLabel('Physical card machine',{exact:true}).check();await review.click();
  await p.getByText('Checking pickup price…',{exact:true}).first().waitFor();
  const place=p.getByRole('button',{name:/Place order · R 25\.00/i});await place.waitFor();assert.equal(await p.getByRole("progressbar",{name:"Order progress"}).getAttribute("aria-valuenow"),"3");assert.ok(await place.isEnabled());assert.equal(await p.getByText('I agree to the quoted total.').count(),0);
  await place.click();await p.getByText('Placing pickup order…',{exact:true}).first().waitFor();
  await p.getByRole('heading',{name:'Order sent',exact:true}).waitFor();assert.equal(await p.locator('dialog:modal').count(),1);assert.equal(await p.getByRole('progressbar',{name:'Order progress'}).getAttribute('aria-valuenow'),'4');assert.match(await p.locator('dialog:modal').innerText(),/Order #demo-ord/);
- await p.getByRole('heading',{name:/Example order sent/}).waitFor();assert.match(await p.getByRole('status').innerText(),/Order sent to My-Kota/);
+ await p.getByRole('button',{name:'Back to Home',exact:true}).click();await p.getByRole('heading',{name:/Example order sent/}).waitFor();assert.match(await p.getByRole('status').innerText(),/Order sent to My-Kota/);
  await p.getByRole('button',{name:'Privacy & cookies',exact:true}).click();
  await p.locator('#popia-legal-bar').getByRole('button',{name:'Accept',exact:true}).click();
  await p.locator('#cookie-consent-banner').getByRole('button',{name:'Accept All',exact:true}).click();
@@ -30,8 +30,8 @@ try{await server.listen();b=await chromium.launch({headless:true,...(process.env
  for(const scenario of ['paused','ineligible']){
   await p.goto('http://127.0.0.1:'+server.httpServer.address().port+'/tests/short-checkout-consent-fixture.html?scenario='+scenario);
   await p.getByRole('button',{name:/View cart/}).click();await p.getByRole('button',{name:/Proceed to Checkout/}).click();
-  await p.getByLabel('Cash',{exact:true}).check();await p.getByRole('button',{name:'Review order',exact:true}).click();
-  const unavailable=p.getByRole('button',{name:'Ordering unavailable',exact:true});
+  await p.getByLabel('Cash',{exact:true}).check();await p.getByRole('button',{name:scenario==='paused'?'Check pickup price':'Review order',exact:true}).click();
+  const unavailable=p.getByRole('button',{name:scenario==='paused'?'Price checked · ordering paused':'Ordering unavailable',exact:true});
   await unavailable.waitFor();assert.equal(await unavailable.isEnabled(),false);
   assert.equal(await p.getByRole('button',{name:/Place order/}).count(),0);
   assert.equal(await p.getByRole('heading',{name:'Order sent',exact:true}).count(),0);

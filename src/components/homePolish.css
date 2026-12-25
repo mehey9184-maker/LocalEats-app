@@ -46,15 +46,19 @@
 .le-home-polish .le-home-content main [role="button"]:has(h4)>div:first-child>div.absolute.top-3.left-3{left:10px}
 .le-home-polish .le-home-content main [role="button"]:has(h4)>div:nth-child(2)>div:last-child p,.le-home-polish .le-home-content main [role="button"]:has(h4)>div:nth-child(2)>div:last-child span{font-weight:500;line-height:1.5}
 html:has(#persistent-bottom-navigation){scrollbar-gutter:stable}
-#persistent-bottom-navigation{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));max-width:440px;background:#fff;border:1px solid #d9e0e8;border-radius:var(--le-nav-radius);padding:4px 5px;box-shadow:0 4px 18px #0f172a15;backdrop-filter:none}
+#persistent-bottom-navigation{--le-nav-inset-block:4px;--le-nav-inset-inline:5px;position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));max-width:440px;background:#fff;border:1px solid #d9e0e8;border-radius:var(--le-nav-radius);padding:4px 5px;box-shadow:0 4px 18px #0f172a15;backdrop-filter:none}
 .dark #persistent-bottom-navigation{background:#111827;border-color:#334155}
-#persistent-bottom-navigation button{min-width:0;min-height:58px;position:relative;gap:1px;color:#64748b;border-radius:var(--le-nav-item-radius)}
+#persistent-bottom-navigation button{min-width:0;min-height:58px;position:relative;z-index:1;gap:1px;color:#64748b;border-radius:var(--le-nav-item-radius)}
 .dark #persistent-bottom-navigation button{color:#cbd5e1}
 #persistent-bottom-navigation button>span{font-size:11px;font-weight:600;letter-spacing:0}
-#persistent-bottom-navigation button[aria-current=page]{color:#c2410c;background:#fff3e9}
-.dark #persistent-bottom-navigation button[aria-current=page]{color:#fdba74;background:#431407}
+#persistent-bottom-navigation button[aria-current=page]{color:#c2410c;background:transparent}
+.dark #persistent-bottom-navigation button[aria-current=page]{color:#fdba74;background:transparent}
 #persistent-bottom-navigation button[aria-current=page]>span{font-weight:750}
-#persistent-bottom-navigation button[aria-current=page]::before{content:"";position:absolute;top:3px;left:calc(50% - 11px);width:22px;height:3px;border-radius:3px;background:#f97316}
+.le-nav-indicator-track{position:absolute;inset:var(--le-nav-inset-block) var(--le-nav-inset-inline);pointer-events:none;z-index:0}
+.le-nav-indicator{position:absolute;width:20%;height:100%;left:0;top:0;border-radius:var(--le-nav-item-radius);background:#fff3e9;transform:translateX(var(--le-nav-offset));opacity:1;transition:transform 240ms cubic-bezier(.22,1,.36,1),opacity 140ms ease}
+.dark .le-nav-indicator{background:#431407}
+.le-nav-indicator[data-visible=false]{opacity:0}
+.le-nav-indicator::before{content:"";position:absolute;top:3px;left:calc(50% - 11px);width:22px;height:3px;border-radius:3px;background:#f97316}
 #persistent-bottom-navigation button[aria-current=page]>div{background:transparent}
 .le-home-polish [data-home-pickup-tracker="true"][data-cart-present="false"]{bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 
@@ -65,7 +69,7 @@ html:has(#persistent-bottom-navigation){scrollbar-gutter:stable}
  .le-home-polish .le-home-content>main{padding-left:14px;padding-right:14px}
  .le-home-polish .le-home-content main:has(#tour-pickup-details) h2{font-size:25px}
  #persistent-bottom-navigation button>span{font-size:11px}
- #persistent-bottom-navigation{padding:3px 4px}
+ #persistent-bottom-navigation{--le-nav-inset-block:3px;--le-nav-inset-inline:4px;padding:3px 4px}
 }
 @media(prefers-reduced-motion:reduce){.le-home-polish #home-sticky-header,#persistent-bottom-navigation *{animation:none!important;transition:none!important}}
 
@@ -91,3 +95,8 @@ html:has(#persistent-bottom-navigation){scrollbar-gutter:stable}
 
 /* Guide occupies the reserved route footer rather than covering content or adding a second blank footer. */
 .le-home-polish:has([data-home-pickup-tracker="true"]) .le-app-guide-footer{padding-bottom:calc(180px + env(safe-area-inset-bottom,0px))}
+
+/* Motion changes visuals only: no document resize, no delayed navigation, no animation loop. */
+.le-search-motion{transform:translateY(-50%) scaleX(.82);transform-origin:right center;opacity:0;transition:transform 240ms cubic-bezier(.22,1,.36,1),opacity 180ms ease}
+.le-search-motion[data-open=true]{transform:translateY(-50%) scaleX(1);opacity:1}
+@media(prefers-reduced-motion:reduce){.le-nav-indicator,.le-search-motion{transition:none!important}}

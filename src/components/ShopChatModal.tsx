@@ -36,6 +36,8 @@ export function ShopChatModal({ isOpen, onClose, shop }: ShopChatModalProps) {
 
   // Initialize chat with warm welcome message when opened
   useEffect(() => {
+    setInputText("");
+    setIsTyping(false);
     if (isOpen) {
       const initialMessage: Message = {
         id: "msg-welcome",
@@ -55,69 +57,16 @@ export function ShopChatModal({ isOpen, onClose, shop }: ShopChatModalProps) {
 
   const generateShopReply = (query: string) => menuHelpReply(query, shop);
 
-  const handleSendMessage = async (textToSend?: string) => {
-    const text = (textToSend || inputText).trim();
-    if (!text) return;
-
-    if (!textToSend) setInputText("");
-
-    const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-
-    const userMsg: Message = {
-      id: `user-${Date.now()}`,
-      sender: "user",
-      text,
-      time: now,
-    };
-
-    const currentHistory = [...messages, userMsg];
-    setMessages(currentHistory);
-    if (typeof navigator !== "undefined" && "vibrate" in navigator) {
-      navigator.vibrate(10);
-    }
-
-    setIsTyping(true);
-
-    try {
-      const response = await fetch("/api/shop-chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          shop,
-          messages: currentHistory,
-          userQuery: text,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error("API request failed");
-      }
-
-      const data = await response.json();
-      const replyText = typeof data.reply === 'string' && data.reply.trim() ? data.reply : generateShopReply(text);
-
-      const shopMsg: Message = {
-        id: `shop-${Date.now()}`,
-        sender: "shop",
-        text: replyText,
-        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-      };
-      setMessages((prev) => [...prev, shopMsg]);
-      try { audioHelper.play("alert"); } catch { /* ignore */ }
-    } catch (err) {
-      // Fallback if offline or server endpoint unavailable
-      const replyText = generateShopReply(text);
-      const shopMsg: Message = {
-        id: `shop-${Date.now()}`,
-        sender: "shop",
-        text: replyText,
-        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-      };
-      setMessages((prev) => [...prev, shopMsg]);
-      try { audioHelper.play("alert"); } catch { /* ignore */ }
-    } finally {
-      setIsTyping(false);
-    }
+  // These are deterministic public menu FAQs, not a live merchant conversation.
+  // Avoid sending shop data or customer text to an external model or waiting on network.
+  const handleSendMessage = (textToSend?:string) => {
+    const text=(textToSend||inputText).trim().slice(0,1000);
+    if(!text||!isOpen)return;
+    if(!textToSend)setInputText("");
+    const time=new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
+    const id=crypto.randomUUID();
+    const reply=generateShopReply(text);
+    setMessages(previous=>[...previous.slice(-22),{id:"user-"+id,sender:"user",text,time},{id:"guide-"+id,sender:"shop",text:reply,time}]);
   };
 
   return (
@@ -246,7 +195,8 @@ export function ShopChatModal({ isOpen, onClose, shop }: ShopChatModalProps) {
               <input
                 type="text"
                 value={inputText}
-                onChange={(e) => setInputText(e.target.value)}
+                maxLength={1000}
+                 onChange={(e) => setInputText(e.target.value)}
                 placeholder="Ask the automated menu guide..."
                 className="flex-1 bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-orange-500 rounded-full px-4 py-2.5 text-xs font-medium focus:outline-none text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-all"
               />

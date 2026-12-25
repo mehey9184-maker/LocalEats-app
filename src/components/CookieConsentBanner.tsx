@@ -5,7 +5,7 @@ import { Cookie, ShieldCheck, Settings, Check, X, Info, Lock } from "lucide-reac
 export interface CookiePreferences {
   essential: boolean; // Always true
   analytics: boolean; // Usage & performance metrics
-  persistence: boolean; // Saved addresses, cart recovery & session state
+  persistence: boolean; // Optional on-device basket recovery
   personalization: boolean; // Recommended local food & shops
 }
 
@@ -19,6 +19,7 @@ const DEFAULT_PREFERENCES: CookiePreferences = {
 export const CookieConsentBanner = ({enabled=true,onDismiss}:{enabled?:boolean;onDismiss?:()=>void}) => {
   const [isVisible, setIsVisible] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [saveError,setSaveError]=useState("");
   const [preferences, setPreferences] = useState<CookiePreferences>(DEFAULT_PREFERENCES);
 
   useEffect(() => {
@@ -43,7 +44,7 @@ export const CookieConsentBanner = ({enabled=true,onDismiss}:{enabled?:boolean;o
     }
   }, [enabled,onDismiss]);
   useEffect(()=>{
-    const open=()=>{try{const raw=localStorage.getItem("localeats_cookie_preferences");if(raw){const parsed=JSON.parse(raw);if(parsed?.essential===true&&["analytics","persistence","personalization"].every(k=>typeof parsed[k]==="boolean"))setPreferences(parsed);}}catch{}setShowSettingsModal(true);};
+    const open=()=>{setSaveError("");try{const raw=localStorage.getItem("localeats_cookie_preferences");if(raw){const parsed=JSON.parse(raw);if(parsed?.essential===true&&["analytics","persistence","personalization"].every(k=>typeof parsed[k]==="boolean"))setPreferences(parsed);}}catch{}setShowSettingsModal(true);};
     window.addEventListener("localeats_open_cookie_preferences",open);
     return()=>window.removeEventListener("localeats_open_cookie_preferences",open);
   },[]);
@@ -52,12 +53,13 @@ export const CookieConsentBanner = ({enabled=true,onDismiss}:{enabled?:boolean;o
     try {
       localStorage.setItem("localeats_cookie_preferences", JSON.stringify({...prefs,version:1}));
       setPreferences(prefs);
+      setSaveError("");
       setIsVisible(false);
       setShowSettingsModal(false);
       window.dispatchEvent(new Event(ENTRY_CHANGED));
       onDismiss?.();
     } catch (e) {
-      console.warn("Could not save cookie preferences:", e);
+      setSaveError("Your choices were not saved. Try again when browser storage is available.");
     }
   };
 
@@ -113,6 +115,7 @@ export const CookieConsentBanner = ({enabled=true,onDismiss}:{enabled?:boolean;o
             </div>
           </div>
 
+          {saveError&&<p role="alert" className="mt-2 text-xs text-red-200">{saveError}</p>}
           <div className="mt-4 grid grid-cols-2 gap-2">
             <button
               type="button"
@@ -160,7 +163,7 @@ export const CookieConsentBanner = ({enabled=true,onDismiss}:{enabled?:boolean;o
               </div>
               <button
                 type="button"
-                onClick={() => setShowSettingsModal(false)}
+                onClick={() => {setSaveError("");setShowSettingsModal(false);}}
                 aria-label="Close cookie options"
                 className="min-h-[44px] min-w-[44px] grid place-items-center rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
               >
@@ -198,7 +201,7 @@ export const CookieConsentBanner = ({enabled=true,onDismiss}:{enabled?:boolean;o
                     <span className="text-[14px] font-semibold">Remember your cart</span>
                   </div>
                   <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
-                    Keep your basket and saved location on this device.
+                    Keep your basket on this device between visits.
                   </p>
                 </div>
                 <input
@@ -251,6 +254,7 @@ export const CookieConsentBanner = ({enabled=true,onDismiss}:{enabled?:boolean;o
               </label>
             </div>
 
+            {saveError&&<p role="alert" className="text-xs font-semibold text-red-700 dark:text-red-300">{saveError}</p>}
             <div className="shrink-0 pt-2 flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
               <button
                 type="button"

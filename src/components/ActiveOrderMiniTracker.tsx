@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Bike, Utensils, Package, ChevronRight, X, Sparkles, Clock } from "lucide-react";
 import { Order, Shop, Screen } from "../types";
+import {isFinishedPickup} from "../services/pickupOrderViews";
 
 interface ActiveOrderMiniTrackerProps {
   orders: Order[];
@@ -10,6 +11,8 @@ interface ActiveOrderMiniTrackerProps {
   onOpenTracking: (orderId?: string) => void;
   triggerHaptic?: (intensity?: number) => void;
   hasCart?: boolean;
+  statusStale?: boolean;
+  statusIncomplete?:boolean;
   isReadyAcknowledged?: (orderId: string) => boolean;
 }
 
@@ -20,6 +23,8 @@ export const ActiveOrderMiniTracker: React.FC<ActiveOrderMiniTrackerProps> = ({
   onOpenTracking,
   triggerHaptic,
   hasCart = false,
+  statusStale = false,
+  statusIncomplete=false,
   isReadyAcknowledged,
 }) => {
   const [minimized, setMinimized] = useState(false);
@@ -58,11 +63,7 @@ export const ActiveOrderMiniTracker: React.FC<ActiveOrderMiniTrackerProps> = ({
     return (
       o.delivery_type === "collection" &&
       !((s === "ready_for_pickup" || s === "ready") && isReadyAcknowledged?.(String(o.id))) &&
-      s !== "collected" &&
-      s !== "completed" &&
-      s !== "delivered" &&
-      s !== "cancelled" &&
-      s !== "declined"
+      !isFinishedPickup({status:s})
     );
   });
 
@@ -140,7 +141,7 @@ export const ActiveOrderMiniTracker: React.FC<ActiveOrderMiniTrackerProps> = ({
 
               <span className="relative inline-flex rounded-full h-2 w-2 bg-orange-500"></span>
             </span>
-            <span>Track order</span>
+            <span>{statusStale ? "Status not current" : statusIncomplete ? "Check pickups" : "Track order"}</span>
             <ChevronRight className="w-3.5 h-3.5 opacity-60" />
           </motion.button>
         ) : (
@@ -176,8 +177,10 @@ export const ActiveOrderMiniTracker: React.FC<ActiveOrderMiniTrackerProps> = ({
 
                 </div>
                 <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 [overflow-wrap:anywhere]">
-                  {statusInfo.label} {orders.length>1&&<span>· #{String(activeOrder.id).slice(0,8)}</span>}
+                  {statusStale ? "Last known: " : ""}{statusInfo.label} {orders.length>1&&<span>· #{String(activeOrder.id).slice(0,8)}</span>}
                 </p>
+                {statusIncomplete&&!statusStale&&<p role="status" className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">All pickups not verified</p>}
+                {statusStale&&<p role="status" className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">Status not current</p>}
               </div>
             </div>
 

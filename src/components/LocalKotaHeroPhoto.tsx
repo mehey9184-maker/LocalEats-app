@@ -4,8 +4,9 @@ import {UtensilsCrossed, Sparkles} from "lucide-react";
 
 // Photo by Palesalepheana (2014), CC BY-SA 4.0, Wikimedia Commons.
 // Keep credit visible, and do not claim this is a photograph of a live shop.
-export const LOCAL_KOTA_PHOTO_URL =
-  "https://upload.wikimedia.org/wikipedia/commons/7/7f/Kota%2C_Bunnychow_sa.jpg";
+// Source: https://upload.wikimedia.org/wikipedia/commons/7/7f/Kota%2C_Bunnychow_sa.jpg
+// Local WebP conversion (unchanged 612×612 geometry); CC BY-SA 4.0 remains applicable.
+export const LOCAL_KOTA_PHOTO_URL = "/welcome-kota-v1.webp";
 export const LOCAL_KOTA_PHOTO_CREDIT =
   "https://commons.wikimedia.org/wiki/File:Kota,_Bunnychow_sa.jpg";
 
@@ -56,7 +57,7 @@ export function LocalKotaHeroPhoto() {
       className="underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">
       Palesalepheana / Wikimedia Commons
     </a>{" "}
-    · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer"
+    · WebP conversion · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer"
       className="underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">CC BY-SA 4.0</a>
    </figcaption>
   </figure>

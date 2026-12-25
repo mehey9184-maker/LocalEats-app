@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import {recordPrivacyAcknowledgement,ENTRY_CHANGED} from "../services/entryConsent";
 import {
   ShieldAlert,
   X,
@@ -16,10 +17,12 @@ import {
 interface PopiaLegalDrawerProps {
   onConsentChange?: (consented: boolean) => void;
   enabled?: boolean;
+  uid?:string;
 }
 
-export function PopiaLegalDrawer({ onConsentChange,enabled=true }: PopiaLegalDrawerProps) {
+export function PopiaLegalDrawer({ onConsentChange,enabled=true,uid }: PopiaLegalDrawerProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [saveError,setSaveError]=useState("");
   const [hasAcknowledged, setHasAcknowledged] = useState(false);
   const [activeSection, setActiveSection] = useState<"privacy" | "culture" | "rider" | "merchant" | "safeguards">("privacy");
 
@@ -36,21 +39,23 @@ export function PopiaLegalDrawer({ onConsentChange,enabled=true }: PopiaLegalDra
     }
   }, [onConsentChange]);
   useEffect(()=>{
-    const open=()=>setIsOpen(true);
+    const open=()=>{setSaveError("");setIsOpen(true);};
     window.addEventListener("localeats_open_privacy_notice",open);
     return()=>window.removeEventListener("localeats_open_privacy_notice",open);
   },[]);
 
   const handleAcknowledge = () => {
     try {
-      localStorage.setItem("localeats_popia_consent", "acknowledged:v1");
+      recordPrivacyAcknowledgement(localStorage,uid);
+      setSaveError("");
+      window.dispatchEvent(new Event(ENTRY_CHANGED));
       setHasAcknowledged(true);
       setIsOpen(false);
       if (onConsentChange) {
         onConsentChange(true);
       }
     } catch (e) {
-      console.warn("Could not save consent status:", e);
+      setSaveError("Could not remember your acknowledgment. Your choice was not saved. Try again when browser storage is available.");
     }
   };
 
@@ -62,6 +67,7 @@ export function PopiaLegalDrawer({ onConsentChange,enabled=true }: PopiaLegalDra
           id="popia-legal-bar"
           className="le-onboarding-steady le-polish-dialog le-polish-legal fixed bottom-0 left-0 right-0 z-[999] bg-slate-950/95 backdrop-blur-md text-slate-100 py-3.5 le-polish-inset text-sm flex flex-wrap items-center justify-between gap-3 border-t border-orange-500/20 select-none shadow-xl"
         >
+          {saveError&&<p role="alert" className="w-full text-sm text-red-200">{saveError}</p>}
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <span className="inline-flex items-center justify-center bg-orange-500/20 text-orange-400 p-1.5 rounded-full shrink-0">
               <ShieldCheck className="w-4 h-4" />
@@ -124,7 +130,7 @@ export function PopiaLegalDrawer({ onConsentChange,enabled=true }: PopiaLegalDra
               </div>
               <button
                 id="popia-close-btn"
-                onClick={() => setIsOpen(false)}
+                onClick={() => {setSaveError("");setIsOpen(false);}}
                 className="min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center text-slate-300 hover:text-white hover:bg-slate-800/60 transition-colors cursor-pointer border border-slate-500/10"
               >
                 <X className="w-5 h-5" />
@@ -163,6 +169,7 @@ export function PopiaLegalDrawer({ onConsentChange,enabled=true }: PopiaLegalDra
               {activeSection==="safeguards"&&<div><h3 className="font-bold text-slate-900 dark:text-white">Your choices</h3><p className="mt-2">Manage optional cookie preferences in Settings. Change location and notification permissions in your browser or device. Use Support to ask about your information.</p></div>}
             </div>
 
+            {saveError&&<p role="alert" className="px-4 py-2 text-xs font-semibold text-red-700 dark:text-red-300">{saveError}</p>}
             {/* Bottom Footer with High-Trust Actions */}
             <footer className="px-4 py-3 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row items-center justify-between gap-4 shrink-0">
               <div className="flex items-center gap-2.5">
@@ -176,7 +183,7 @@ export function PopiaLegalDrawer({ onConsentChange,enabled=true }: PopiaLegalDra
                 <button
                   id="popia-dismiss-btn"
                   type="button"
-                  onClick={() => setIsOpen(false)}
+                  onClick={() => {setSaveError("");setIsOpen(false);}}
                   className="flex-1 sm:flex-none px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-[11px] font-black uppercase tracking-wider rounded-2xl transition-all cursor-pointer text-center"
                 >
                   Dismiss

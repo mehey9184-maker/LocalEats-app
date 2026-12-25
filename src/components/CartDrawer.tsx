@@ -13,6 +13,7 @@ import {
   AlertCircle
 } from "lucide-react";
 import { BottomSheet } from "./BottomSheet";
+import {QuantityValue} from "./QuantityValue";
 import { CartItem, Shop } from "../types";
 import { BlurUpImage } from "./BlurUpImage";
 import { DEFAULT_MENU_IMAGE } from "../utils";
@@ -219,7 +220,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                             </button>
 
                             <span className="w-6 text-center text-sm tabular-nums font-semibold text-slate-900 dark:text-white">
-                              {item.quantity}
+                              <QuantityValue value={item.quantity}/>
                             </span>
 
                             <button
@@ -235,7 +236,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                                 );
                               }}
                               className="min-h-[44px] min-w-[44px] motion-safe:active:scale-[0.98] disabled:opacity-50 flex items-center justify-center rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-2xs hover:bg-orange-50 hover:text-orange-600 transition-colors cursor-pointer"
-                              disabled={item.quantity >= MAX_PICKUP_ITEM_QUANTITY}
+                              disabled={cart.filter(line=>line.id===item.id&&line.shopId===item.shopId).reduce((sum,line)=>sum+line.quantity,0) >= MAX_PICKUP_ITEM_QUANTITY}
                               aria-label={`Increase quantity of ${item.name}`}
                             >
                               <Plus className="w-3 h-3" />

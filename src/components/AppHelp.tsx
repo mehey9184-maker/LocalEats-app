@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState,useEffect,useRef,useId } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { HelpCircle, X, ChevronRight, Map, Bell, Star, Store, ShoppingBag, Bike, Clock, Sparkles, Volume2, VolumeX, Music, MessageCircle } from 'lucide-react';
 import { audioHelper, SoundType } from '../lib/audioHelper';
@@ -16,6 +16,26 @@ export function AppHelp({
   userProfile?: any;
 }) {
   const [isOpen, setIsOpen] = useState(false);
+  const dialogRef=useRef<HTMLDivElement>(null), titleId=useId();
+  useEffect(()=>{
+    if(!isOpen)return;
+    const previous=document.activeElement instanceof HTMLElement?document.activeElement:null;
+    const scrollbar=document.body.style.overflow;
+    document.body.style.overflow="hidden";
+    const focusable=()=>Array.from(dialogRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])')??[]).filter(el=>el.getClientRects().length>0);
+    focusable()[0]?.focus({preventScroll:true});
+    const keydown=(event:KeyboardEvent)=>{
+      if(event.key === "Escape"){event.preventDefault();setIsOpen(false);}
+      else if(event.key==="Tab"){
+        const items=focusable(),first=items[0],last=items.at(-1);
+        if(!first||!last){event.preventDefault();dialogRef.current?.focus();return;}
+        if(event.shiftKey&&(document.activeElement===first||!dialogRef.current?.contains(document.activeElement))){event.preventDefault();last.focus();}
+        else if(!event.shiftKey&&(document.activeElement===last||!dialogRef.current?.contains(document.activeElement))){event.preventDefault();first.focus();}
+      }
+    };
+    window.addEventListener("keydown",keydown);
+    return()=>{window.removeEventListener("keydown",keydown);document.body.style.overflow=scrollbar;if(previous?.isConnected)previous.focus({preventScroll:true});};
+  },[isOpen]);
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [, setMuteTrigger] = useState(false);
 
@@ -74,7 +94,7 @@ export function AppHelp({
                   onClick={() => setIsOpen(false)}
                   className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-0"
                 />
-            <motion.div
+            <motion.div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
               initial={{ opacity: 0, scale: 0.95, y: 15 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 15 }}
@@ -85,7 +105,7 @@ export function AppHelp({
                   <div className="bg-orange-100 dark:bg-orange-500/20 p-2 rounded-xl">
                     <HelpCircle className="w-5 h-5 text-orange-600 dark:text-orange-400" />
                   </div>
-                  <h2 className="text-xl font-black tracking-tight text-slate-900 dark:text-white">How it Works</h2>
+                  <h2 id={titleId} className="text-xl font-black tracking-tight text-slate-900 dark:text-white">How it Works</h2>
                 </div>
                 <button
                   onClick={() => setIsOpen(false)}

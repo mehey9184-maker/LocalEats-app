@@ -166,7 +166,7 @@ export function SetupPasswordScreen({
       </div>
      </form>
      <p className="mt-auto pt-5 text-center text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-      We may email you a verification link before you can sign in.
+      We may email you a verification link. You can browse after creating your account.
      </p>
     </div>
    </div>

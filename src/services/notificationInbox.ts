@@ -4,6 +4,7 @@ type Disposition="read"|"deleted";
 type StoragePort=Pick<Storage,"getItem"|"setItem">;
 const MAX_SEEN=500;
 const prefix="localeats-notification-seen-v1:";
+export const notificationLedgerKey=(uid:string)=>prefix+encodeURIComponent(uid);
 
 /** Store only device-local event IDs, never alert content or order/payment state. */
 export function createNotificationInbox(storage?:StoragePort){
@@ -11,7 +12,7 @@ export function createNotificationInbox(storage?:StoragePort){
  function ledger(uid:string){
   const cached=memory.get(uid)??new Map<string,Disposition>();
   try{
-   const raw=JSON.parse(storage?.getItem(prefix+encodeURIComponent(uid))??"[]");
+   const raw=JSON.parse(storage?.getItem(notificationLedgerKey(uid))??"[]");
    if(Array.isArray(raw))for(const entry of raw.slice(-MAX_SEEN)){
     if(!Array.isArray(entry)||typeof entry[0]!=="string"||!["read","deleted"].includes(entry[1]))continue;
     if(cached.get(entry[0])!=="deleted")cached.set(entry[0],entry[1]);
@@ -29,7 +30,7 @@ export function createNotificationInbox(storage?:StoragePort){
   }
   if(!changed)return;
   while(rows.size>MAX_SEEN){const first=rows.keys().next().value;if(first===undefined)break;rows.delete(first);}
-  try{storage?.setItem(prefix+encodeURIComponent(uid),JSON.stringify([...rows]));}catch{/* Keep this tab working. */}
+  try{storage?.setItem(notificationLedgerKey(uid),JSON.stringify([...rows]));}catch{/* Keep this tab working. */}
  }
  function reconcile(uid:string,events:AppNotification[]){
   if(!uid)return [];

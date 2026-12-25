@@ -10,7 +10,7 @@ import type {Shop} from "../types";
 type Point={lat:number;lng:number};
 export type NearbyCatalog = {shops: Shop[]; incomplete: boolean};
 type PublicSource={
-  shops:(point:Point)=>Promise<{shops?:Array<{id:string;menu_revision?:unknown}>}>;
+  shops:(point:Point)=>Promise<{shops?:Array<{id:string;menu_revision?:unknown}>;incompleteListing?:boolean}>;
   menu:(id:string,revision?:unknown)=>Promise<{menu_items?:unknown[]}>;
   priorityMenu?:(id:string,revision?:unknown)=>Promise<{menu_items?:unknown[]}>;
 };
@@ -37,6 +37,7 @@ export function createNearbyCatalogReader(
   const menuTimeoutMs=Math.max(1,settings.menuTimeoutMs ?? NEARBY_CATALOG_MENU_TIMEOUT_MS);
   const verified=new Map<string,{time:number;catalog:NearbyCatalog}>();
   const pending=new Map<string,Promise<NearbyCatalog>>();
+  const epochs=new Map<string,object>();
   // Overlapping same-location reloads share network requests *and* verified progress.
   const listeners=new Map<string,Set<(partial:NearbyCatalog)=>void>>();
 
@@ -52,11 +53,12 @@ export function createNearbyCatalogReader(
     // React effects, focus and manual refreshes may overlap. Coalesce without
     // showing a cached response whose freshness has expired.
     const inFlight=pending.get(key);
-    if(inFlight){
+    if(inFlight&&!options.force){
       if(options.onProgress)listeners.get(key)?.add(options.onProgress);
       return inFlight;
     }
     verified.delete(key);
+    const epoch={};epochs.set(key,epoch);
     const callbacks=new Set<(partial:NearbyCatalog)=>void>();
     if(options.onProgress)callbacks.add(options.onProgress);
     listeners.set(key,callbacks);
@@ -69,6 +71,7 @@ export function createNearbyCatalogReader(
       let next=0,validated=0;
       const worker=async()=>{
         while(true){
+          if(epochs.get(key)!==epoch)return;
           const index=next++;
           if(index>=catalog.shops.length)return;
           const shop=catalog.shops[index];
@@ -81,6 +84,7 @@ export function createNearbyCatalogReader(
                 timeout=setTimeout(()=>reject(new Error("Pickup menu timed out.")),menuTimeoutMs);
               }),
             ]);
+            if(epochs.get(key)!==epoch)return;
             if(!Array.isArray(menu?.menu_items))continue;
             const mapped=mapShop(shop,menu.menu_items);
             ready[index]=mapped;
@@ -105,11 +109,11 @@ export function createNearbyCatalogReader(
         ()=>worker(),
       ));
       const shops=ready.filter((shop):shop is Shop=>shop!==null);
-      const incomplete=shops.length!==catalog.shops.length;
-      if(incomplete && shops.length===0)
+      const incomplete=catalog.incompleteListing===true||shops.length!==catalog.shops.length;
+      if(incomplete && shops.length===0 && epochs.get(key)===epoch)
         throw new Error("Pickup menus could not be loaded. Please retry.");
       const result={shops,incomplete};
-      if(!incomplete){
+      if(!incomplete&&epochs.get(key)===epoch){
         verified.set(key,{time:now(),catalog:result});
         while(verified.size>MAX_LOCATIONS)verified.delete(verified.keys().next().value!);
       }
@@ -118,7 +122,7 @@ export function createNearbyCatalogReader(
     pending.set(key,task);
     try{return await task;}
     finally{
-      if(pending.get(key)===task){pending.delete(key);listeners.delete(key);}
+      if(pending.get(key)===task){pending.delete(key);listeners.delete(key);epochs.delete(key);}
     }
   };
 }

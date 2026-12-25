@@ -320,13 +320,16 @@ const LanguageContext = createContext<LanguageContextType | undefined>(undefined
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [language, setLanguageState] = useState<Language>(() => {
-    const saved = localStorage.getItem('app_language');
-    return (saved as Language) || 'en';
+    try {
+      const saved = localStorage.getItem('app_language');
+      if (saved && Object.hasOwn(translations.settings, saved)) return saved as Language;
+    } catch { /* Storage permission is optional for browsing. */ }
+    return 'en';
   });
 
   const setLanguage = (lang: Language) => {
     setLanguageState(lang);
-    localStorage.setItem('app_language', lang);
+    try { localStorage.setItem('app_language', lang); } catch { /* Keep the selected language for this session. */ }
   };
 
   const t = (key: string) => {

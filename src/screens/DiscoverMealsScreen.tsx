@@ -8,8 +8,8 @@ import {ScreenSkeleton} from "../components/ScreenSkeleton";
 import {BlurUpImage} from "../components/BlurUpImage";
 
 const PAGE_SIZE=12;
-interface Props {shops:Shop[];onHome:()=>void;onExplore:()=>void;onSelectShop:(id:string)=>void;onScanFlyer?:()=>void;isOnline:boolean;loadingShops:boolean;orderingEnabled?:boolean}
-export function DiscoverMealsScreen({shops,onHome,onExplore,onSelectShop,onScanFlyer,isOnline,loadingShops,orderingEnabled=true}:Props){
+interface Props {shops:Shop[];onHome:()=>void;onExplore:()=>void;onSelectShop:(id:string)=>void;onScanFlyer?:()=>void;isOnline:boolean;loadingShops:boolean;orderingEnabled?:boolean;fetchError?:string|null;onRetry?:()=>void}
+export function DiscoverMealsScreen({shops,onHome,onExplore,onSelectShop,onScanFlyer,isOnline,loadingShops,orderingEnabled=true,fetchError,onRetry}:Props){
  const [query,setQuery]=useState(""),[category,setCategory]=useState("All"),[budget,setBudget]=useState(false),[page,setPage]=useState(0);
  const deferredQuery=useDeferredValue(query);
  const all=useMemo(()=>discoverMeals(shops,"","All"),[shops]);
@@ -44,8 +44,9 @@ export function DiscoverMealsScreen({shops,onHome,onExplore,onSelectShop,onScanF
    </div>}
    <section aria-label="Meals from local kitchens" className="space-y-3">
     <div className="flex items-baseline justify-between gap-2"><h3 className="font-display text-lg font-bold">Meals</h3><span aria-live="polite" className="shrink-0 text-xs font-medium text-slate-700 dark:text-slate-200">{loadingShops&&!all.length?"Loading…":`${found.length} ${found.length===1?"meal":"meals"}`}</span></div>
+    {isOnline&&fetchError&&<div role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200"><p>{all.length?"Some menus are unavailable.":"Menus could not load."}</p>{onRetry&&<button type="button" disabled={loadingShops} onClick={onRetry} className="min-h-11 font-semibold">Retry menus</button>}</div>}
     {!isOnline&&<p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">Offline. Reconnect for current prices.</p>}
-    {loadingShops&&!all.length?<ScreenSkeleton label="Loading meals…" />:found.length===0?<div className="px-4 py-8 text-center"><UtensilsCrossed className="mx-auto mb-3 size-8 text-orange-600"/><p className="font-bold">{all.length?"No matching meals":"No meals yet"}</p><p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{all.length?"Try another search or filter.":"Try Home or check back later."}</p>{all.length>0&&<button type="button" onClick={()=>{setQuery("");setCategory("All");setBudget(false);setPage(0);}} className="mt-3 min-h-11 text-sm font-semibold text-orange-700 dark:text-orange-300">Clear filters</button>}</div>:
+    {loadingShops&&!all.length?<ScreenSkeleton label="Loading meals…" />:found.length===0&&!fetchError&&isOnline?<div className="px-4 py-8 text-center"><UtensilsCrossed className="mx-auto mb-3 size-8 text-orange-600"/><p className="font-bold">{all.length?"No matching meals":"No meals yet"}</p><p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{all.length?"Try another search or filter.":"Try Home or check back later."}</p>{all.length>0&&<button type="button" onClick={()=>{setQuery("");setCategory("All");setBudget(false);setPage(0);}} className="mt-3 min-h-11 text-sm font-semibold text-orange-700 dark:text-orange-300">Clear filters</button>}</div>:
      <div className={singleMeal?"grid grid-cols-1 gap-3 max-w-sm":"grid grid-cols-1 gap-3 min-[370px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4"}>{visibleMeals.map(({shop,item})=>{
       const status=statusByShop.get(shop.id),outside=isOutsidePickupArea(shop),within=isWithinPickupArea(shop);
       const hoursKnown=!!shop.opening_time&&!!shop.closing_time;

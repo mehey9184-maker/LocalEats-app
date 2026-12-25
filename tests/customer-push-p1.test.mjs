@@ -7,6 +7,7 @@ const sw=read("public/firebase-messaging-sw.js");
 const fb=read("src/lib/firebase.ts");
 const app=read("src/App.tsx");
 const appToast=read("src/components/AppNotificationToast.tsx");
+const binding="550e8400-e29b-41d4-a716-000000000003";
 const cfg=JSON.parse(read("firebase-applet-config.json"));
 const settings=read("src/screens/SettingsScreen.tsx");
 const checkout=read("src/screens/CheckoutScreen.tsx");
@@ -15,7 +16,7 @@ const prompt=read("src/components/CustomerPostOrderPushPrompt.tsx");
 test("customer FCM worker uses complete matching PUBLIC Firebase config and data-only events independent of client visibility",async()=>{
  const seen={};
  const ctx={
-   self:{location:{origin:"https://localeatssa.co.za"},registration:{showNotification:(title,options)=>{
+   self:{location:{origin:"https://localeatssa.co.za"},caches:{match:async()=>({text:async()=>binding})},registration:{showNotification:(title,options)=>{
      seen.notification={title,options};}},
      addEventListener:(name,handler)=>{seen[name]=handler;}},
    firebase:{initializeApp:(settings)=>{seen.config=settings;},messaging:()=>({})},
@@ -27,7 +28,7 @@ test("customer FCM worker uses complete matching PUBLIC Firebase config and data
    assert.equal(seen.config[key],cfg[key],key+" must equal configured customer app");
  }
  const push=async (payload,sender=cfg.messagingSenderId)=>{const pending=[];seen.push({data:{json:()=>({from:sender,...payload})},waitUntil:p=>pending.push(p)});await Promise.all(pending);};
- await push({data:{type:"pickup_ready",event_id:"event-1",order_id:"secret-order"}});
+ await push({data:{type:"pickup_ready",event_id:"event-1",order_id:"secret-order",pickup_binding:binding}});
  assert.equal(seen.notification.title,"LocalEats · Ready for pickup");
  assert.equal(seen.notification.options.tag,"localeats-pickup-event-1");
  assert.ok(!JSON.stringify(seen.notification).includes("secret-order"));
@@ -63,8 +64,8 @@ test("Customer Settings has a real notification preference, not a diagnostic tes
  assert.match(settings,/Enable order alerts/);
  assert.match(settings,/Reconnect order alerts/);
  assert.match(settings,/const connected = await onEnable\(\)/);
- assert.match(settings,/<CustomerNotificationSettings onEnable=\{onSubscribeToPush\} \/>/);
- assert.match(settings,/Browser alerts allowed · automatically enabled when registered/);
+ assert.match(settings,/<CustomerNotificationSettings onEnable=\{onSubscribeToPush\} onDisable=\{onDisableOrderAlerts\}/);
+ assert.match(settings,/Browser permission allowed · connection not confirmed/);
  assert.match(settings,/Notifications are optional/);
  assert.match(settings,/onSubscribeToPush\?: \(\) => Promise<boolean>/);
  assert.doesNotMatch(settings,/Test browser alert|testLocalAlert|showNotification|getNotifications|CustomerNotificationCheck|customer_local_test/);
@@ -78,13 +79,13 @@ test("background Ready notification returns a display promise and browser-only c
  assert.doesNotMatch(sw,/order_id.*body:/);
 });
 test("device token is stored only by authenticated pickup API and success requires persistence",()=>{
- assert.match(fb,/auth\.currentUser\?\.uid !== userId/);
- assert.match(fb,/customerPickupApi\.subscribe\(installationId, fcmToken\)/);
- assert.match(fb,/customerPickupApi\.revoke\(installationId\)/);
- assert.match(fb,/return result\?\.success === true/);
+ assert.match(fb,/auth\.currentUser\?\.uid\s*!==\s*userId/);
+ assert.match(fb,/customerPickupApi\.customerAlertChange\(device,installation,initial\.revision,explicit\?\'enable\':\'connect\',fcmToken,current\)/);
+ assert.match(fb,/customerPickupApi\.customerAlertChange\(device,installation,initial\.revision,action,undefined,current\)/);
+ assert.match(fb,/writeCustomerPushBinding\(next\.binding,current\)&&current\(\)/);
  const slice=fb.slice(fb.indexOf("export async function syncPushTokenToSupabase"),fb.indexOf("export async function revokePickupPushSubscription"));
  assert.doesNotMatch(slice,/FirestoreService\.savePushToken|localStorage\.setItem\([^,]*fcmToken/);
- assert.match(fb,/return await syncPushTokenToSupabase\(userId, token\) \? token : null/);
+ assert.match(fb,/return await syncPushTokenToSupabase\(userId,token,current,explicit,\{device,installation,state\}\)&&current\(\)\?token:null/);
 });
 test("no automatic permission dialogs; pickup inbox reconciles when push is lost",()=>{
  assert.doesNotMatch(app,/requestNotificationPermission\(\);/);
@@ -100,7 +101,7 @@ test("no automatic permission dialogs; pickup inbox reconciles when push is lost
  assert.match(app,/const ticket=capturePickupSession\(\);\s*const current=\(\)=>active && ticket\.uid===historyUserId && ticket\.current\(\);/);
  assert.match(read("src/pickup/client.ts"),/notifications:\(signal\?:AbortSignal,current\?:\(\)=>boolean\)=>request\("\/api\/v1\/notifications","GET",undefined,false,signal,current\)/);
  assert.doesNotMatch(app,/inboxInFlight \|\| !pickupOrderingEnabled\(\)/);
- assert.match(app,/revokePickupPushSubscription\(session\.user\.id\)/);
+ assert.match(app,/revokePickupPushSubscription\(session\.user\.id,revocationTicket\.current\)/);
  assert.match(app,/toast\.error\("Registration not confirmed\. Follow your pickup in Orders\."/);
 });
 
@@ -134,14 +135,14 @@ test("Home quick actions remain above the filter bar; Settings belongs to Profil
 
 test("previously granted customer push is on by default without unprompted browser permission requests",()=>{
  assert.match(app,/Customer push is on by default once the browser has already granted it/);
- assert.match(app,/Notification\.permission !== "granted"/);
- assert.match(app,/registerAndSyncPushToken\(uid\)\.catch\(\(\) => null\)/);
+ assert.match(app,/Notification\.permission\s*!==\s*"granted"/);
+ assert.match(app,/preference==="disabled"\?disableOrderAlerts\(uid\):registerCustomerPush\(uid\)/);
  assert.match(app,/window\.addEventListener\("focus", revalidateAllowedPush\)/);
  assert.match(app,/window\.addEventListener\("online", revalidateAllowedPush\)/);
  assert.match(app,/document\.addEventListener\("visibilitychange", onVisible\)/);
  assert.match(app,/lastAttempt < 300000/);
  assert.match(app,/\["localeatssa\.co\.za", "www\.localeatssa\.co\.za"\]/);
- assert.match(settings,/Browser alerts allowed · automatically enabled when registered/);
+ assert.match(settings,/Browser permission allowed · connection not confirmed/);
  assert.match(settings,/Blocked in browser settings/);
  assert.match(settings,/Enable when you are ready/);
  assert.match(settings,/permission === "granted" \? "Reconnect order alerts"/);
@@ -174,7 +175,7 @@ test("post-order consent appears ONLY after verified pickup server response",()=
  assert.match(checkout,/onVerifiedPickupPlaced\?: \(orderId: string\) => void/);
  assert.match(app,/onVerifiedPickupPlaced=\{\(orderId: string\) =>/);
  assert.match(app,/auth\.currentUser\?\.uid === uid/);
- assert.match(app,/Notification\.permission !== "granted"/);
+ assert.match(app,/Notification\.permission\s*!==\s*"granted"/);
  assert.match(app,/setPostOrderPushPrompt\(\{uid, orderId\}\)/);
  assert.match(app,/postOrderPushPrompt !== null/);
  assert.match(app,/postOrderPushPrompt\.uid === session\?\.user\?\.id/);

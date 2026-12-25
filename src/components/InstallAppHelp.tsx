@@ -24,8 +24,9 @@ export function InstallAppHelp({ appName, instructions, onClose }: Props) {
           {instructions.map((step) => <li key={step}>{step}</li>)}
         </ol>
       ) : (
-        <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">The install prompt is unavailable. Try again in a browser that supports installing web apps.</p>
+        <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">Installation is unavailable in this browser. You can continue browsing, or try a browser that supports installing web apps.</p>
       )}
+      {instructions&&<p className="mt-3 text-xs text-slate-500 dark:text-slate-400">If the option is missing, you can still use LocalEats in your browser.</p>}
       <form method="dialog" className="mt-5 flex justify-end">
         <button type="submit" autoFocus
           className="min-h-11 rounded-xl px-4 text-sm font-bold motion-safe:transition-transform motion-safe:active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 bg-orange-700 text-white focus-visible:outline-orange-600">
