@@ -1,4 +1,4 @@
-import React, { ErrorInfo, ReactNode } from 'react';
+import React, { ReactNode } from 'react';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import {isChunkLoadError} from '../services/appUpdate';
 
@@ -22,8 +22,8 @@ export class WidgetErrorBoundary extends React.Component<Props, State> {
     return { hasError: true, requiresRefresh: isChunkLoadError(error) };
   }
 
-  public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error(`[WidgetErrorBoundary] Caught error in ${this.props.fallbackName || 'widget'}:`, error, errorInfo);
+  public componentDidCatch() {
+    console.error('Customer widget failed');
   }
 
   public render() {

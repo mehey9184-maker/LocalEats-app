@@ -16,6 +16,7 @@ export default defineConfig(() => {
         registerType: 'autoUpdate',
         injectRegister: 'inline',
         injectManifest: {
+          sourcemap: false,
           maximumFileSizeToCacheInBytes: 6000000,
           // Precache only the two core Latin font assets; other unicode subsets load on demand.
           globPatterns: ["**/*.{js,css,html}", "assets/{inter,outfit}-latin-wght-normal-*.woff2","welcome-kota-v1.webp"],
@@ -48,6 +49,9 @@ export default defineConfig(() => {
         }
       })
     ],
+    // Never publish browser source maps or private diagnostic arguments.
+    build: { sourcemap: false },
+    esbuild: { drop: ['console'] as Array<'console'> },
     // Private Gemini keys belong to the server API only. Never replace them into browser JS.
     resolve: {
       alias: {

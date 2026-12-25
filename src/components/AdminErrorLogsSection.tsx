@@ -21,6 +21,7 @@ import {
   Bug,
 } from "lucide-react";
 import { toast } from "sonner";
+import {createLocalDiagnostic,type GlobalErrorLog} from "../services/customerDiagnostics";
 
 export interface ErrorLogItem {
   id: string;
@@ -51,64 +52,26 @@ export function AdminErrorLogsSection({
   const [isCopiedAll, setIsCopiedAll] = useState(false);
   const [isClearing, setIsClearing] = useState(false);
 
-  // Helper to load logs safely from localStorage
+  // Only the current tab's fixed-category diagnostics are displayed.
+  // Never restore arbitrary historical error payloads from browser storage.
   const loadLogs = useCallback(() => {
-    try {
-      const raw = localStorage.getItem("global_error_logs");
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          setLogs(parsed);
-          return;
-        }
-      }
-      const winLogs = (window as any).__GLOBAL_ERROR_LOGS__;
-      if (Array.isArray(winLogs)) {
-        setLogs(winLogs);
-        return;
-      }
-      setLogs([]);
-    } catch (e) {
-      console.warn("[AdminErrorLogsSection] Error loading global error logs:", e);
-      setLogs([]);
-    }
+    const winLogs = (window as any).__GLOBAL_ERROR_LOGS__;
+    setLogs(Array.isArray(winLogs) ? winLogs.map((item: GlobalErrorLog) => createLocalDiagnostic(item?.type)).slice(0,50) : []);
   }, []);
-
-  // Initial load and event listeners for real-time reactivity
   useEffect(() => {
     loadLogs();
-
-    const handleUpdate = (e: Event) => {
-      const customDetail = (e as CustomEvent)?.detail;
-      if (Array.isArray(customDetail)) {
-        setLogs(customDetail);
-      } else {
-        loadLogs();
-      }
-    };
-
-    const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === "global_error_logs") {
-        loadLogs();
-      }
-    };
-
-    window.addEventListener("global-error-log-updated", handleUpdate);
-    window.addEventListener("storage", handleStorageChange);
-
-    return () => {
-      window.removeEventListener("global-error-log-updated", handleUpdate);
-      window.removeEventListener("storage", handleStorageChange);
-    };
+    window.addEventListener("global-error-log-updated", loadLogs);
+    return () => window.removeEventListener("global-error-log-updated", loadLogs);
   }, [loadLogs]);
 
   // One-click clear all logs
   const handleClearLogs = () => {
     setIsClearing(true);
     try {
-      localStorage.setItem("global_error_logs", "[]");
+      localStorage.removeItem("global_error_logs");
       if (typeof window !== "undefined") {
-        (window as any).__GLOBAL_ERROR_LOGS__ = [];
+        const currentLogs=(window as any).__GLOBAL_ERROR_LOGS__;
+        if(Array.isArray(currentLogs)) currentLogs.length=0;
         window.dispatchEvent(
           new CustomEvent("global-error-log-updated", { detail: [] })
         );
@@ -179,19 +142,9 @@ export function AdminErrorLogsSection({
       );
       toast.success(`Generated sample ${randomType} log! 🧪`);
     } else {
-      const newLog: ErrorLogItem = {
-        id: "err_test_" + Date.now(),
-        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }),
-        type: randomType,
-        message: messages[randomType],
-        stack: `Error: ${messages[randomType]}\n    at DiagnosticTest (AdminErrorLogsSection.tsx:150:15)`,
-        details: "Triggered manually from Admin Error Logs Section",
-      };
+      const newLog = createLocalDiagnostic(randomType);
       const updated = [newLog, ...logs];
-      setLogs(updated);
-      try {
-        localStorage.setItem("global_error_logs", JSON.stringify(updated));
-      } catch {}
+      setLogs(updated.slice(0,50));
       toast.success(`Generated sample ${randomType} log! 🧪`);
     }
   };

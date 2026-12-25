@@ -45,7 +45,7 @@ self.addEventListener('activate', (event) => {
           const obsoleteShell = name.startsWith('localeats-app-shell-') && name !== CACHE_NAME_APP_SHELL;
           const privateApi = name.startsWith('localeats-api-');
           if (obsoleteShell || privateApi) {
-            console.log('[Service Worker] Pruning owned legacy cache:', name);
+            console.log('[Service Worker] Pruning owned legacy cache');
             return caches.delete(name);
           }
         })

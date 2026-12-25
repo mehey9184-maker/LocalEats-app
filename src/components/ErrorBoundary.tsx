@@ -1,5 +1,5 @@
 import {clearStartupCaches} from "../services/startupSafety";
-import React, { ErrorInfo, ReactNode } from 'react';
+import React, { ReactNode } from 'react';
 import { AlertCircle, RefreshCw, Trash2, Wrench } from 'lucide-react';
 
 interface Props {
@@ -8,22 +8,21 @@ interface Props {
 
 interface State {
   hasError: boolean;
-  errorStr: string;
 }
 
 class ErrorBoundary extends React.Component<Props, State> {
   constructor(props: Props) {
     super(props);
     // @ts-ignore
-    this.state = { hasError: false, errorStr: '' };
+    this.state = { hasError: false };
   }
 
-  public static getDerivedStateFromError(error: Error): State {
-    return { hasError: true, errorStr: error.toString() };
+  public static getDerivedStateFromError(): State {
+    return { hasError: true };
   }
 
-  public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error('Uncaught error:', error, errorInfo);
+  public componentDidCatch() {
+    console.error('Customer display failed');
   }
 
   private handleSoftRecover = () => {
