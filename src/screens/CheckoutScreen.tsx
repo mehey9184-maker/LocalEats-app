@@ -297,7 +297,7 @@ export function CheckoutScreen({
   };
   return <PickupCheckoutSheet
     recoveryOnly={recoveryOnly}
-    stage={currentStep===3?"review":"details"} busy={loading} progress={checkoutProgress}
+    stage={currentStep===3?"review":"details"} busy={loading} quoteChecking={checkoutWork === "quote"} progress={checkoutProgress}
     shopName={primaryShop?.name||"Pickup shop"} address={primaryShop?.address}
     count={cart.reduce((sum,item)=>sum+item.quantity,0)} estimate={Number.isFinite(estimatedTotalAmount)?estimatedTotalAmount:0}
     name={customerName} phone={customerPhone} payment={paymentMethod} cashDisabled={false}

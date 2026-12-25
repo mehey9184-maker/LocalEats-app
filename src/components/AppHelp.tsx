@@ -38,6 +38,7 @@ export function AppHelp({
   },[isOpen]);
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [, setMuteTrigger] = useState(false);
+  const soundsMuted=audioHelper.getMuteStatus();
 
   // Define screens where the floating help button is contextually helpful.
   const activeHelpScreens = ["home", "discover", "explore", "store-info", "order-history", "notifications", "contact"];
@@ -154,7 +155,7 @@ export function AppHelp({
                       <h3 className="text-sm font-bold text-slate-900 dark:text-white">App sounds</h3>
                     </div>
                     
-                    <button 
+                    <button type="button" aria-label="Mute app sounds" aria-pressed={soundsMuted}
                       onClick={() => {
                         audioHelper.toggleMute();
                         // Force state update by toggling local dummy trigger
@@ -170,7 +171,7 @@ export function AppHelp({
                           : 'bg-green-100 dark:bg-green-500/20 text-green-700 dark:text-green-400'
                       }`}
                     >
-                      {audioHelper.getMuteStatus() ? (
+                      {soundsMuted ? (
                         <>
                           <VolumeX className="w-3.5 h-3.5" />
                           Muted
@@ -185,7 +186,7 @@ export function AppHelp({
                   </div>
 
                   <p className="text-xs text-slate-500 dark:text-slate-400 font-medium leading-relaxed">
-                    Preview the sounds used for order updates, or mute them.
+                    {soundsMuted?"App sounds are muted. Unmute to preview.":"Preview the sounds used for order updates, or mute them."}
                   </p>
 
                   <div className="grid grid-cols-2 gap-2 pt-1">
@@ -198,12 +199,13 @@ export function AppHelp({
                       <button
                         key={sound.id}
                         type="button"
+                        disabled={soundsMuted}
                         onClick={() => audioHelper.play(sound.id)}
-                        className="p-2.5 bg-white dark:bg-slate-900 hover:border-orange-500/50 dark:hover:border-orange-500/40 border border-slate-100 dark:border-slate-800 rounded-xl text-left transition-all hover:scale-[1.02] active:scale-[0.98] group cursor-pointer"
+                        className="disabled:opacity-60 disabled:cursor-not-allowed motion-reduce:transition-none motion-reduce:hover:scale-100 motion-reduce:active:scale-100 p-2.5 bg-white dark:bg-slate-900 hover:border-orange-500/50 dark:hover:border-orange-500/40 border border-slate-100 dark:border-slate-800 rounded-xl text-left transition-all hover:scale-[1.02] active:scale-[0.98] group cursor-pointer"
                       >
                         <div className="flex items-center justify-between gap-1">
                           <span className="text-[11px] font-extrabold text-slate-800 dark:text-slate-200 uppercase tracking-tight">{sound.label}</span>
-                          <span className="text-xs group-hover:animate-bounce">{sound.emoji}</span>
+                          <span className="text-xs motion-safe:group-hover:animate-bounce">{sound.emoji}</span>
                         </div>
                         <p className="text-[9px] text-slate-400 font-bold mt-1 line-clamp-1">{sound.desc}</p>
                       </button>
@@ -221,7 +223,7 @@ export function AppHelp({
                     }}
                     className="w-full py-4 bg-orange-600 hover:bg-orange-700 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl shadow-orange-600/15 transition-all active:scale-[0.98] text-center flex items-center justify-center gap-2 cursor-pointer"
                   >
-                    <Sparkles className="w-4 h-4 animate-bounce" />
+                    <Sparkles className="w-4 h-4 motion-safe:animate-bounce" />
                     Start interactive guide
                   </button>
 

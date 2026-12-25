@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { explicitBoolean } from "../services/customerDefaults";
+import { explicitBoolean,persistCustomerPreference } from "../services/customerDefaults";
 
 type DeviceSource = {saveData?: boolean; addEventListener?: (name:string, listener:()=>void)=>void; removeEventListener?: (name:string, listener:()=>void)=>void};
 const deviceSource = (kind: "theme"|"data"):DeviceSource|undefined => kind === "theme"
@@ -22,7 +22,7 @@ export function useCustomerPreference(key:string, kind:"theme"|"data") {
   },[kind]);
   const choose=useCallback((value:boolean|null)=>{
     setChoice(value);
-    try { if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,String(value)); } catch {/* preference remains in session */}
+    return persistCustomerPreference(key,value); // session choice remains applied even when storage fails
   },[key]);
   return [choice??automatic,choose,choice===null] as const;
 }

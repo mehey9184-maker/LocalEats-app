@@ -5,7 +5,7 @@ import type { Shop } from "../types";
 import { pickupStatus, type PickupOrder, type PickupOrderDetail, type PickupHistoryBefore, type PickupHistoryPage } from "../pickup/client";
 import { readPickupWithDeadline } from "../services/pickupRead";
 import { PickupOrderTabs } from "../components/PickupOrderTabs";
-import { historyPickups,isAcknowledgedReady,isFinishedPickup,readableHistoryItems,retainOlderHistoryOnArrival } from "../services/pickupOrderViews";
+import { historyPickups,isAcknowledgedReady,isFinishedPickup,readableHistoryItems,retainOlderHistoryOnArrival,formatPickupHistoryDate } from "../services/pickupOrderViews";
 import { requireRealLocation } from "../services/pickupMapping";
 import { pickupReceipt, type PickupReceipt } from "../services/pickupReceipt";
 
@@ -252,14 +252,7 @@ export function OrderHistoryScreen({
         ) : (
           displayedHistory.map((order) => {
             const shop = shops.find(s => s.id === order.shop_id);
-            const dateStr = order.created_at
-              ? new Date(order.created_at).toLocaleDateString(undefined, {
-                  month: "short",
-                  day: "numeric",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })
-              : "Recent Order";
+            const dateStr = formatPickupHistoryDate(order.created_at);
 
             const acknowledged=isAcknowledgedReady(order,isReadyAcknowledged);
             const finished=isFinishedPickup(order);

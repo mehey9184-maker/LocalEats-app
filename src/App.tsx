@@ -1,3 +1,4 @@
+import {pickupLocationFailure} from "./services/pickupLocationFailure";
 import {readCustomerAlertPreference,saveCustomerAlertPreference,customerAlertPreferenceKey,clearCustomerPushBinding} from "./services/customerAlertPreference";
 import {restorePickupCart,addPickupCartLine,changePickupCartLine} from "./services/pickupCartRules";
 import {readMenuCategoryOrder,storeDirectionsUrl,copyStoreAddress} from "./services/storefrontTools";
@@ -299,7 +300,7 @@ import {ENTRY_CHANGED, ENTRY_COOKIES,readRememberedCart,persistRememberedCart,ha
 import {mergeHostedProfile} from "./services/customerProfileHydration";
 import { BottomNavigation } from "./components/BottomNavigation";
 import { useCustomerPreference } from "./hooks/useCustomerPreference";
-import { buildOrderAgainSuggestions, resolveCustomerPreference } from "./services/customerDefaults";
+import { buildOrderAgainSuggestions, resolveCustomerPreference, persistCustomerPreference } from "./services/customerDefaults";
 import { ScreenSkeleton } from "./components/ScreenSkeleton";
 import { useScreenScrollMemory, useRememberedElementScroll } from "./hooks/useScreenScrollMemory";
 import { ActiveOrderMiniTracker } from "./components/ActiveOrderMiniTracker";
@@ -555,7 +556,9 @@ export default function App() {
     (window as any).__pushDebugLog = pushDebugLog;
   }, []);
 
-  const [isDarkMode, setIsDarkMode] = useCustomerPreference("dark_mode","theme");
+  const [isDarkMode, chooseDarkMode] = useCustomerPreference("dark_mode","theme");
+  const notifyPreferenceStorageFailure=()=>toast.info("Preference applied now. Saving it for next time was not confirmed.");
+  const setIsDarkMode=(value:boolean)=>{if(!chooseDarkMode(value))notifyPreferenceStorageFailure();};
 
   const [hapticEnabled, setHapticEnabled] = useState(() => {
     try {
@@ -567,7 +570,8 @@ export default function App() {
     }
   });
 
-  const [dataSaverEnabled, setDataSaverEnabled, systemDataSaver] = useCustomerPreference("data_saver_enabled","data");
+  const [dataSaverEnabled, chooseDataSaver, systemDataSaver] = useCustomerPreference("data_saver_enabled","data");
+  const setDataSaverEnabled=(value:boolean|null)=>{if(!chooseDataSaver(value))notifyPreferenceStorageFailure();};
 
   const [orderAgainEnabled, setOrderAgainEnabled] = useState(() => {
     try { return resolveCustomerPreference(localStorage.getItem("order_again_enabled"),true); }
@@ -1264,7 +1268,7 @@ export default function App() {
         }
         setLocationIssue(null);
         // Clear only a previous location error; never dismiss an order alert.
-        setNotification(previous=>previous?.type==="info" && /^(Location access denied|Location timed out|Could not get your location automatically|Geolocation is not supported)/i.test(previous.message) ? null : previous);
+        setNotification(previous=>previous?.type==="info" && /^(Location access denied|Location timed out|Could not get your location automatically|Geolocation is not supported|Location is unavailable)/i.test(previous.message) ? null : previous);
         setUserLocation(fresh);
         // Notification removed to keep it in the background as requested
       },
@@ -1280,18 +1284,11 @@ export default function App() {
         // Any denied/timed-out GPS must revoke previously displayed
         // distance/ordering claims; fall back only to public browse-only data.
         setUserLocation(null);
-        setLocationIssue(error.code === error.PERMISSION_DENIED ? "Location access denied. Allow location in settings, then check again." : "Location timed out. Enable location, then check again.");
-        if (silent === true) return; // Keep the existing non-intrusive automatic location behavior.
-        
-        let errorMsg = "Could not get your location automatically.";
-        if (error.code === error.PERMISSION_DENIED) {
-          errorMsg = "Location access denied. Allow your real location to discover pickup shops within 4 km.";
-        } else if (error.code === error.TIMEOUT) {
-          errorMsg =
-            "Location timed out. Please retry; no default discovery location is used.";
-        }
+        const failure=pickupLocationFailure(error.code);
+        setLocationIssue(failure.issue);
+        if (silent === true) return; // Keep existing non-intrusive automatic location behavior.
         setNotification({
-          message: errorMsg,
+          message: failure.notification,
           type: "info",
         });
       },
@@ -2927,9 +2924,7 @@ export default function App() {
                   onToggleHaptic={() => {
                     const next = !hapticEnabled;
                     setHapticEnabled(next);
-                    try {
-                      localStorage.setItem("haptic_enabled", String(next));
-                    } catch {}
+                    if(!persistCustomerPreference("haptic_enabled",next))notifyPreferenceStorageFailure();
                     if (next && !reduceScreenMotion) {
                       if ("vibrate" in navigator) {
                         navigator.vibrate(15);
@@ -2967,7 +2962,7 @@ export default function App() {
                   onToggleOrderAgain={() => {
                     const next=!orderAgainEnabled;
                     setOrderAgainEnabled(next);
-                    safeLocalStorageSet("order_again_enabled",String(next));
+                    if(!persistCustomerPreference("order_again_enabled",next))notifyPreferenceStorageFailure();
                     triggerHaptic(10, "button_press");
                   }}
                   dataSaverEnabled={dataSaverEnabled}
@@ -3574,7 +3569,6 @@ function HomeScreen({
     if (debouncedSearchQuery.length < 2) return [];
     return shops
       .filter((s) => s.name.toLowerCase().includes(debouncedSearchQuery.toLowerCase()))
-      .map((s) => s.name)
       .slice(0, 5);
   }, [shops, debouncedSearchQuery]);
 
@@ -4058,27 +4052,27 @@ function HomeScreen({
                         <div className="px-5 py-2.5 bg-slate-50 dark:bg-slate-950/20 text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 border-b border-slate-100 dark:border-slate-800">
                           🔍 Stores Found
                         </div>
-                        {suggestions.map((name, idx) => {
-                          const shop = shops.find(s => s.name === name);
+                        {suggestions.map((shop, idx) => {
                           return (
                             <motion.button
                               initial={{ opacity: 0, scale: 0.96, y: 4 }}
                               animate={{ opacity: 1, scale: 1, y: 0 }}
                               transition={{ duration: 0.15, delay: idx * 0.035 }}
-                              key={`store-${idx}`}
+                              key={`store-${shop.id}`}
                               type="button"
                               onClick={() => {
-                                                                if (shop) {
-                                  onStoreInfo(shop.id);
-                                  setIsHeaderSearching(false);
-                                  setSearchQuery("");
-                                  setShowSuggestions(false);
-                                }
+                                onStoreInfo(shop.id);
+                                setIsHeaderSearching(false);
+                                setSearchQuery("");
+                                setShowSuggestions(false);
                               }}
                               className="w-full text-left px-5 py-3 text-[13px] font-bold flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-800 border-b border-slate-100/40 dark:border-white/5 last:border-none cursor-pointer dark:text-white bg-transparent border-none"
                             >
                               <Store className="w-3.5 h-3.5 text-orange-500" />
-                              {name}
+                              <span className="min-w-0 flex flex-col gap-0.5">
+                                <span>{shop.name}</span>
+                                {shop.address&&<span className="text-xs font-medium text-slate-600 dark:text-slate-300 break-words">{shop.address}</span>}
+                              </span>
                             </motion.button>
                           );
                         })}
@@ -5058,14 +5052,14 @@ function ProfileScreen({
           </div>
 
           <button type="button" aria-expanded={showOptionalAddress} onClick={()=>setShowOptionalAddress(v=>!v)} className="flex min-h-12 w-full items-center justify-between rounded-2xl border border-slate-200 px-4 text-left text-sm font-semibold dark:border-slate-700">
-            Optional delivery details <ChevronDown className={`size-4 ${showOptionalAddress?"rotate-180":""}`} aria-hidden="true"/>
+            Optional saved address <ChevronDown className={`size-4 ${showOptionalAddress?"rotate-180":""}`} aria-hidden="true"/>
           </button>
           {showOptionalAddress && (<>
-          {/* Delivery Address & Pin */}
+          {/* Optional saved address & pin */}
           <div className="space-y-2">
             <div className="flex items-center justify-between ml-1">
-              <label className="text-xs font-bold text-primary uppercase tracking-widest">
-                Delivery Address & Pin (optional)
+              <label htmlFor="profile-address-search" className="text-xs font-bold text-primary uppercase tracking-widest">
+                Saved Address & Pin (optional)
               </label>
               {latitude && longitude ? (
                 <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800/40 flex items-center gap-1">
@@ -5080,6 +5074,7 @@ function ProfileScreen({
             <WidgetErrorBoundary fallbackName="Address Search">
               <Suspense fallback={<div className="h-12 w-full animate-pulse bg-slate-200 dark:bg-slate-800 rounded-xl"></div>}>
                 <AddressSearch
+                  inputId="profile-address-search"
                   initialAddress={address}
                   initialCoords={
                     latitude && longitude
@@ -5095,19 +5090,20 @@ function ProfileScreen({
               </Suspense>
             </WidgetErrorBoundary>
             <p className="text-xs font-medium text-slate-600 dark:text-slate-300 ml-1">
-              Not needed for pickup. Pickup eligibility uses your actual device location.
+              For future use only. Pickup uses your current device location, not this saved address.
             </p>
           </div>
 
           {/* City */}
           <div className="space-y-2">
-            <label className="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">
-              City (Current Service Zone)
+            <label htmlFor="profile-city" className="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">
+              City on your profile
             </label>
             <div className="relative w-full max-w-[100vw] overflow-x-hidden">
               <Navigation2 className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
               <input
                 type="text"
+                id="profile-city"
                 value={city}
                 readOnly
                 placeholder="Your city"
@@ -5140,9 +5136,9 @@ function ProfileScreen({
 
         {/* Buttons */}
         <div className="pt-8 space-y-4">
-          <button
+          {(isDirty||isSaving||justSaved)&&<button
             onClick={handleUpdateProfile}
-            disabled={isSaving}
+            disabled={isSaving||!isDirty}
             className={`w-full py-4 font-bold rounded-2xl shadow-xl transition-all text-sm flex items-center justify-center gap-2 cursor-pointer ${
               justSaved
                 ? "bg-emerald-600 text-white shadow-emerald-600/30 scale-[1.02]"
@@ -5169,10 +5165,10 @@ function ProfileScreen({
             ) : (
               <>
                 <CheckCircle2 className="w-5 h-5 text-emerald-400" />
-                <span>Save Profile</span>
+                <span>No unsaved changes</span>
               </>
             )}
-          </button>
+          </button>}
 
           <button
             onClick={onLogout}
@@ -5361,7 +5357,7 @@ const QuantityModal = ({
           <div className="mt-4 p-4 bg-red-50 dark:bg-red-950/20 text-red-600 dark:text-red-400 rounded-2xl border border-red-100 dark:border-red-900/30 flex items-start gap-2.5">
             <span className="text-lg shrink-0">⚠️</span>
             <p className="text-xs font-bold leading-normal">
-              This shop hasn't updated its live heartbeat in over 4 days. To protect your funds, ordering is temporarily disabled until the merchant logs back in.
+              This shop is not accepting pickup orders right now. Browse the menu or check again later. No payment is taken.
             </p>
           </div>
         )}
@@ -5832,7 +5828,9 @@ function StoreInfoScreen({
             <button
               onClick={onToggleFavorite}
               className="p-3 bg-black/30 backdrop-blur-md rounded-2xl text-white hover:bg-black/50 transition-all active:scale-[0.98] cursor-pointer"
-              title="Toggle Favorite"
+              aria-label="Favorite shop"
+              aria-pressed={isFavorite}
+              title="Favorite shop"
             >
               <Heart
                 className={`w-6 h-6 ${isFavorite ? "fill-red-500 text-red-500" : ""}`}
@@ -5882,6 +5880,8 @@ function StoreInfoScreen({
           {(["menu", "reviews", "info"] as const).map((tab) => (
             <button
               key={tab}
+              type="button"
+              aria-pressed={activeTab === tab}
               onClick={() => setActiveTab(tab)}
               className={`relative min-h-11 px-4 sm:px-6 py-2 rounded-xl text-[10px] sm:text-xs font-black uppercase tracking-widest transition-all cursor-pointer whitespace-nowrap ${
                 activeTab === tab
@@ -5889,7 +5889,7 @@ function StoreInfoScreen({
                   : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
               }`}
             >
-              {tab}
+              {tab === "info" ? "Information" : tab}
               {activeTab === tab && (
                 <motion.div
                   layoutId="activeTabIndicator"
@@ -6330,7 +6330,7 @@ function StoreInfoScreen({
                         <div className="mt-3 space-y-3">
                           <div className="flex justify-between items-center text-sm border-b border-dashed border-slate-100 dark:border-slate-800 pb-2">
                             <span className="text-gray-500 dark:text-slate-400 font-medium">
-                              Monday - Sunday
+                              Listed hours
                             </span>
                             <span className="font-bold text-gray-900 dark:text-white">
                               {storeStatus.hours}
@@ -6482,6 +6482,11 @@ function ExploreScreen({
   const { t, language } = useTranslation();
   const getMapShopStatus=(shop:Shop)=>mapShopStatus(shop,getShopStatus(shop));
   const [selectedShopId, setSelectedShopId] = useState<string | null>(null);
+  const reduceMapMotion=useReducedMotion();
+  const shopSheetCloseRef=useRef<HTMLButtonElement>(null);
+  const mapListButtonRef=useRef<HTMLButtonElement>(null);
+  const shopSheetOpenerRef=useRef<HTMLElement|null>(null);
+  const shopSheetOpenedRef=useRef(false);
   const [focusRevision,setFocusRevision]=useState(0);
   const [searchQuery, setSearchQuery] = useState("");
   const [minRating, setMinRating] = useState(0);
@@ -6585,6 +6590,25 @@ function ExploreScreen({
   });
 
   const activeShop = shops.find((s) => s.id === selectedShopId);
+  useLayoutEffect(()=>{
+    if(activeShop){
+      if(!shopSheetOpenedRef.current)shopSheetOpenerRef.current=document.activeElement as HTMLElement|null;
+      shopSheetOpenedRef.current=true;
+      shopSheetCloseRef.current?.focus({preventScroll:true});
+      return;
+    }
+    if(!shopSheetOpenedRef.current)return;
+    shopSheetOpenedRef.current=false;
+    const previous=shopSheetOpenerRef.current;
+    shopSheetOpenerRef.current=null;
+    // The map layout and outgoing sheet settle after React commits; restore
+    // focus then, rather than focusing an about-to-be-unmounted opener.
+    const frame=requestAnimationFrame(()=>{
+      const usable=previous?.isConnected&&previous.matches("button,a[href],[role='button'],input")&&!previous.closest(".bottom-sheet");
+      if(usable)previous.focus({preventScroll:true});else mapListButtonRef.current?.focus({preventScroll:true});
+    });
+    return()=>cancelAnimationFrame(frame);
+  },[activeShop?.id]);
   const activeShopPoint=activeShop?verifiedShopPoint(activeShop):null;
   const mapCenter: [number, number] =
     activeShopPoint
@@ -7199,7 +7223,7 @@ function ExploreScreen({
                   triggerHaptic(10);
                 }}
                 className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md size-11 rounded-full shadow-xl text-slate-700 dark:text-slate-200 hover:text-orange-500 flex items-center justify-center transition-all cursor-pointer active:scale-[0.98] border border-slate-200/60 dark:border-slate-800/60"
-                title="Switch to List View"
+                ref={mapListButtonRef} title="Switch to List View"
               >
                 <List className="w-4.5 h-4.5 text-orange-600 dark:text-orange-400" />
               </button>
@@ -7387,22 +7411,21 @@ function ExploreScreen({
       <AnimatePresence>
         {selectedShopId && activeShop && (
           <motion.div
-            initial={{ y: "100%" }}
+            role="region" aria-label={`Selected shop: ${activeShop.name}`}
+            onKeyDown={event=>{if(event.key==="Escape"){event.preventDefault();setSelectedShopId(null);}}}
+            initial={reduceMapMotion?false:{ y: "100%" }}
             animate={{ y: 0 }}
-            exit={{ y: "100%" }}
-            transition={{ type: "spring", damping: 25, stiffness: 200 }}
+            exit={reduceMapMotion?undefined:{ y: "100%" }}
+            transition={reduceMapMotion?{duration:0}:{ type: "spring", damping: 25, stiffness: 200 }}
             className="absolute bottom-0 left-0 right-0 z-[2000] bg-white dark:bg-slate-950 rounded-t-[32px] bottom-sheet p-6 pb-24 max-h-[85dvh] overflow-y-auto overscroll-contain"
           >
-            <div className="relative w-full max-w-[100vw] overflow-x-hidden">
-              <div
-                className="w-12 h-1.5 bg-gray-200 dark:bg-slate-700 rounded-full mx-auto mb-6 cursor-pointer"
-                onClick={() => setSelectedShopId(null)}
-              ></div>
-              <button
-                onClick={() => setSelectedShopId(null)}
-                className="absolute -top-2 -right-2 p-2 bg-gray-100 dark:bg-slate-800 rounded-full text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-white transition-colors cursor-pointer"
+            <div className="relative flex min-h-11 w-full items-start justify-center">
+              <span aria-hidden="true" className="mt-1.5 h-1.5 w-12 rounded-full bg-gray-200 dark:bg-slate-700"/>
+              <button ref={shopSheetCloseRef} type="button" aria-label="Close selected shop"
+                onClick={()=>setSelectedShopId(null)}
+                className="absolute right-0 top-0 grid min-h-[44px] min-w-[44px] place-items-center rounded-full bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-white focus-visible:outline-2 focus-visible:outline-orange-600"
               >
-                <X className="w-5 h-5" />
+                <X className="w-5 h-5" aria-hidden="true"/>
               </button>
             </div>
 
@@ -7444,9 +7467,10 @@ function ExploreScreen({
                   </div>
                 </div>
               </div>
-              <button
+              <button type="button" aria-pressed={favorites.includes(activeShop.id)}
+                aria-label={`${favorites.includes(activeShop.id)?"Remove":"Add"} ${activeShop.name} ${favorites.includes(activeShop.id)?"from":"to"} favourites`}
                 onClick={() => toggleFavorite(activeShop.id)}
-                className={`p-2 rounded-full transition-all active:scale-[0.98] cursor-pointer ${favorites.includes(activeShop.id) ? "bg-red-50 dark:bg-red-500/10 text-red-500" : "bg-gray-100 dark:bg-slate-800 text-gray-400 dark:text-slate-500"}`}
+                className={`min-h-[44px] min-w-[44px] shrink-0 grid place-items-center p-2 rounded-full transition-all active:scale-[0.98] cursor-pointer ${favorites.includes(activeShop.id) ? "bg-red-50 dark:bg-red-500/10 text-red-500" : "bg-gray-100 dark:bg-slate-800 text-gray-400 dark:text-slate-500"}`}
               >
                 <Heart
                   className={`w-5 h-5 ${favorites.includes(activeShop.id) ? "text-red-500 fill-current" : ""}`} />

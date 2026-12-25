@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import { NEW_PASSWORD_MIN_LENGTH,validateNewPassword } from "../../services/newPasswordValidation";
+import React, { useState, useRef } from "react";
 import { Lock, Eye, EyeOff, Check, Loader2 } from "lucide-react";
 import { LocalEatsLogo } from "../../components/LocalEatsLogo";
 import { supabase } from "../../lib/supabase";
@@ -17,29 +18,14 @@ export function ResetPasswordScreen({
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const passwordRef=useRef<HTMLInputElement>(null),confirmPasswordRef=useRef<HTMLInputElement>(null);
+  const [fieldErrors,setFieldErrors]=useState<{password?:string;confirmation?:string}>({});
 
   const handleReset = async () => {
-    if (!password || !confirmPassword) {
-      setNotification({
-        message: "Please fill in all fields",
-        type: "error",
-      });
-      return;
-    }
-    if (password !== confirmPassword) {
-      setNotification({
-        message: "Passwords do not match",
-        type: "error",
-      });
-      return;
-    }
-    if (password.length < 6) {
-      setNotification({
-        message: "Password must be at least 6 characters long",
-        type: "error",
-      });
-      return;
-    }
+    const errors=validateNewPassword(password,confirmPassword);
+    setFieldErrors(errors);
+    if(errors.password){passwordRef.current?.focus();return;}
+    if(errors.confirmation){confirmPasswordRef.current?.focus();return;}
 
     setLoading(true);
     try {
@@ -91,7 +77,7 @@ export function ResetPasswordScreen({
             </div>
           </div>
 
-          <div className="w-full flex flex-col gap-5">
+          <form noValidate onSubmit={e=>{e.preventDefault();void handleReset();}} className="w-full flex flex-col gap-5">
             <label className="flex flex-col w-full">
               <p className="text-slate-700 dark:text-slate-300 text-sm font-semibold leading-normal pb-2">
                 New Password
@@ -99,15 +85,18 @@ export function ResetPasswordScreen({
               <div className="relative w-full max-w-[100vw] overflow-x-hidden">
                 <Lock className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  ref={passwordRef} value={password}
+                  onChange={(e) => {setPassword(e.target.value);setFieldErrors(previous=>({...previous,password:undefined,confirmation:undefined}));}}
+                  aria-required="true" aria-invalid={Boolean(fieldErrors.password)} aria-describedby={fieldErrors.password?"reset-password-error":undefined}
+                  autoComplete="new-password" minLength={NEW_PASSWORD_MIN_LENGTH}
                   className="form-input flex w-full rounded-xl text-slate-900 dark:text-slate-100 focus:outline-0 focus:ring-2 focus:ring-primary/20 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 h-14 placeholder:text-slate-400 pl-12 pr-12 text-base font-normal leading-normal transition-all"
-                  placeholder="At least 6 characters"
+                  placeholder={`At least ${NEW_PASSWORD_MIN_LENGTH} characters`}
                   type={showPassword ? "text" : "password"}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword?"Hide password":"Show password"} aria-pressed={showPassword}
                   className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-primary transition-colors cursor-pointer"
                 >
                   {showPassword ? (
@@ -117,6 +106,7 @@ export function ResetPasswordScreen({
                   )}
                 </button>
               </div>
+              {fieldErrors.password&&<p id="reset-password-error" role="alert" className="mt-1 text-xs text-red-700 dark:text-red-300">{fieldErrors.password}</p>}
             </label>
 
             <label className="flex flex-col w-full">
@@ -126,18 +116,21 @@ export function ResetPasswordScreen({
               <div className="relative w-full max-w-[100vw] overflow-x-hidden">
                 <Lock className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  ref={confirmPasswordRef} value={confirmPassword}
+                  onChange={(e) => {setConfirmPassword(e.target.value);setFieldErrors(previous=>({...previous,confirmation:undefined}));}}
+                  aria-required="true" aria-invalid={Boolean(fieldErrors.confirmation)} aria-describedby={fieldErrors.confirmation?"reset-confirm-password-error":undefined}
+                  autoComplete="new-password"
                   className="form-input flex w-full rounded-xl text-slate-900 dark:text-slate-100 focus:outline-0 focus:ring-2 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 h-14 placeholder:text-slate-400 pl-12 pr-12 text-base font-normal leading-normal transition-all"
                   placeholder="Repeat new password"
                   type={showPassword ? "text" : "password"}
                 />
               </div>
+              {fieldErrors.confirmation&&<p id="reset-confirm-password-error" role="alert" className="mt-1 text-xs text-red-700 dark:text-red-300">{fieldErrors.confirmation}</p>}
             </label>
 
             <div className="py-4">
               <button
-                onClick={handleReset}
+                type="submit"
                 disabled={loading}
                 className="w-full bg-primary hover:bg-primary/90 disabled:opacity-50 text-white font-bold h-14 rounded-xl shadow-lg shadow-primary/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
@@ -149,7 +142,7 @@ export function ResetPasswordScreen({
                 )}
               </button>
             </div>
-          </div>
+          </form>
         </div>
       </div>
     </div>

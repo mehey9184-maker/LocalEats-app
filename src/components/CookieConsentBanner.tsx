@@ -1,4 +1,4 @@
-import {ENTRY_CHANGED} from "../services/entryConsent";
+import {ENTRY_CHANGED,parseCookieChoices} from "../services/entryConsent";
 import React, { useState, useEffect } from "react";
 import { Cookie, ShieldCheck, Settings, Check, X, Info, Lock } from "lucide-react";
 
@@ -31,9 +31,8 @@ export const CookieConsentBanner = ({enabled=true,onDismiss}:{enabled?:boolean;o
         const timer = enabled ? setTimeout(() => setIsVisible(true), 1200) : undefined;
         return () => {if(timer!==undefined)clearTimeout(timer);};
       } else {
-        const parsed=JSON.parse(saved);
-        if(!parsed || (parsed.version!==undefined&&parsed.version!==1) || parsed.essential!==true || !['analytics','persistence','personalization'].every(key=>typeof parsed[key]==='boolean'))
-          throw new Error('Saved cookie choices are invalid.');
+        const parsed=parseCookieChoices(saved);
+        if(!parsed)throw new Error('Saved cookie choices are invalid.');
         setPreferences(parsed);
         setIsVisible(false);
         onDismiss?.();
@@ -44,7 +43,7 @@ export const CookieConsentBanner = ({enabled=true,onDismiss}:{enabled?:boolean;o
     }
   }, [enabled,onDismiss]);
   useEffect(()=>{
-    const open=()=>{setSaveError("");try{const raw=localStorage.getItem("localeats_cookie_preferences");if(raw){const parsed=JSON.parse(raw);if(parsed?.essential===true&&["analytics","persistence","personalization"].every(k=>typeof parsed[k]==="boolean"))setPreferences(parsed);}}catch{}setShowSettingsModal(true);};
+    const open=()=>{setSaveError("");try{setPreferences(parseCookieChoices(localStorage.getItem("localeats_cookie_preferences"))??DEFAULT_PREFERENCES);}catch{setPreferences(DEFAULT_PREFERENCES);}setShowSettingsModal(true);};
     window.addEventListener("localeats_open_cookie_preferences",open);
     return()=>window.removeEventListener("localeats_open_cookie_preferences",open);
   },[]);

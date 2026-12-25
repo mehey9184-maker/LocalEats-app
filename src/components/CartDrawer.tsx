@@ -1,3 +1,4 @@
+import {pickupCartLineKey} from "../services/pickupCartRules";
 import { MAX_PICKUP_ITEM_QUANTITY } from "../services/pickupMapping";
 import React from "react";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
@@ -138,14 +139,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             {/* Scrollable Cart Items List */}
             <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-3">
               <AnimatePresence initial={false}>
-                {cart.map((item, idx) => {
+                {cart.map((item) => {
                   const customSum = (item.selectedCustomizations || []).reduce((c, val) => c + val.price, 0);
                   const itemUnitPrice = item.price + customSum;
                   const itemTotalPrice = itemUnitPrice * item.quantity;
 
                   return (
                     <motion.div
-                      key={`${item.id}-${idx}`}
+                      key={pickupCartLineKey(item)}
                       initial={reduceMotion ? false : { opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={reduceMotion ? {opacity:1,y:0} : { opacity: 0, y: -5 }}

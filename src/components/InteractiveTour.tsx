@@ -165,10 +165,10 @@ export function InteractiveTour({isActive,onComplete,onSkip}:{isActive:boolean;o
         {/* 1. Dynamic Spotlight Highlight on Target Element */}
         <div style={spotlightStyle}>
           {targetRect&&<>
-          <div className="absolute inset-0 bg-orange-500/15 rounded-[14px] animate-[ping_2s_cubic-bezier(0,0,0.2,1)_infinite]" />
+          <div className="absolute inset-0 bg-orange-500/15 rounded-[14px] animate-[ping_2s_cubic-bezier(0,0,0.2,1)_infinite] motion-reduce:animate-none" />
           
           <div className="absolute -top-3 -right-3 flex h-6 w-6">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75" />
+            <span className="animate-ping motion-reduce:animate-none absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75" />
             <span className="relative inline-flex rounded-full h-6 w-6 bg-orange-500 text-[10px] items-center justify-center font-black text-white shadow shadow-orange-500/50">
               {currentStep + 1}
             </span>

@@ -1,4 +1,4 @@
-import {useDeferredValue,useMemo,useState} from "react";
+import {useDeferredValue,useMemo,useState,useRef,useLayoutEffect} from "react";
 import {ArrowLeft,ArrowRight,ChevronLeft,ChevronRight,Compass,MapPin,QrCode,Search,UtensilsCrossed,X} from "lucide-react";
 import type {Shop} from "../types";
 import {discoverMeals} from "../services/customerDiscovery";
@@ -18,6 +18,16 @@ export function DiscoverMealsScreen({shops,onHome,onExplore,onSelectShop,onScanF
  const found=useMemo(()=>discoverMeals(shops,deferredQuery,selected).filter(({item})=>!budget||item.price<30),[shops,deferredQuery,selected,budget]);
  const maxPage=Math.max(0,Math.ceil(found.length/PAGE_SIZE)-1),visiblePage=Math.min(page,maxPage);
  const visibleMeals=found.slice(visiblePage*PAGE_SIZE,(visiblePage+1)*PAGE_SIZE);
+ const resultsHeadingRef=useRef<HTMLHeadingElement>(null);
+ const paginationPending=useRef(false);
+ const changePage=(next:number)=>{paginationPending.current=true;setPage(next);};
+ useLayoutEffect(()=>{
+  if(!paginationPending.current)return;
+  paginationPending.current=false;
+  const heading=resultsHeadingRef.current;
+  heading?.focus({preventScroll:true});
+  heading?.scrollIntoView({block:"start",behavior:"instant"});
+ },[visiblePage]);
  const singleMeal=visibleMeals.length===1;
  const statusByShop=new Map([...new Set(visibleMeals.map(({shop})=>shop))].map(shop=>[shop.id,getShopStatus(shop)]));
  const sectionClass="mx-auto max-w-5xl px-4 sm:px-6";
@@ -43,7 +53,7 @@ export function DiscoverMealsScreen({shops,onHome,onExplore,onSelectShop,onScanF
      <button type="button" aria-pressed={budget} onClick={()=>{setBudget(v=>!v);setPage(0)}} className={`le-filter-chip le-compact-chip min-h-11 rounded-full border px-4 text-sm font-semibold ${budget?"border-orange-300 bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-200":"border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"}`}>Under R30</button>
    </div>}
    <section aria-label="Meals from local kitchens" className="space-y-3">
-    <div className="flex items-baseline justify-between gap-2"><h3 className="font-display text-lg font-bold">Meals</h3><span aria-live="polite" className="shrink-0 text-xs font-medium text-slate-700 dark:text-slate-200">{loadingShops&&!all.length?"Loading…":`${found.length} ${found.length===1?"meal":"meals"}`}</span></div>
+    <div className="flex items-baseline justify-between gap-2"><h3 ref={resultsHeadingRef} tabIndex={-1} className="scroll-mt-24 font-display text-lg font-bold focus-visible:outline-2 focus-visible:outline-orange-600">Meals</h3><span aria-live="polite" className="shrink-0 text-xs font-medium text-slate-700 dark:text-slate-200">{loadingShops&&!all.length?"Loading…":`${found.length} ${found.length===1?"meal":"meals"}`}</span></div>
     {isOnline&&fetchError&&<div role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200"><p>{all.length?"Some menus are unavailable.":"Menus could not load."}</p>{onRetry&&<button type="button" disabled={loadingShops} onClick={onRetry} className="min-h-11 font-semibold">Retry menus</button>}</div>}
     {!isOnline&&<p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">Offline. Reconnect for current prices.</p>}
     {loadingShops&&!all.length?<ScreenSkeleton label="Loading meals…" />:found.length===0&&!fetchError&&isOnline?<div className="px-4 py-8 text-center"><UtensilsCrossed className="mx-auto mb-3 size-8 text-orange-600"/><p className="font-bold">{all.length?"No matching meals":"No meals yet"}</p><p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{all.length?"Try another search or filter.":"Try Home or check back later."}</p>{all.length>0&&<button type="button" onClick={()=>{setQuery("");setCategory("All");setBudget(false);setPage(0);}} className="mt-3 min-h-11 text-sm font-semibold text-orange-700 dark:text-orange-300">Clear filters</button>}</div>:
@@ -61,7 +71,7 @@ export function DiscoverMealsScreen({shops,onHome,onExplore,onSelectShop,onScanF
        </div>
       </article>
      })}</div>}
-    {maxPage>0&&<nav aria-label="Meal results pages" className="flex items-center justify-between gap-2 border-t border-slate-200 py-2 dark:border-slate-700"><button type="button" disabled={visiblePage===0} onClick={()=>setPage(visiblePage-1)} className="flex min-h-11 items-center gap-1 px-3 text-sm font-semibold disabled:opacity-40"><ChevronLeft aria-hidden="true" className="size-4"/>Previous</button><span className="text-xs text-slate-600 dark:text-slate-300">{visiblePage*PAGE_SIZE+1}–{Math.min(found.length,(visiblePage+1)*PAGE_SIZE)} of {found.length}</span><button type="button" disabled={visiblePage===maxPage} onClick={()=>setPage(visiblePage+1)} className="flex min-h-11 items-center gap-1 px-3 text-sm font-semibold text-orange-700 disabled:opacity-40 dark:text-orange-300">Next<ChevronRight aria-hidden="true" className="size-4"/></button></nav>}
+    {maxPage>0&&<nav aria-label="Meal results pages" className="flex items-center justify-between gap-2 border-t border-slate-200 py-2 dark:border-slate-700"><button type="button" disabled={visiblePage===0} onClick={()=>changePage(visiblePage-1)} className="flex min-h-11 items-center gap-1 px-3 text-sm font-semibold disabled:opacity-40"><ChevronLeft aria-hidden="true" className="size-4"/>Previous</button><span aria-live="polite" className="text-xs text-slate-600 dark:text-slate-300">{visiblePage*PAGE_SIZE+1}–{Math.min(found.length,(visiblePage+1)*PAGE_SIZE)} of {found.length}</span><button type="button" disabled={visiblePage===maxPage} onClick={()=>changePage(visiblePage+1)} className="flex min-h-11 items-center gap-1 px-3 text-sm font-semibold text-orange-700 disabled:opacity-40 dark:text-orange-300">Next<ChevronRight aria-hidden="true" className="size-4"/></button></nav>}
    </section>
    <button type="button" onClick={onExplore} className="flex min-h-12 w-full items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-4 text-sm font-semibold dark:border-slate-700 dark:bg-slate-900"><span className="flex items-center gap-2"><MapPin className="size-5 text-orange-600"/>Explore map</span><ArrowRight aria-hidden="true" className="size-4"/></button>
   </main>

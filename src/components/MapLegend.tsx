@@ -38,7 +38,7 @@ export const MapLegend: React.FC<MapLegendProps> = ({
       lightBg: 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300',
       icon: (
         <div className="relative flex items-center justify-center">
-          <div className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-md border-2 border-white animate-pulse">
+          <div className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-md border-2 border-white motion-safe:animate-pulse">
             <MapPin className="w-3.5 h-3.5" />
           </div>
           <span className="absolute -bottom-0.5 w-1.5 h-1.5 bg-blue-600 rounded-full"></span>

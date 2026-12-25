@@ -27,13 +27,22 @@ export function hasActivePickup(orders:readonly {status?:unknown}[]):boolean{
  return orders.some(order=>!["completed","cancelled","delivered","collected"].includes(String(order.status)));
 }
 
+/** A single version-aware parser for all device cookie preference entry points. */
+export function parseCookieChoices(raw:string|null):EntryCookieChoice|null{
+ try{
+  const parsed=JSON.parse(raw??"null");
+  if(parsed?.essential!==true||(parsed.version!==1&&parsed.version!==undefined)||
+    !["analytics","persistence","personalization"].every(k=>typeof parsed[k]==="boolean"))return null;
+  return {essential:true,analytics:parsed.analytics,persistence:parsed.persistence,personalization:parsed.personalization,version:1};
+ }catch{return null;}
+}
+
 export function readEntryChoices(storage:StorageAccess, uid?:string, newAccount=false) {
  let privacy=false, cookies:EntryCookieChoice|null=null;
  try {
   const saved=storage.getItem(ENTRY_PRIVACY);
   privacy=newAccount&&uid?storage.getItem(privacyKey(uid))===acknowledgement:saved==="acknowledged"||saved===acknowledgement;
-  const parsed=JSON.parse(storage.getItem(ENTRY_COOKIES)??"null");
-  if(parsed?.essential===true&&(parsed.version===1||parsed.version===undefined)&&["analytics","persistence","personalization"].every(k=>typeof parsed[k]==="boolean")) cookies={essential:true,analytics:parsed.analytics,persistence:parsed.persistence,personalization:parsed.personalization,version:1};
+  cookies=parseCookieChoices(storage.getItem(ENTRY_COOKIES));
  } catch {}
  return {privacy,cookies};
 }

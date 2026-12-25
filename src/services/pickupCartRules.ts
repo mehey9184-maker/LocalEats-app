@@ -3,7 +3,11 @@ import {normalizePickupCart} from "./pickupMapping.ts";
 type CartResult={items:CartItem[];error?:string};
 const text=(v:unknown,max=200)=>typeof v==="string"&&v.trim().length>0&&v.length<=max;
 const notes=(item:Pick<CartItem,"specialInstructions">)=>(item.specialInstructions??"").trim();
-const sameLine=(a:CartItem,b:Pick<CartItem,"id"|"shopId"|"specialInstructions">)=>a.id===b.id&&a.shopId===b.shopId&&notes(a)===notes(b);
+/** Matches the normalized line identity used by pickup cart mutations. */
+export function pickupCartLineKey(item:Pick<CartItem,"id"|"shopId"|"specialInstructions">):string{
+ return JSON.stringify([item.shopId,item.id,notes(item)]);
+}
+const sameLine=(a:CartItem,b:Pick<CartItem,"id"|"shopId"|"specialInstructions">)=>pickupCartLineKey(a)===pickupCartLineKey(b);
 function check(cart:CartItem[]):string|undefined {
  if(!cart.length)return;
  try{normalizePickupCart(cart);if(new Set(cart.map(i=>i.id)).size>50)throw Error("Choose up to 50 different menu items.");return;}

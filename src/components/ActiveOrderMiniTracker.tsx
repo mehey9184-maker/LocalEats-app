@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Bike, Utensils, Package, ChevronRight, X, Sparkles, Clock } from "lucide-react";
 import { Order, Shop, Screen } from "../types";
@@ -28,6 +28,7 @@ export const ActiveOrderMiniTracker: React.FC<ActiveOrderMiniTrackerProps> = ({
   isReadyAcknowledged,
 }) => {
   const [minimized, setMinimized] = useState(false);
+  const summaryId = useId();
 
   // Hidden on screens where full tracking or checkout is already active
   const hiddenScreens: Screen[] = [
@@ -153,15 +154,12 @@ export const ActiveOrderMiniTracker: React.FC<ActiveOrderMiniTrackerProps> = ({
             transition={{ type: "spring", stiffness: 350, damping: 30 }}
             className="le-radius-card pointer-events-auto w-full max-w-md bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl rounded-2xl p-2.5 sm:p-3 shadow-[0_16px_40px_rgba(0,0,0,0.18)] border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2.5"
           >
-            {/* Left side: Icon with pulse */}
-            <div
-              onClick={handleClick}
-              className="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer group"
-            >
+            {/* Informational summary. The native Track button is the single tracking action. */}
+            <div id={summaryId} className="flex items-center gap-2.5 flex-1 min-w-0">
               <div
-                className={`w-10 h-10 rounded-xl flex items-center justify-center relative shrink-0 ${statusInfo.bg} transition-transform group-hover:scale-105`}
+                className={`w-10 h-10 rounded-xl flex items-center justify-center relative shrink-0 ${statusInfo.bg}`}
               >
-                <StatusIcon className={`w-5 h-5 ${statusInfo.color}`} />
+                <StatusIcon aria-hidden="true" className={`w-5 h-5 ${statusInfo.color}`} />
                 <span className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5">
 
                   <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-orange-500"></span>
@@ -189,10 +187,11 @@ export const ActiveOrderMiniTracker: React.FC<ActiveOrderMiniTrackerProps> = ({
               <button
                 type="button"
                 onClick={handleClick}
-                className="min-h-11 px-3 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-[11px] font-bold shadow-md shadow-orange-600/20 active:scale-[0.98] transition-all flex items-center gap-1 cursor-pointer"
+                aria-describedby={summaryId}
+                className="min-h-[44px] min-w-[44px] px-3 py-1.5 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700 dark:focus-visible:outline-orange-300 bg-orange-600 hover:bg-orange-700 text-white text-[11px] font-bold shadow-md shadow-orange-600/20 active:scale-[0.98] transition-all flex items-center gap-1 cursor-pointer"
               >
                 <span>Track</span>
-                <ChevronRight className="w-3.5 h-3.5" />
+                <ChevronRight aria-hidden="true" className="w-3.5 h-3.5" />
               </button>
 
               <button

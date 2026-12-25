@@ -212,10 +212,10 @@ export function SettingsScreen({
           aria-label={signedIn?`Edit profile for ${displayName}`:"Sign in to manage your account"}
           className="le-radius-card w-full text-left p-4 rounded-3xl focus-visible:outline-2 focus-visible:outline-orange-500 focus-visible:outline-offset-2 bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 shadow-sm flex items-center justify-between cursor-pointer hover:border-orange-300 dark:hover:border-orange-700 transition"
         >
-          <div className="flex items-center gap-3.5">
+          <div className="flex min-w-0 flex-1 items-center gap-3.5">
             <LocalAvatarBadge uid={avatarUid} name={displayName}/>
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+            <div className="min-w-0 flex-1">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white break-words [overflow-wrap:anywhere]">
                 {displayName}
               </h3>
               <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
@@ -223,7 +223,7 @@ export function SettingsScreen({
               </p>
             </div>
           </div>
-          <ChevronRight className="w-5 h-5 text-slate-400" />
+          <ChevronRight className="w-5 h-5 shrink-0 text-slate-400" aria-hidden="true"/>
         </button>
 
         {/* Preferences Section */}

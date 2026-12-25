@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from "react";
-import {RefreshCw,CheckCircle2,AlertCircle,Check} from "lucide-react";
+import {RefreshCw,CheckCircle2,AlertCircle} from "lucide-react";
 import {AnimatePresence,motion,useReducedMotion} from "motion/react";
 import {LocalEatsLogo} from "./LocalEatsLogo";
 import {type CustomerReleaseInfo} from "../services/customerRelease";
@@ -46,14 +46,14 @@ export function AppUpdateExperience({onClose,onReady,verify=verifyInstalledWorke
     <h1 id="update-heading" className="font-display font-bold text-2xl">{status==="ready"?"Ready to reopen":status==="failed"?"Update not verified":status==="previous"?"Previous version available":"Getting LocalEats ready"}</h1>
     <p className="mt-2 text-sm font-medium text-slate-600 dark:text-slate-300" role="status">{status==="ready"?"Static app files verified. Reopening…":status==="failed"?"Reconnect and try again, or keep using this page.":status==="previous"?`Version ${release?.version} has a verified set of app files. Open it or keep using this page.`:release?`Preparing v${release.version}`:"Checking app files…"}</p>
     {release&&status!=="failed"&&status!=="previous"&&<section aria-label="Release notes" className="mt-7 text-left">
-      <div className="flex items-center justify-between gap-3 text-xs font-semibold text-slate-600 dark:text-slate-300"><span>What's new</span><span className="shrink-0">{noteIndex+1}/{release.changes.length}</span></div>
+      <div className="flex items-center justify-between gap-3 text-xs font-semibold text-slate-600 dark:text-slate-300"><span>What's new</span><span className="shrink-0">{noteIndex+1} of {release.changes.length} notes</span></div>
       <div className="le-release-note-window mt-2" aria-hidden="true">
         <AnimatePresence initial={false} mode="wait">
           <motion.div key={noteIndex} className="le-release-note flex items-start gap-2.5"
             initial={reduceMotion?false:{opacity:0,y:6}} animate={{opacity:1,y:0}}
             exit={reduceMotion?{opacity:1,y:0}:{opacity:0,y:-4}}
             transition={{duration:reduceMotion?0:0.26,ease:"easeOut"}}>
-            <Check className="mt-0.5 size-4 shrink-0 text-orange-700 dark:text-orange-300" aria-hidden="true"/>
+            <span className="mt-1.5 size-2 shrink-0 rounded-full bg-orange-600 dark:bg-orange-300" aria-hidden="true"/>
             <span className="text-sm font-semibold leading-snug text-slate-800 dark:text-slate-100">{release.changes[noteIndex]}</span>
           </motion.div>
         </AnimatePresence>

@@ -74,8 +74,19 @@ try {
   await page.getByRole("button",{name:"Continue to password"}).click();
   await page.getByRole("heading",{name:/Make it yours/i}).waitFor();
   await page.getByLabel("Step 2 of 4").waitFor();
-  assert.equal(await page.getByRole("button",{name:"Create account"}).isDisabled(),true);
+  // Invalid attempts must remain local and focus the first failing field.
+  await page.getByRole("button",{name:"Create account"}).click();
+  await page.getByText("Enter a password.",{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>document.activeElement?.id),"signup-password");
+  await page.getByLabel("Password",{exact:true}).fill("short");
+  await page.getByRole("button",{name:"Create account"}).click();
+  await page.getByText("Use at least 8 characters.",{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>document.activeElement?.id),"signup-password");
   await page.getByLabel("Password",{exact:true}).fill("my-long-pass123");
+  await page.getByRole("button",{name:"Create account"}).click();
+  await page.getByText("Confirm your password.",{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>document.activeElement?.id),"signup-confirm-password");
+  assert.equal(await page.evaluate(()=>window.__localeatsSyntheticRegistrations?.()),0);
   await page.getByLabel("Confirm password").fill("my-long-pass123");
   await page.getByRole("button",{name:"Show password"}).click();
   assert.equal(await page.getByLabel("Password",{exact:true}).getAttribute("type"),"text");
@@ -100,7 +111,7 @@ try {
   await page.screenshot({path:path.join(dir,`04-verify-${width}.png`),fullPage:true});
   await page.getByRole("button",{name:/Browse menus for now/}).click();
   await page.getByRole("heading",{name:"Welcome to LocalEats!"}).waitFor();
-  await page.getByRole("button",{name:/Skip for now/}).click();
+  await page.getByRole("button",{name:"Continue to LocalEats"}).click();
   await page.getByRole("heading",{name:"Explore local kitchens."}).waitFor();
   assert.equal(await page.getByRole("heading",{name:"Before you explore"}).count(),0);
   await page.getByText("Location needed to order",{exact:true}).waitFor();

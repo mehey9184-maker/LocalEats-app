@@ -1,3 +1,4 @@
+import {moveCustomerMap} from "../services/customerMapMotion";
 import {verifiedShopPoint} from "../services/mapShopFacts";
 import {shopRatingLabel} from "../services/catalogFacts";
 import {addressAccuracyLabel,boundedAddressJson,createAddressLookupController} from "../services/addressLookup";
@@ -6,14 +7,14 @@ import { useMap, useMapEvents, MapContainer, TileLayer, Marker, Popup, Circle } 
 import L from 'leaflet';
 import { CheckCircle, MapPin, AlertTriangle, AlertCircle, ExternalLink, Maximize2, Minimize2, Layers, Compass, Crosshair, Phone, Heart, Star } from 'lucide-react';
 import { toast } from 'sonner';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { calculateDistance, DEFAULT_COORDS } from '../utils';
 import { MapLegend } from './MapLegend';
 
 
 export const userMapIcon = L.divIcon({
   html: `<div class="relative w-12 h-12 flex flex-col items-center justify-center">
-    <span class="absolute inset-0 rounded-full bg-blue-500/30 animate-ping"></span>
+    <span class="absolute inset-0 rounded-full bg-blue-500/30 motion-safe:animate-ping"></span>
     <div class="bg-blue-600 p-2.5 rounded-full border-3 border-white shadow-2xl text-white flex items-center justify-center relative z-10 ring-4 ring-blue-400/50">
       <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
         <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
@@ -83,7 +84,7 @@ export const createRiderMapIcon = (vehicleType?: string) => {
 
   return L.divIcon({
     html: `<div class="relative w-12 h-12 drop-shadow-xl flex flex-col items-center justify-center">
-      <span class="absolute inset-0 rounded-full bg-indigo-500/25 animate-ping"></span>
+      <span class="absolute inset-0 rounded-full bg-indigo-500/25 motion-safe:animate-ping"></span>
       <div class="bg-indigo-600 p-2 rounded-full border-3 border-white shadow-lg text-white flex items-center justify-center relative z-10 ring-4 ring-indigo-400/50">
         ${iconSvg}
       </div>
@@ -139,6 +140,8 @@ export function MapFocusTracker({
   const activeCoords = coords || (center ? { lat: center[0], lng: center[1] } : userLocation);
   const previousRevision=useRef(focusRevision);
   const map = useMap();
+  const reduceMapMotion=useReducedMotion()===true;
+  useEffect(()=>{if(reduceMapMotion)map.stop();},[reduceMapMotion,map]);
   const [hasPanned, setHasPanned] = useState(false);
   const prevCoordsRef = useRef<{ lat: number; lng: number } | null>(null);
 
@@ -149,15 +152,12 @@ export function MapFocusTracker({
       const isNew = !prev || Math.abs(prev.lat - activeCoords.lat) > 0.0001 || Math.abs(prev.lng - activeCoords.lng) > 0.0001;
       const explicit=previousRevision.current!==focusRevision;previousRevision.current=focusRevision;
       if (isNew||explicit) {
-        map.flyTo({ lat: activeCoords.lat, lng: activeCoords.lng }, Math.max(15, map.getZoom()), {
-          animate: true,
-          duration: 1.0,
-        });
+        moveCustomerMap(map,{ lat: activeCoords.lat, lng: activeCoords.lng },Math.max(15,map.getZoom()),1.0,reduceMapMotion);
         prevCoordsRef.current = activeCoords;
         setHasPanned(false);
       }
     }
-  }, [activeCoords?.lat, activeCoords?.lng, focusRevision,map]);
+  }, [activeCoords?.lat, activeCoords?.lng, focusRevision,map,reduceMapMotion]);
 
   useMapEvents({
     dragstart: () => {
@@ -178,10 +178,7 @@ export function MapFocusTracker({
 
   const handleReturnToLocation = () => {
     if (userLocation) {
-      map.flyTo({ lat: userLocation.lat, lng: userLocation.lng }, 16, {
-        animate: true,
-        duration: 0.8,
-      });
+      moveCustomerMap(map,{ lat: userLocation.lat, lng: userLocation.lng },16,0.8,reduceMapMotion);
       setHasPanned(false);
       if (onRecenter) onRecenter();
     }
@@ -190,13 +187,13 @@ export function MapFocusTracker({
   if (!userLocation || !hasPanned) return null;
 
   return (
-    <div className="absolute top-14 left-3 z-[1000] animate-in fade-in slide-in-from-top-2 duration-200">
+    <div className="absolute top-14 left-3 z-[1000] motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2 duration-200">
       <button
         type="button"
         onClick={handleReturnToLocation}
         className="bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-[11px] uppercase tracking-wider px-3.5 py-2 rounded-xl shadow-xl flex items-center gap-2 transition-all active:scale-[0.98] cursor-pointer border border-white/80 dark:border-slate-800"
       >
-        <Crosshair className="w-3.5 h-3.5 text-white animate-spin duration-[4000ms]" />
+        <Crosshair className="w-3.5 h-3.5 text-white motion-safe:animate-spin duration-[4000ms]" />
         <span>Return to My Spot</span>
       </button>
     </div>
@@ -219,21 +216,22 @@ export function InvalidateMapSize({ trigger }: { trigger?: any }) {
 // Memoized Customer Location Pin (Guaranteed top z-index to prevent being obscured by shops)
 export const MemoizedCustomerMarker = React.memo(
   function MemoizedCustomerMarker({ lat, lng }: { lat: number; lng: number }) {
+    const reduceMotion=useReducedMotion();
     return (
       <Marker position={[lat, lng]} icon={userMapIcon} zIndexOffset={2000}>
         <Popup>
           <motion.div
-            initial={{ opacity: 0, scale: 0.9, y: 4 }}
+            initial={reduceMotion?false:{ opacity: 0, scale: 0.9, y: 4 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: 4 }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: reduceMotion?0:0.2 }}
             className="p-1 min-w-[140px]"
           >
             <div className="flex items-center gap-1.5 mb-0.5">
-              <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse"></span>
+              <span className="w-2 h-2 rounded-full bg-blue-600 motion-safe:animate-pulse"></span>
               <p className="font-extrabold text-xs text-blue-600 dark:text-blue-400">Your Location</p>
             </div>
-            <p className="text-[10px] text-slate-500 font-medium">Verified customer delivery spot</p>
+            <p className="text-[10px] text-slate-500 font-medium">Device location for pickup</p>
           </motion.div>
         </Popup>
       </Marker>
@@ -339,6 +337,7 @@ export const MemoizedShopMarker = React.memo(
     statusLabel?:string;
     onSelectShop: (id: string) => void;
   }) {
+    const reduceMotion=useReducedMotion();
     const shopIcon = useMemo(() => createShopMapIcon(isOpen), [isOpen]);
     const point=verifiedShopPoint(shop);
     if(!point)return null;
@@ -353,10 +352,10 @@ export const MemoizedShopMarker = React.memo(
       >
         <Popup>
           <motion.div
-            initial={{ opacity: 0, scale: 0.9, y: 4 }}
+            initial={reduceMotion?false:{ opacity: 0, scale: 0.9, y: 4 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: 4 }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: reduceMotion?0:0.2 }}
             className="p-1.5 min-w-[160px]"
           >
             <div className="flex items-center gap-1.5 mb-1">
@@ -395,7 +394,8 @@ export const MemoizedShopMarker = React.memo(
     prev.isOpen === next.isOpen
 );
 
-export function AddressSearch({ onSelect, initialAddress, initialCoords, shopCoords }: { 
+export function AddressSearch({ onSelect, initialAddress, initialCoords, shopCoords,inputId }: {
+  inputId?:string;
   onSelect: (data: { address: string, lat: number, lng: number }) => void, 
   initialAddress?: string,
   initialCoords?: { lat: number, lng: number },
@@ -632,7 +632,8 @@ export function AddressSearch({ onSelect, initialAddress, initialCoords, shopCoo
               value={query}
               onChange={(e) => updateQuery(e.target.value)}
               onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();void handleSearch(query);}}}
-              aria-label="Address search"
+              id={inputId}
+              aria-label={inputId?undefined:"Address search"}
               placeholder="Enter an address or paste coordinates"
               className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-5 py-4 pl-12 text-[15px] focus:outline-none focus:ring-2 focus:ring-orange-500/50 shadow-sm transition-all text-slate-900 dark:text-white"
             />

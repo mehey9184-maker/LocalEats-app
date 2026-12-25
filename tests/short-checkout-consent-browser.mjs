@@ -25,7 +25,7 @@ try{await server.listen();b=await chromium.launch({headless:true,...(process.env
  const intro=p.getByRole('dialog',{name:'Welcome to LocalEats!'});await intro.waitFor();
  assert.match(await intro.getByRole('link',{name:'Watch video',exact:true}).getAttribute('href'),/4097580040373737/);
  assert.match(await intro.getByRole('link',{name:'Follow on Facebook',exact:true}).getAttribute('href'),/61597127125744/);
- await intro.getByRole('button',{name:/Skip for now/}).click();await p.reload();await p.getByRole('button',{name:'New customer guide'}).click();await p.getByText('The optional welcome is shown once.',{exact:false}).waitFor();assert.equal(await intro.count(),0);
+ await intro.getByRole('button',{name:/Continue to LocalEats/}).click();await p.reload();await p.getByRole('button',{name:'New customer guide'}).click();await p.getByText('The optional welcome is shown once.',{exact:false}).waitFor();assert.equal(await intro.count(),0);
  await p.getByRole('button',{name:'Support',exact:true}).click();await p.getByRole('link',{name:/How LocalEats works/}).waitFor();assert.match(await p.getByRole('link',{name:/How LocalEats works/}).getAttribute('href'),/4097580040373737/);
  for(const scenario of ['paused','ineligible']){
   await p.goto('http://127.0.0.1:'+server.httpServer.address().port+'/tests/short-checkout-consent-fixture.html?scenario='+scenario);

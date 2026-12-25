@@ -35,3 +35,17 @@ export function retainOlderHistoryOnArrival(previous:PickupOrder[],next:PickupOr
  const seen=new Set(next.map(order=>order.id));
  return [...previous.slice(overlap),...older].filter(order=>{if(seen.has(order.id))return false;seen.add(order.id);return true;});
 }
+
+/** Display the year only when the pickup date belongs to a different local
+ * calendar year. Invalid/missing dates must never be called recent. */
+export function formatPickupHistoryDate(value:unknown,now:Date=new Date(),locale?:string):string{
+ if(typeof value!=="string")return "Date unavailable";
+ const stamp=/^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.exec(value);
+ if(!stamp)return "Date unavailable";
+ const [,y,m,d]=stamp,year=Number(y),month=Number(m),day=Number(d);
+ const daysInMonth=[31,year%4===0&&(year%100!==0||year%400===0)?29:28,31,30,31,30,31,31,30,31,30,31];
+ if(month<1||month>12||day<1||day>daysInMonth[month-1])return "Date unavailable";
+ const date=new Date(value);
+ if(!Number.isFinite(date.getTime())||!Number.isFinite(now.getTime()))return "Date unavailable";
+ return new Intl.DateTimeFormat(locale,{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",...(date.getFullYear()!==now.getFullYear()?{year:"numeric"}:{} )}).format(date);
+}
