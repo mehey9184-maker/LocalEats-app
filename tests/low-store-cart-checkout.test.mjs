@@ -1,0 +1,54 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {build} from "esbuild";
+import {createRequire} from "node:module";
+import React from "react";
+import {renderToStaticMarkup} from "react-dom/server";
+import {pickupCartLineKey} from "../src/services/pickupCartRules.ts";
+const read=p=>readFileSync(p,"utf8");
+test("store section controls expose selected state and hours do not imply all-week service",()=>{
+ const app=read("src/App.tsx");
+ assert.match(app,/aria-pressed=\{isFavorite\}/);
+ assert.match(app,/aria-label="Favorite shop"/);
+ assert.match(app,/aria-pressed=\{activeTab === tab\}/);
+ assert.match(app,/tab === "info" \? "Information"/);
+ assert.match(app,/Listed hours/);
+ assert.doesNotMatch(app,/Monday - Sunday/);
+ assert.match(app,/This shop is not accepting pickup orders right now/);
+ assert.doesNotMatch(app,/protect your funds|live heartbeat in over/i);
+});
+test("stable normalized cart identity distinguishes instruction variants and survives deleting earlier lines",()=>{
+ const a={id:"meal",shopId:"shop",specialInstructions:"  No spice "};
+ const b={...a,specialInstructions:"Extra spice"};
+ assert.equal(pickupCartLineKey(a),pickupCartLineKey({...a,specialInstructions:"No spice",quantity:2}));
+ assert.notEqual(pickupCartLineKey(a),pickupCartLineKey(b));
+ assert.notEqual(pickupCartLineKey(a),pickupCartLineKey({...a,shopId:"another"}));
+ assert.deepEqual([a,b].map(pickupCartLineKey).slice(1),[b].map(pickupCartLineKey));
+ assert.match(read("src/components/CartDrawer.tsx"),/key=\{pickupCartLineKey\(item\)\}/);
+ assert.match(read("src/components/CartDrawer.tsx"),/<QuantityValue value=\{item.quantity\}/);
+});
+const bundle=await build({entryPoints:["src/components/PickupCheckoutSheet.tsx"],write:false,bundle:true,platform:"node",format:"cjs",packages:"external"});
+const module={exports:{}};new Function("require","module","exports",bundle.outputFiles[0].text)(createRequire(import.meta.url),module,module.exports);
+const {PickupCheckoutSheet}=module.exports;
+const noop=()=>{},props={stage:"review",busy:true,progress:"Checking pickup price…",shopName:"Example",count:1,estimate:25,name:"Customer",phone:"0712345678",payment:"cash",cashDisabled:false,errors:{},nameRef:{current:null},phoneRef:{current:null},onName:noop,onPhone:noop,onPayment:noop,onClose:noop,onReview:noop,onEdit:noop,onPlace:noop,onRetryQuote:noop,onStopQuote:noop,onRetryPrevious:noop,quote:null,error:"",enabled:true,canSubmit:false,unresolved:false,shopMissing:false,online:true,confirmedPickup:null,onDone:noop};
+test("only a running quote displays the stop price check action",()=>{
+ assert.match(renderToStaticMarkup(React.createElement(PickupCheckoutSheet,{...props,quoteChecking:true})),/Stop checking price/);
+ const recovering=renderToStaticMarkup(React.createElement(PickupCheckoutSheet,{...props,progress:"Retrying pickup submission…",quoteChecking:false,unresolved:true,recovery:{phase:"reserved"}}));
+ assert.match(recovering,/Retrying pickup submission/);
+ assert.doesNotMatch(recovering,/Stop checking price/);
+ assert.match(read("src/screens/CheckoutScreen.tsx"),/quoteChecking=\{checkoutWork === "quote"\}/);
+});
+test("checkout only offers verified shop payment options, never silently selects card",()=>{
+ const details=options=>renderToStaticMarkup(React.createElement(PickupCheckoutSheet,{...props,stage:"details",busy:false,paymentMethods:options}));
+ assert.doesNotMatch(details(null),/name="pickup-sheet-payment"/);
+ assert.doesNotMatch(details([]),/name="pickup-sheet-payment"/);
+ assert.match(details(["cash"]),/>Cash</);
+ assert.doesNotMatch(details(["cash"]),/Physical card machine/);
+ const cardOnly=details(["card_machine"]);
+ assert.match(cardOnly,/Physical card machine/);assert.doesNotMatch(cardOnly,/>Cash</);
+ assert.doesNotMatch(cardOnly,/checked=""/);
+ const review=renderToStaticMarkup(React.createElement(PickupCheckoutSheet,{...props,busy:false,paymentMethods:["card_machine"],quote:{lines:[],total_minor:2500,can_submit:false,payment_methods:["card_machine"]}}));
+ assert.match(review,/Choose an available payment method/);
+ assert.doesNotMatch(review,/Place order/);
+});

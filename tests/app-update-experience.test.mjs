@@ -59,3 +59,11 @@ test("a verified worker must still control the page at the moment of reopening",
  container.controller=second;assert.equal(verifiedWorkerStillCurrent(container,first,ctrl.signal),false);
  container.controller=first;ctrl.abort();assert.equal(verifiedWorkerStillCurrent(container,first,ctrl.signal),false);
 });
+test("verified prior release is an explicit recovery choice, not automatic readiness",async()=>{
+ const release={version:"4.0.0",changes:["Previous release"]};
+ const container={controller:{scriptURL:origin+"/sw.js",postMessage(_m,[port]){port.postMessage({type:VERIFY_UPDATE,status:"rollback_available",release});}}};
+ const result=await verifyRootAppUpdate(container,origin,()=>{},new AbortController().signal,100);
+ assert.deepEqual(result,{kind:"rollback_available",release});
+ container.controller.postMessage=(_m,[port])=>port.postMessage({type:VERIFY_UPDATE,status:"rollback_available",release:{version:"invalid",changes:[]}});
+ await assert.rejects(verifyRootAppUpdate(container,origin,()=>{},new AbortController().signal,100),/Previous release could not be verified/);
+});

@@ -49,13 +49,15 @@ interface SettingsScreenProps {
   triggerHaptic?: (duration?: number) => void;
   isOnline?: boolean;
   onSubscribeToPush?: () => Promise<boolean>;
+  onDisableOrderAlerts?:()=>Promise<boolean>;
+  orderAlertsDisabled?:boolean;orderAlertsOffConfirmed?:boolean;orderAlertsConnected?:boolean;
   nearbyShopAlerts?: boolean;
   onNearbyShopAlertsChange?: (enabled:boolean)=>void;
   [key: string]: any;
 }
 
 /** Customer notification preference; no developer test controls. */
-function CustomerNotificationSettings({onEnable}: {onEnable: () => Promise<boolean>}) {
+function CustomerNotificationSettings({onEnable,onDisable,disabled=false,offConfirmed=false,connected=false}: {onEnable: () => Promise<boolean>;onDisable?:()=>Promise<boolean>;disabled?:boolean;offConfirmed?:boolean;connected?:boolean}) {
   const [permission, setPermission] = React.useState<string>("checking");
   const [busy, setBusy] = React.useState(false);
   const [status, setStatus] = React.useState("");
@@ -99,6 +101,7 @@ function CustomerNotificationSettings({onEnable}: {onEnable: () => Promise<boole
     }
   };
 
+  const disable=async()=>{if(busy||!onDisable)return;setBusy(true);setStatus("");try{const confirmed=await onDisable();setStatus(confirmed?"Pickup alerts turned off on this device. Orders remain available.":"Alert shutdown not fully confirmed. Automatic registration is stopped here. Retry or block alerts in your browser settings.");}catch{setStatus("Alert shutdown not confirmed. Check browser or device settings.");}finally{setBusy(false);}};
   return (
     <section aria-label="Pickup notification settings" className="le-radius-card rounded-3xl border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-800 p-4 space-y-3">
       <div className="flex min-w-0 items-center gap-3">
@@ -108,8 +111,8 @@ function CustomerNotificationSettings({onEnable}: {onEnable: () => Promise<boole
         <div>
           <h2 className="text-sm font-bold text-slate-900 dark:text-white">Pickup notifications</h2>
           <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
-            {permission === "granted"
-              ? "Browser alerts allowed · automatically enabled when registered"
+            {disabled ? offConfirmed?"Pickup alerts off on this device":"Opt-out requested · checking confirmation" : connected&&permission==="granted" ? "Pickup alerts connected" : permission === "granted"
+              ? "Browser permission allowed · connection not confirmed"
               : permission === "denied" ? "Blocked in browser settings"
               : permission === "default" ? "Enable when you are ready"
               : "Browser alerts unavailable"}
@@ -117,12 +120,13 @@ function CustomerNotificationSettings({onEnable}: {onEnable: () => Promise<boole
         </div>
       </div>
       <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
-        {permission === "denied" ? "Allow notifications in your browser or device settings, then check permission." : "Notifications are optional."} Your order status is always available in Orders.
+        {permission === "denied" ? "Allow notifications in your browser or device settings, then check permission." : "Notifications are optional. Manage pickup alerts for this account and device, or block LocalEats alerts in your browser settings."} Your order status is always available in Orders.
       </p>
       <button type="button" onClick={() => { void enable(); }} disabled={busy || permission === "unsupported"}
         className="min-h-11 rounded-xl bg-orange-600 text-white px-4 py-2 text-xs font-bold disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500">
-        {busy ? "Connecting…" : permission === "granted" ? "Reconnect order alerts" : permission === "denied" ? "Check permission" : "Enable order alerts"}
+        {busy ? "Working…" : disabled?"Enable order alerts":permission === "granted" ? "Reconnect order alerts" : permission === "denied" ? "Check permission" : "Enable order alerts"}
       </button>
+      {onDisable&&(!disabled||!offConfirmed)&&<button type="button" disabled={busy} onClick={()=>void disable()} className="ml-2 min-h-11 rounded-xl border border-slate-300 px-4 text-xs font-semibold disabled:opacity-50 dark:border-slate-600">{disabled?"Retry turning off":"Turn off pickup alerts"}</button>}
       {status && <p role="status" aria-live="polite" className="text-xs text-slate-700 dark:text-slate-200">{status}</p>}
     </section>
   );
@@ -166,6 +170,7 @@ export function SettingsScreen({
   onSubscribeToPush,
   nearbyShopAlerts,
   onNearbyShopAlertsChange,
+  onDisableOrderAlerts,orderAlertsDisabled,orderAlertsOffConfirmed,orderAlertsConnected,
 }: SettingsScreenProps) {
   const isAdmin = userProfile?.role === "admin" || userProfile?.is_admin === true;
   const isMerchant = userProfile?.role === "merchant" || userProfile?.role === "shop_owner" || userProfile?.is_vendor === true;
@@ -207,10 +212,10 @@ export function SettingsScreen({
           aria-label={signedIn?`Edit profile for ${displayName}`:"Sign in to manage your account"}
           className="le-radius-card w-full text-left p-4 rounded-3xl focus-visible:outline-2 focus-visible:outline-orange-500 focus-visible:outline-offset-2 bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 shadow-sm flex items-center justify-between cursor-pointer hover:border-orange-300 dark:hover:border-orange-700 transition"
         >
-          <div className="flex items-center gap-3.5">
+          <div className="flex min-w-0 flex-1 items-center gap-3.5">
             <LocalAvatarBadge uid={avatarUid} name={displayName}/>
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+            <div className="min-w-0 flex-1">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white break-words [overflow-wrap:anywhere]">
                 {displayName}
               </h3>
               <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
@@ -218,7 +223,7 @@ export function SettingsScreen({
               </p>
             </div>
           </div>
-          <ChevronRight className="w-5 h-5 text-slate-400" />
+          <ChevronRight className="w-5 h-5 shrink-0 text-slate-400" aria-hidden="true"/>
         </button>
 
         {/* Preferences Section */}
@@ -240,7 +245,7 @@ export function SettingsScreen({
         {/* Customer-facing notification preference; no test controls. */}
         {(onSubscribeToPush||onNearbyShopAlertsChange)&&<section aria-label="Notifications preferences" className="space-y-2.5">
           <h2 className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 px-1">Notifications</h2>
-          {onSubscribeToPush && <CustomerNotificationSettings onEnable={onSubscribeToPush} />}
+          {onSubscribeToPush && <CustomerNotificationSettings onEnable={onSubscribeToPush} onDisable={onDisableOrderAlerts} disabled={orderAlertsDisabled} offConfirmed={orderAlertsOffConfirmed} connected={orderAlertsConnected} />}
           {onNearbyShopAlertsChange&&<label className="flex min-h-[44px] items-center justify-between gap-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4">
             <span><span className="block text-sm font-semibold">Shop updates</span><span className="block text-xs font-medium text-slate-600 dark:text-slate-300">New nearby shops and favourite-shop meals or reopening. At most once a week, 08:00–20:00, while LocalEats is open.</span></span>
             <input type="checkbox" checked={nearbyShopAlerts??false} className="h-5 w-5 shrink-0 accent-orange-600" onChange={event=>onNearbyShopAlertsChange(event.target.checked)}/>

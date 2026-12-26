@@ -40,9 +40,9 @@ test("approved public catalog includes distant shops but cannot activate pickup 
  const client=read("src/pickup/client.ts");
  const service=read("src/services/customerPickup.ts");
  const mapping=read("src/services/pickupMapping.ts");
- assert.match(client,/approvedShops:\(\)=>request\("\/api\/v1\/catalog\/shops","GET",undefined,true\)/);
+ assert.match(client,/approvedShops:\(signal\?:AbortSignal\)=>request\("\/api\/v1\/catalog\/shops","GET",undefined,true,signal\)/);
  assert.match(client,/shops:\(location:Location\)=>request\("\/api\/v1\/catalog\/pickup-shops\?/);
- assert.match(service,/const approvedShopReads=createApprovedShopReadCache\(\(\)=>customerPickupApi\.approvedShops\(\)\)/);
+ assert.match(service,/const approvedShopReads=createApprovedShopReadCache\(signal=>customerPickupApi\.approvedShops\(signal\)\)/);
  assert.match(service,/const listing=await approvedShopReads\.read\(\)/);
  assert.match(service,/typeof raw\.is_active!=="boolean"/);
  assert.match(service,/pickupDistanceKm\(location,raw\)/);

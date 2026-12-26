@@ -31,7 +31,7 @@ try{
   await page.getByRole('button',{name:'New account welcome'}).click();
   const dialog=page.getByRole('dialog');await dialog.getByRole('heading',{name:'Welcome to LocalEats!'}).waitFor();
   assert.match(await dialog.innerText(),/Good food\. Closer to home\./);
-  await dialog.getByRole('button',{name:/Skip for now/}).click();
+  await dialog.getByRole('button',{name:/Continue to LocalEats/}).click();
   await dialog.waitFor({state:'detached'});
   assert.ok(await page.getByRole('button',{name:'Review privacy information'}).isVisible());
   assert.ok(await page.getByRole('button',{name:'Cookie preferences'}).isVisible());

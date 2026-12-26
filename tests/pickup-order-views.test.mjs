@@ -19,11 +19,11 @@ test("acknowledged Ready stays active until authoritative collection; payment re
 });
 test("a stale older page cannot put a still-active recent pickup in History",()=>{
  const recent=[order("a","ready_for_pickup")],older=[order("a","collected"),order("old","pending")];
- assert.deepEqual(historyPickups(recent,older).map(o=>o.id),["old"]);
+ assert.deepEqual(historyPickups(recent,older).map(o=>o.id),[]);
 });
 test("older authenticated pages remain accessible; switching order views does not force an extra network request",()=>{
  const recent=[order("ready","ready_for_pickup"),order("done","collected")],older=[order("old","pending"),order("done","collected")];
- assert.deepEqual(historyPickups(recent,older).map(x=>x.id),["done","old"]);
+ assert.deepEqual(historyPickups(recent,older).map(x=>x.id),["done"]);
  const app=readFileSync("src/App.tsx","utf8");
  assert.match(app,/insidePickupOrders=currentScreen==="order-history"\|\|currentScreen==="order-tracking"/);
  assert.match(app,/if\(insidePickupOrders\)refreshPickupHistory\.current\(\);\s*\}, \[insidePickupOrders\]\)/);

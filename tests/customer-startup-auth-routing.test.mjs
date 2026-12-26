@@ -13,8 +13,9 @@ test("Firebase-backed session checks wait for persistence hydration",()=>{
  const getUser=auth.slice(auth.indexOf("getUser: async () =>"),auth.indexOf("onAuthStateChange:"));
  assert.match(getUser,/await auth\.authStateReady\(\)/);
  const listener=auth.slice(auth.indexOf("onAuthStateChange: (listener) =>"),auth.indexOf("from: (table)"));
- assert.match(listener,/auth\.authStateReady\(\)\.then\(\(\) => formatSession\(auth\.currentUser\)\)/);
- assert.match(listener,/if \(active\) listener\('INITIAL_SESSION', session\)/);
+ assert.match(listener,/auth\.authStateReady\(\)\.then\(async \(\) =>/);
+ assert.match(listener,/const account=auth\.currentUser;[\s\S]*await formatSession\(account\)/);
+ assert.match(listener,/if \(active && auth\.currentUser===account\) listener\('INITIAL_SESSION', session\)/);
  assert.match(listener,/active = false/);
 });
 
@@ -22,7 +23,7 @@ test("startup does not render the welcome screen or login before Firebase resolv
  assert.match(app,/useState<Screen\[\]>\(\["splash"\]\)/);
  assert.match(app,/useState\(true\);\s*const \[authRestoreSlow/);
  const gate=app.indexOf("if (isRestoringSession) {");
- const main=app.indexOf("return (\n    <div className=\"relative w-full max-w-\[100vw\] overflow-x-hidden\">",gate);
+ const main=app.indexOf("return (\n    <div data-app-shell",gate);
  assert.ok(gate>0 && main>gate);
  const skeleton=app.slice(gate,main);
  assert.match(skeleton,/AppSkeletonLoader/);
@@ -48,8 +49,9 @@ test("verified returning users navigate Home; signed-out users remain on welcome
 test("slow auth shows Retry instead of guessing or bypassing authentication",()=>{
  const gate=app.slice(app.indexOf("if (isRestoringSession) {"),app.indexOf("if (isRestoringSession) {")+1300);
  assert.match(gate,/authRestoreSlow &&/);
- assert.match(gate,/window\.location\.reload\(\)/);
- assert.doesNotMatch(gate,/setIsRestoringSession\(false\)/);
+ assert.match(gate,/setAuthRestoreAttempt\(/);
+ assert.doesNotMatch(gate,/window\.location\.reload\(\)/);
+ assert.match(gate,/!auth\.currentUser[\s\S]*setSession\(null\)/);
  assert.match(gate,/<AppSkeletonLoader \/>/);
  assert.doesNotMatch(gate,/userProfile=/);
 });

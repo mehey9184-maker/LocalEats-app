@@ -6,7 +6,7 @@ test("pickup profiles have no mandatory delivery address or phone, but invalid s
  const block=app.slice(app.indexOf("const handleUpdateProfile = async ()"),app.indexOf("const handleUpdateProfile = async ()")+3800);
  assert.doesNotMatch(block,/Phone Number cannot be empty|Delivery address cannot be empty/);
  assert.match(block,/if \(phone\.trim\(\) && !validateSAPhone\(phone\)\)/);
- assert.match(app,/Delivery Address &amp; Pin|Delivery Address & Pin/);
+ assert.match(app,/Saved Address &amp; Pin|Saved Address & Pin/);
 });
 test("explicit hosted profile edit does not report success or change the UI before server confirmation",()=>{
  const app=readFileSync("src/App.tsx","utf8");

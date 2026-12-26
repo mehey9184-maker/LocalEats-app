@@ -22,7 +22,7 @@ test("public shop with unknown customer GPS is real browsable menu but cannot or
 test("no GPS discovery requests public approved shops and their true menus without pseudo coordinates",()=>{
  const service=source("src/services/customerPickup.ts");
  assert.match(service,/export async function readPublicBrowseCatalog\(\)/);
- assert.match(service,/customerPickupApi\.approvedShops\(\)/);
+ assert.match(service,/customerPickupApi\.approvedShops\(signal\)/);
  assert.match(service,/menu:\(id,_signal,revision\)=>publicMenuCache\.read\(id,undefined,revision\)/);
  assert.match(service,/priorityMenu:\(id,_signal,revision\)=>readPriorityMenu\(id,revision\)/);
  assert.match(service,/customerPickupApi\.menu\(id,controller\.signal\)/);
@@ -42,7 +42,7 @@ test("real device catalog and GPS-less catalog cannot reuse each other's distanc
  assert.match(app,/Browse menus/);
  assert.match(app,/Location is required only when ordering/);
  assert.match(app,/No ordering without a verified location\.|No order can be placed until then/);
- assert.match(app,/setUserLocation\(null\);\s*setLocationIssue\(error\.code/);
+ assert.match(app,/setUserLocation\(null\);\s*const failure=pickupLocationFailure\(error\.code\);\s*setLocationIssue\(failure\.issue\)/);
  assert.match(app,/const targetShop=visibleShops\.find\(s=>s\.id===shopId\)/);
  assert.match(app,/!isWithinPickupArea\(targetShop\)/);
  assert.doesNotMatch(app,/setUserLocation\(\{lat:-26\.009012/);

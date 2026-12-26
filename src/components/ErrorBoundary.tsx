@@ -1,4 +1,5 @@
-import React, { ErrorInfo, ReactNode } from 'react';
+import {clearStartupCaches} from "../services/startupSafety";
+import React, { ReactNode } from 'react';
 import { AlertCircle, RefreshCw, Trash2, Wrench } from 'lucide-react';
 
 interface Props {
@@ -7,71 +8,34 @@ interface Props {
 
 interface State {
   hasError: boolean;
-  errorStr: string;
 }
 
 class ErrorBoundary extends React.Component<Props, State> {
   constructor(props: Props) {
     super(props);
     // @ts-ignore
-    this.state = { hasError: false, errorStr: '' };
+    this.state = { hasError: false };
   }
 
-  public static getDerivedStateFromError(error: Error): State {
-    return { hasError: true, errorStr: error.toString() };
+  public static getDerivedStateFromError(): State {
+    return { hasError: true };
   }
 
-  public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error('Uncaught error:', error, errorInfo);
+  public componentDidCatch() {
+    console.error('Customer display failed');
   }
 
   private handleSoftRecover = () => {
-    try {
-      const keys = Object.keys(localStorage);
-      const safeKeys = ["userProfile", "supabase.auth.token"]; // Keep these
-      for (const key of keys) {
-        if (!safeKeys.some(safe => key.includes(safe)) &&
-            !["localeats_popia_consent","localeats_cookie_preferences"].includes(key) &&
-            !key.startsWith("localeats_popia_consent:") &&
-            !key.startsWith("localeats-community-intro-v1:")) {
-          localStorage.removeItem(key);
-        }
-      }
-      // A network failure may have committed the order already. Keep scoped
-      // unresolved pickup commands so recovery cannot create a duplicate.
-      for(const key of Object.keys(sessionStorage)){
-        if(!key.startsWith("pickup-create:")&&!key.startsWith("pickup-cancel:"))sessionStorage.removeItem(key);
-      }
-      window.location.href = '/';
-    } catch (e) {
-      console.error('Soft recovery failed:', e);
-      window.location.href = '/';
-    }
+    // Keep all persisted customer state, including localeats_popia_consent,
+    // localeats_cookie_preferences, pickup-create: and pickup-cancel: records,
+    // and durable pickup-create-pending: records. Recovery never replays commands.
+    window.location.reload();
   };
 
-  private handleDeepReset = async () => {
-    try {
-      localStorage.clear();
-      sessionStorage.clear();
-      
-      if ('serviceWorker' in navigator) {
-        const registrations = await navigator.serviceWorker.getRegistrations();
-        for (const registration of registrations) {
-          await registration.unregister();
-        }
-      }
-      
-      if ('caches' in window) {
-        const keys = await caches.keys();
-        for (const key of keys) {
-          await caches.delete(key);
-        }
-      }
-    } catch (e) {
-      console.error('Deep recovery clean failed:', e);
-    } finally {
-      window.location.href = '/';
-    }
+  private handleDeepReset = () => {
+    if (!window.confirm("Clear saved browsing cache and refresh? Your account, preferences, basket and pending order records will remain.")) return;
+    clearStartupCaches();
+    window.location.href = '/';
   };
 
   public render() {
@@ -89,7 +53,7 @@ class ErrorBoundary extends React.Component<Props, State> {
             </h1>
             
             <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold mb-8 max-w-sm leading-relaxed">
-              We encountered a rare startup or state loading complication. Try a soft recovery to repair corrupted data without losing your account.
+              We encountered a rare startup or state loading complication. Retry safely or clear saved browsing data. Your account, preferences and pending order records will remain.
             </p>
             
             <div className="w-full flex flex-col gap-3">
@@ -99,7 +63,7 @@ class ErrorBoundary extends React.Component<Props, State> {
                 className="w-full py-4 bg-orange-600 hover:bg-orange-700 text-white font-black text-[10px] uppercase tracking-widest rounded-2xl shadow-lg shadow-orange-600/10 active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Wrench className="w-3.5 h-3.5" />
-                Soft Recover (Keep Login)
+                Retry safely
               </button>
 
               <button
@@ -117,7 +81,7 @@ class ErrorBoundary extends React.Component<Props, State> {
                 className="w-full py-3.5 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/40 dark:hover:bg-slate-800/80 text-slate-800 dark:text-slate-300 font-extrabold text-[10px] uppercase tracking-widest rounded-xl border border-slate-200/50 dark:border-slate-800 active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5 text-rose-500" />
-                Hard Reset & Clear All
+                Clear browsing cache
               </button>
             </div>
           </div>

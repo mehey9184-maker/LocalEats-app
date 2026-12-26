@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import {readFileSync} from "node:fs";
 const sw=readFileSync(new URL("../public/firebase-messaging-sw.js",import.meta.url),"utf8");
+const binding="550e8400-e29b-41d4-a716-000000000003";
 const cover="https://res.cloudinary.com/qar6mljr/image/upload/w_400,q_auto,f_auto/v123/shop-cover.jpg";
 async function show(data,saveData=false,failRich=false,appDataSaver=false){
  let handler;const alerts=[];
- const self={caches:{match:async()=>appDataSaver?{text:async()=>"true"}:undefined},location:{origin:"https://example.invalid"},navigator:{connection:{saveData}},registration:{showNotification:async(title,options)=>{if(failRich&&options.image)throw Error("Unsupported image");alerts.push({title,options})}},addEventListener:(name,fn)=>{if(name==="push")handler=fn}};
+ const self={caches:{match:async(url)=>String(url).includes("customer-alert-binding")?{text:async()=>binding}:appDataSaver?{text:async()=>"true"}:undefined},location:{origin:"https://example.invalid"},navigator:{connection:{saveData}},registration:{showNotification:async(title,options)=>{if(failRich&&options.image)throw Error("Unsupported image");alerts.push({title,options})}},addEventListener:(name,fn)=>{if(name==="push")handler=fn}};
  vm.runInNewContext(sw,{self,URL,importScripts:()=>{},firebase:{initializeApp:()=>{},messaging:()=>{}},clients:{matchAll:async()=>[]}});
- const promises=[];handler({data:{json:()=>({from:"281496568360",data:{type:"pickup_ready",event_id:"fixture",...data}})},waitUntil:p=>promises.push(p)});await Promise.all(promises);return alerts;
+ const promises=[];handler({data:{json:()=>({from:"281496568360",data:{type:"pickup_ready",event_id:"fixture",pickup_binding:binding,...data}})},waitUntil:p=>promises.push(p)});await Promise.all(promises);return alerts;
 }
 test("recognized pickup has matching app identity and real public shop cover",async()=>{
  const [alert]=await show({shop_name:"My-Kota",shop_cover_url:cover});

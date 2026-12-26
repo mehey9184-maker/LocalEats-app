@@ -17,7 +17,7 @@ test('actual Settings shows a non-blocking About disclosure with four approved p
 test('existing optional welcome uses shared promise and preserves skip with no additional prompt',()=>{
  const welcome=read('src/components/CustomerCommunityIntro.tsx');
  assert.match(welcome,/CUSTOMER_PROMISE_TAGLINE/);
- assert.match(welcome,/Skip for now/);
+ assert.match(welcome,/Continue to LocalEats/);
  assert.doesNotMatch(welcome,/<iframe|fetch\(/);
  assert.match(read('src/components/StartupExperience.tsx'),/!entryNeeded&&entry\.privacy&&Boolean\(entry\.cookies\)/);
 });

@@ -610,3 +610,23 @@ body {
 
 /* Release description changes are framed as release notes, not fake tests. */
 .le-release-note-window{min-height:52px;overflow:hidden}
+
+/* Map/store routes own the viewport. Their internal content may scroll, but
+   the document must not move behind map controls or any pickup sheet. */
+html:has(#root > .le-fixed-viewport), body:has(#root > .le-fixed-viewport) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+#root > .le-fixed-viewport {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Fixed-size numeric feedback: prices and quantity remain authoritative immediately. */
+.le-quantity-value{display:inline-block;animation:le-quantity-enter 180ms cubic-bezier(.22,1,.36,1) both}
+@keyframes le-quantity-enter{from{opacity:.7;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.le-quantity-value{animation:none!important}}

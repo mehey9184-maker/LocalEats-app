@@ -8,7 +8,9 @@ test("support links to the owner-supplied Facebook page safely, not a placeholde
  assert.doesNotMatch(s,/\+27 12 345 6789/);
 });
 test("failed support submission does not claim delivery or discard the message",()=>{
- const failure=s.slice(s.indexOf("} catch (err: any)"),s.indexOf("} finally",s.indexOf("} catch (err: any)")));
+ const failure=s.slice(s.indexOf("}catch(err:any)"),s.indexOf("}finally",s.indexOf("}catch(err:any)")));
  assert.match(failure,/Message not sent/);
+ assert.match(failure,/Submission not confirmed/);
+ assert.match(failure,/setPending/);
  assert.doesNotMatch(failure,/setSent\(true\)|Message Received/);
 });

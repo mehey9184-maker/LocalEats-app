@@ -30,7 +30,10 @@ try {
   const outbound=[];
   await context.route("**/*",route=>{
    const url=new URL(route.request().url());
-   if(url.hostname==="127.0.0.1")return route.continue();
+   if(url.hostname==="127.0.0.1"){
+    if(width===320&&url.pathname==="/welcome-kota-v1.webp")return route.abort();
+    return route.continue();
+   }
    outbound.push(url.origin+url.pathname);
    return route.abort();
   });
@@ -42,9 +45,13 @@ try {
   await page.getByRole("heading",{name:/Find your next legendary kota/i}).waitFor();
   await page.getByRole("button",{name:/Explore local food/}).waitFor();
   await page.locator('[data-testid="welcome-food-photo"]').waitFor();
-  // The CI simulation deliberately blocks external food-photo requests. The
-  // Welcome screen must render a fallback rather than a broken image icon.
-  await page.getByRole("img",{name:/Local food image temporarily unavailable/}).waitFor();
+  // The photo is now an on-device asset. Verify real decode with external
+  // requests blocked on two widths and a deliberate local-image failure on 320px.
+  if(width===320)await page.getByRole("img",{name:/Local food image temporarily unavailable/}).waitFor();
+  else{
+   await page.getByRole("img",{name:/A real South African kota sandwich/}).waitFor();
+   await page.waitForFunction(()=>{const image=document.querySelector('[data-testid="welcome-food-photo"] img');return image instanceof HTMLImageElement&&image.complete&&image.naturalWidth===612;});
+  }
   await checkNoHorizontalClip(page,width,"Welcome");
   if(width===1440){
    const c=await page.getByRole("button",{name:"Create an account"}).boundingBox();
@@ -67,8 +74,19 @@ try {
   await page.getByRole("button",{name:"Continue to password"}).click();
   await page.getByRole("heading",{name:/Make it yours/i}).waitFor();
   await page.getByLabel("Step 2 of 4").waitFor();
-  assert.equal(await page.getByRole("button",{name:"Create account"}).isDisabled(),true);
+  // Invalid attempts must remain local and focus the first failing field.
+  await page.getByRole("button",{name:"Create account"}).click();
+  await page.getByText("Enter a password.",{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>document.activeElement?.id),"signup-password");
+  await page.getByLabel("Password",{exact:true}).fill("short");
+  await page.getByRole("button",{name:"Create account"}).click();
+  await page.getByText("Use at least 8 characters.",{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>document.activeElement?.id),"signup-password");
   await page.getByLabel("Password",{exact:true}).fill("my-long-pass123");
+  await page.getByRole("button",{name:"Create account"}).click();
+  await page.getByText("Confirm your password.",{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>document.activeElement?.id),"signup-confirm-password");
+  assert.equal(await page.evaluate(()=>window.__localeatsSyntheticRegistrations?.()),0);
   await page.getByLabel("Confirm password").fill("my-long-pass123");
   await page.getByRole("button",{name:"Show password"}).click();
   assert.equal(await page.getByLabel("Password",{exact:true}).getAttribute("type"),"text");
@@ -93,7 +111,7 @@ try {
   await page.screenshot({path:path.join(dir,`04-verify-${width}.png`),fullPage:true});
   await page.getByRole("button",{name:/Browse menus for now/}).click();
   await page.getByRole("heading",{name:"Welcome to LocalEats!"}).waitFor();
-  await page.getByRole("button",{name:/Skip for now/}).click();
+  await page.getByRole("button",{name:"Continue to LocalEats"}).click();
   await page.getByRole("heading",{name:"Explore local kitchens."}).waitFor();
   assert.equal(await page.getByRole("heading",{name:"Before you explore"}).count(),0);
   await page.getByText("Location needed to order",{exact:true}).waitFor();
@@ -110,13 +128,16 @@ try {
   assert.equal(outbound.some(u=>/supabase.*auth|firebase.*identity|api\/v1\/orders|\/signup/i.test(u)),false,
     "No authentication, orders, or account requests were made");
   console.log(`SIGNUP_TO_HOME_UX_PASS width=${width} no_account_created=true`);
-  // Test the QR-style guest route independently.
+  // Test the QR-style guest route independently. The account-only community
+  // intro is not shown to a guest: the fixture resets its registration state
+  // on reload, and the approved guest path must browse immediately.
   await page.reload({waitUntil:"domcontentloaded"});
   await page.getByRole("button",{name:/Explore local food/}).click();
-  await page.getByRole("heading",{name:"Welcome to LocalEats!"}).waitFor();
-  await page.getByRole("button",{name:/Skip for now/}).click();
   await page.getByRole("heading",{name:"Explore local kitchens."}).waitFor();
+  assert.equal(await page.getByRole("heading",{name:"Welcome to LocalEats!"}).count(),0);
   assert.equal(await page.getByRole("heading",{name:"Before you explore"}).count(),0);
+  assert.equal(await page.evaluate(()=>window.__localeatsSyntheticRegistrations?.()),0);
+  assert.equal(await page.getByRole("navigation",{name:"Main navigation"}).count(),1);
   await context.close();
  }
  console.log("SIGNUP_TO_HOME_UX_ISOLATED_BROWSER_PASS");

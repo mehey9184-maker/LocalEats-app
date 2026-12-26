@@ -7,29 +7,25 @@ import ErrorBoundary from './components/ErrorBoundary.tsx';
 import { LanguageProvider } from './contexts/LanguageContext';
 import './index.css';
 import {readEntryChoices} from './services/entryConsent';
+import {customerDiagnosticEvent, createLocalDiagnostic, clearLegacyDiagnosticStorage, customerRootErrorHandlers, type GlobalErrorLog} from './services/customerDiagnostics';
+export type { GlobalErrorLog } from './services/customerDiagnostics';
 const allowOptionalDiagnostics=()=>{try{return readEntryChoices(localStorage).cookies?.analytics===true;}catch{return false;}};
 
 if (import.meta.env.VITE_SENTRY_DSN) {
   Sentry.init({
     dsn: import.meta.env.VITE_SENTRY_DSN,
+    defaultIntegrations:false,
     integrations: [],
     sendDefaultPii:false,
+    sendClientReports:false,
+    beforeBreadcrumb: () => null,
     tracesSampleRate:0,
     replaysSessionSampleRate:0,
     replaysOnErrorSampleRate:0,
-    beforeSend: event => allowOptionalDiagnostics() ? event : null,
+    beforeSend: () => customerDiagnosticEvent(allowOptionalDiagnostics()),
     beforeSendTransaction: () => null,
 
   });
-}
-
-export interface GlobalErrorLog {
-  id: string;
-  timestamp: string;
-  type: "unhandledrejection" | "uncaught_error" | "console_error" | "network_timeout";
-  message: string;
-  stack?: string;
-  details?: string;
 }
 
 const MAX_ERROR_LOGS = 50;
@@ -78,20 +74,9 @@ export const isIgnorableErrorLog = (msg?: string) => {
   );
 };
 
-const getStoredGlobalErrorLogs = (): GlobalErrorLog[] => {
-  try {
-    const raw = localStorage.getItem("global_error_logs");
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        return parsed.filter((item: GlobalErrorLog) => !isIgnorableErrorLog(item?.message));
-      }
-    }
-  } catch {}
-  return [];
-};
-
-const globalErrorLogs: GlobalErrorLog[] = getStoredGlobalErrorLogs();
+// Retire the old raw diagnostic cache without touching account or pickup state.
+try { clearLegacyDiagnosticStorage(localStorage); } catch {}
+const globalErrorLogs: GlobalErrorLog[] = [];
 if (typeof window !== "undefined") {
   (window as any).__GLOBAL_ERROR_LOGS__ = globalErrorLogs;
 }
@@ -99,98 +84,59 @@ if (typeof window !== "undefined") {
 export function pushGlobalErrorLog(
   type: GlobalErrorLog["type"],
   message: string,
-  stack?: string,
-  details?: string
+  _stack?: string,
+  _details?: string
 ) {
+  // Raw inputs are used only to suppress known harmless failures.
+  // Diagnostics expose neither request details nor arbitrary exception text.
   if (isIgnorableErrorLog(message)) return;
-  const timestamp = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
-  
-  // Deduplicate exact duplicate logs within 1 second
-  if (globalErrorLogs.length > 0) {
-    const latest = globalErrorLogs[0];
-    if (latest.message === message && latest.type === type) {
-      return;
-    }
-  }
-
-  const logEntry: GlobalErrorLog = {
-    id: "err_" + Date.now() + "_" + Math.random().toString(36).substring(2, 6),
-    timestamp,
-    type,
-    message,
-    stack,
-    details
-  };
-
+  const logEntry = createLocalDiagnostic(type);
+  if (globalErrorLogs[0]?.type === logEntry.type &&
+      globalErrorLogs[0]?.timestamp === logEntry.timestamp) return;
   globalErrorLogs.unshift(logEntry);
-  if (globalErrorLogs.length > MAX_ERROR_LOGS) {
-    globalErrorLogs.length = MAX_ERROR_LOGS;
+  if (globalErrorLogs.length > MAX_ERROR_LOGS) globalErrorLogs.length = MAX_ERROR_LOGS;
+  // Opt-in diagnostic only: the SDK never receives raw exception text.
+  if (import.meta.env.VITE_SENTRY_DSN && allowOptionalDiagnostics()) {
+    try { Sentry.captureMessage("Customer application diagnostic", "error"); } catch {}
   }
-
-  try {
-    localStorage.setItem("global_error_logs", JSON.stringify(globalErrorLogs));
-  } catch {}
-
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("global-error-log-updated", { detail: [...globalErrorLogs] }));
   }
 }
 
+function errorText(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (value && typeof value === "object" && "message" in value && typeof value.message === "string") return value.message;
+  return "Application error";
+}
+
 if (typeof window !== "undefined") {
   (window as any).pushGlobalErrorLog = pushGlobalErrorLog;
-
-  const originalConsoleError = console.error;
-  console.error = (...args: any[]) => {
-    const msg = args.map(a => typeof a === "object" ? (a?.message || (a ? JSON.stringify(a) : "")) : String(a)).join(" ");
-    if (isIgnorableErrorLog(msg)) {
-      console.debug("[Ignored log]", ...args);
-      return; // Ignore Vite HMR, auth locks, notification prompts, empty objects, and expected offline fetch network noise
-    }
+  const originalConsoleError = console.error.bind(console);
+  console.error = (...args: unknown[]) => {
+    const msg = args.map(errorText).join(" ");
+    if (isIgnorableErrorLog(msg)) return;
     pushGlobalErrorLog("console_error", msg);
-    originalConsoleError(...args);
+    originalConsoleError("LocalEats application error");
   };
 
-  // Global safety net for unhandled promise rejections
   const handleRejection = (event: PromiseRejectionEvent) => {
-    if (event && typeof event.preventDefault === 'function') {
-      event.preventDefault();
-    }
-    if (event && typeof event.stopImmediatePropagation === 'function') {
-      event.stopImmediatePropagation();
-    }
-    const rawReason = event?.reason;
-    const reasonStr = (rawReason && (rawReason instanceof Error ? rawReason.message : (typeof rawReason === 'object' ? (rawReason.message || JSON.stringify(rawReason)) : String(rawReason)))) || '';
-    const stack = rawReason && rawReason instanceof Error ? rawReason.stack : undefined;
-
-    if (!reasonStr || reasonStr === "{}" || isIgnorableErrorLog(reasonStr)) {
-      return true;
-    }
-
-    pushGlobalErrorLog(
-      "unhandledrejection",
-      reasonStr,
-      stack
-    );
-
-    console.debug('[UnhandledRejection prevented]', reasonStr);
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const message = errorText(event.reason);
+    if (!isIgnorableErrorLog(message)) pushGlobalErrorLog("unhandledrejection", message);
     return true;
   };
-
   window.onunhandledrejection = handleRejection;
-  window.addEventListener('unhandledrejection', handleRejection, true);
-
-  // Global safety net for raw uncaught exceptions
-  window.addEventListener('error', (event) => {
-    const errorStr = event.error && event.error instanceof Error ? event.error.message : String(event.message || 'Uncaught Script Error');
-    const stack = event.error && event.error instanceof Error ? event.error.stack : undefined;
-
-    if (isIgnorableErrorLog(errorStr)) {
-      event.preventDefault(); // Silently handle Vite HMR, locks, and network connection drops
+  window.addEventListener("unhandledrejection", handleRejection, true);
+  window.addEventListener("error", event => {
+    const message = errorText(event.error || event.message);
+    if (isIgnorableErrorLog(message)) {
+      event.preventDefault();
       event.stopImmediatePropagation();
       return;
     }
-    pushGlobalErrorLog("uncaught_error", errorStr, stack);
-    console.log('[UncaughtError]', event.error || event.message);
+    pushGlobalErrorLog("uncaught_error", message);
   }, true);
 }
 
@@ -203,17 +149,17 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('/sw.js', { type: 'module' }).then(
         (registration) => {
-          console.log('ServiceWorker registration successful with scope: ', registration.scope);
+          console.log('ServiceWorker registration successful');
         },
         (err) => {
-          console.log('ServiceWorker registration failed: ', err);
+          console.log('ServiceWorker registration failed');
         }
       );
     });
   }
 }
 
-createRoot(document.getElementById('root')!).render(
+createRoot(document.getElementById('root')!, customerRootErrorHandlers(pushGlobalErrorLog)).render(
   <StrictMode>
     <ErrorBoundary>
       <LanguageProvider>

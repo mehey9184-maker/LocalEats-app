@@ -32,18 +32,20 @@ export function createPublicBrowseCatalogReader(
   let verified:{time:number;catalog:PublicBrowseCatalog}|null=null;
   let pending:Promise<PublicBrowseCatalog>|null=null;
   let listeners=new Set<(partial:PublicBrowseCatalog)=>void>();
+  let epoch:object|null=null;
 
   return async ({force=false,onProgress}:PublicBrowseOptions={}):Promise<PublicBrowseCatalog>=>{
     const age=verified?now()-verified.time:Infinity;
     if(!force && verified && age>=0 && age<PUBLIC_BROWSE_TTL_MS)return verified.catalog;
-    if(pending){
+    if(pending&&!force){
       if(onProgress)listeners.add(onProgress);
       return pending;
     }
     // A new network read cannot fall back to a stale menu after failure.
     verified=null;
-    listeners=new Set();
-    if(onProgress)listeners.add(onProgress);
+    const generation={};epoch=generation;
+    const callbacks=new Set<(partial:PublicBrowseCatalog)=>void>();listeners=callbacks;
+    if(onProgress)callbacks.add(onProgress);
     const task=(async()=>{
       const listing=await source.shops();
       if(!Array.isArray(listing.shops))throw new Error("The public shop catalog is unavailable.");
@@ -70,6 +72,7 @@ export function createPublicBrowseCatalogReader(
       };
       const worker=async()=>{
         while(true){
+          if(epoch!==generation)return;
           const index=next++;
           if(index>=rawShops.length)return;
           const raw=rawShops[index] as Record<string,unknown>|null;
@@ -77,6 +80,7 @@ export function createPublicBrowseCatalogReader(
              !raw.id || typeof raw.is_active!=="boolean")continue;
           try{
             const menu=await readMenu(raw.id,index===0,raw.menu_revision);
+            if(epoch!==generation)return;
             if(!Array.isArray(menu.menu_items))continue;
             // GPS is unknown. Never claim distance or pickup eligibility.
             ready[index]=mapShop({...raw,distance_km:undefined},menu.menu_items);
@@ -84,7 +88,7 @@ export function createPublicBrowseCatalogReader(
             // Render first verified shop immediately, then batch progress.
             if(validated===1 || validated%4===0){
               const partial={shops:ready.filter((shop):shop is Shop=>shop!==null),incomplete:true};
-              for(const notify of listeners){
+              for(const notify of callbacks){
                 try{notify(partial);}catch{/* UI updates cannot invalidate catalog data. */}
               }
             }
@@ -97,17 +101,17 @@ export function createPublicBrowseCatalogReader(
       ));
       const shops=ready.filter((shop):shop is Shop=>shop!==null);
       const incomplete=shops.length!==rawShops.length;
-      if(incomplete && shops.length===0 && rawShops.length>0)
+      if(incomplete && shops.length===0 && rawShops.length>0 && epoch===generation)
         throw new Error("Shop menus could not be loaded. Please retry.");
       return {shops,incomplete};
     })();
     pending=task;
     try{
       const result=await task;
-      if(!result.incomplete)verified={time:now(),catalog:result};
+      if(!result.incomplete&&epoch===generation)verified={time:now(),catalog:result};
       return result;
     }finally{
-      if(pending===task){pending=null;listeners.clear();}
+      if(pending===task){pending=null;listeners.clear();epoch=null;}
     }
   };
 }

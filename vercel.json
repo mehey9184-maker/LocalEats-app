@@ -1,4 +1,5 @@
 {
+  "outputDirectory": "dist",
   "rewrites": [
     {
       "source": "/(.*)",
@@ -7,6 +8,8 @@
   ],
   "git": {
     "deploymentEnabled": {
+      "review/customer-high-medium-motion-20261225": false,
+      "review/customer-privacy-hardening-20261226": false,
       "integration/customer-original-ui-pickup": true,
       "activation/pickup-workflow": false,
       "fix/pickup-zero-fee": false,

@@ -57,7 +57,8 @@ test('Discover initially renders twelve cards and no map, including honest brows
 test('reviews and location-dependent catalogue refresh only when they have work',()=>{
  assert.match(app,/if\(activeTab!=="reviews"\|\|reviewsRequested\.current\|\|!isOnline\)return;/);
  assert.match(app,/reviewsRequested\.current=true;\s*void fetchReviews\(\)/);
- assert.match(app,/setUserLocation\(previous=>previous\?\.lat===position\.coords\.latitude && previous\?\.lng===position\.coords\.longitude \? previous/);
+ assert.match(app,/setUserLocation\(fresh\)/);
+ assert.match(app,/\}, \[userLocation\?\.lat,userLocation\?\.lng\]\);/);
  const helper=read('src/lib/firebase.ts');
  assert.match(helper,/code !== "failed-precondition"\) throw e/);
 });

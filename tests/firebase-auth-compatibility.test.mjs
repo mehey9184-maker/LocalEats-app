@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 import {readFileSync} from 'node:fs';
 
-async function loadFirebaseCompatibilityMock({mailFails=false,creationFails=false}={}){
+async function loadFirebaseCompatibilityMock({mailFails=false,creationFails=false,loginFailureCode=null}={}){
  const actions={create:0,mail:0,login:0};
  const firebaseUser={uid:'synthetic-firebase-uid-1',email:'fixture@example.com',displayName:'',isAnonymous:false,
   getIdToken:async()=> 'synthetic-firebase-id-token'};
@@ -25,6 +25,7 @@ async function loadFirebaseCompatibilityMock({mailFails=false,creationFails=fals
    }
    export async function signInWithEmailAndPassword(a,email,password){
     s.actions.login++;
+    if(${JSON.stringify(loginFailureCode)})throw Object.assign(Error("fixture provider failure"),{code:${JSON.stringify(loginFailureCode)}});
     a.currentUser=s.firebaseUser;
     return {user:s.firebaseUser};
    }
@@ -105,4 +106,26 @@ test('the customer ordering client and server both use Firebase identity, not Su
  assert.match(password,/onNext\(data\.verificationEmailSent === true\)/);
  assert.match(app,/if \(prev === "setup-password" \|\| prev === "success"\) return prev/);
  assert.match(app,/verificationEmailSent=\{signupVerificationEmailSent\}/);
+});
+
+test('sign-in failure categories preserve retry guidance without provider details',async()=>{
+ for(const [code,expected] of [
+  ['auth/network-request-failed','AUTH_NETWORK'],
+  ['auth/too-many-requests','AUTH_RATE_LIMITED'],
+  ['auth/user-not-found','AUTH_INVALID_CREDENTIALS'],
+  ['auth/wrong-password','AUTH_INVALID_CREDENTIALS'],
+  ['auth/unknown','AUTH_UNAVAILABLE'],
+ ]){
+  const {supabase}=await loadFirebaseCompatibilityMock({loginFailureCode:code});
+  const response=await supabase.auth.signInWithPassword({email:'fixture@example.test',password:'fixture-password'});
+  assert.equal(response.data.session,null);
+  assert.equal(response.error.code,expected);
+  assert.doesNotMatch(response.error.message,/fixture provider failure/);
+ }
+});
+test('legacy password update without an active account does not report success',async()=>{
+ const {supabase}=await loadFirebaseCompatibilityMock();
+ const response=await supabase.auth.updateUser({password:'fixture-new-password'});
+ assert.equal(response.data,null);
+ assert.ok(response.error);
 });

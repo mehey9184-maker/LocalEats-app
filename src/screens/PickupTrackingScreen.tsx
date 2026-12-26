@@ -2,16 +2,18 @@ import {ScreenSkeleton} from "../components/ScreenSkeleton";
 import {useEffect,useRef,useState} from 'react';
 import {motion,useReducedMotion} from 'motion/react';
 import {ArrowLeft,RefreshCw,ShoppingBag,Check,Clock,ChefHat,PackageCheck,ChevronDown,ChevronUp,MapPin} from 'lucide-react';
-import type {PickupOrder} from '../pickup/client';
+import type {PickupTrackingOrder} from '../pickup/client';
 import type {Shop} from '../types';
 import {pickupDirectionsUrl} from '../services/customerNotificationExperience';
 import {PickupOrderTabs} from '../components/PickupOrderTabs';
 import {trackingPickups} from '../services/pickupOrderViews';
 
 interface Props {
- signedIn:boolean; orders:PickupOrder[]|null; error:boolean; refreshing:boolean; shops:Shop[];
- changesEnabled:boolean; hasPendingCancellation:(order:PickupOrder)=>boolean;
- onCancel:(order:PickupOrder,reason:string)=>Promise<unknown>;
+ signedIn:boolean; orders:PickupTrackingOrder[]|null; error:boolean; refreshing:boolean; shops:Shop[];
+ trackingComplete?:boolean;
+ onCheckPreviousSubmission?:()=>void;
+ changesEnabled:boolean; hasPendingCancellation:(order:PickupTrackingOrder)=>boolean;
+ onCancel:(order:PickupTrackingOrder,reason:string)=>Promise<unknown>;
  onReadyReminder?:(orderId:string,action:'snooze'|'acknowledge',feedback?:{inlineFeedback?:boolean})=>boolean|void;
  isReadyAcknowledged?:(orderId:string)=>boolean;
  attentionMotion?:boolean;
@@ -39,13 +41,14 @@ export function PickupTrackingScreen(props:Props){
  const [justAcknowledgedId,setJustAcknowledgedId]=useState<string|null>(null);
  const ackNotice=useRef<HTMLParagraphElement|null>(null);
  const active=trackingPickups(orders);
+ const incomplete=props.trackingComplete===false;
 
  useEffect(()=>{if(justAcknowledgedId)ackNotice.current?.focus({preventScroll:true});},[justAcknowledgedId]);
  const focusAvailable=active.some(order=>order.id===props.focusedOrderId);
  useEffect(()=>{
   if(focusAvailable) focusedOrder.current?.focus();
  },[props.focusedOrderId,focusAvailable]);
- const cancel=async(order:PickupOrder)=>{
+ const cancel=async(order:PickupTrackingOrder)=>{
   if(locked.current||error||refreshing||!changesEnabled)return;
   locked.current=true;setBusy(order.id);setActionError('');setNotice('');
   try{await props.onCancel(order,reason);setEditing(null);setReason('');setNotice('Cancellation confirmed.');}
@@ -62,12 +65,14 @@ export function PickupTrackingScreen(props:Props){
   </header>
   <main className="max-w-2xl mx-auto px-4 py-3 sm:px-6 space-y-4">
    {justAcknowledgedId&&active.some(o=>o.id===justAcknowledgedId)&&<p ref={ackNotice} tabIndex={-1} role="status" aria-live="polite" className="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 p-3 text-sm text-emerald-900 dark:text-emerald-200">Reminder hidden. Your pickup is still in Tracking.</p>}
+   {signedIn&&changesEnabled&&props.onCheckPreviousSubmission&&<button type="button" onClick={props.onCheckPreviousSubmission} className="min-h-11 text-sm font-semibold text-orange-700 dark:text-orange-300 underline">Check previous submission</button>}
    {notice&&<p role="status" className="rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-900">{notice}</p>}
    {actionError&&<p role="alert" className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">{actionError}</p>}
    {signedIn&&error&&<div className="rounded-2xl border border-amber-200 p-4"><p role="status" className="text-sm">{orders?.length?'Refresh failed. Showing last known status.':'Couldn’t load orders.'}</p><button type="button" onClick={onRetry} disabled={refreshing} className="mt-2 min-h-[44px] px-4 rounded-xl border border-slate-300 disabled:opacity-50">{refreshing?'Retrying…':'Retry'}</button></div>}
+   {signedIn&&!error&&incomplete&&orders!==null&&<div role="status" className="rounded-2xl border border-amber-200 p-4 text-sm">{refreshing?"Checking older pickups…":"Older pickups could not be fully checked."} <button type="button" disabled={refreshing} onClick={onRetry} className="min-h-[44px] px-3 underline disabled:opacity-50">{refreshing?"Checking…":"Retry"}</button></div>}
    {!signedIn?<section className="py-8 text-center"><h2 className="font-bold">Sign in to track your pickup</h2><p className="mt-2 text-sm text-slate-600 dark:text-slate-300">See shop updates and collection details.</p><button type="button" onClick={onSignIn} className="mt-4 min-h-[44px] px-6 rounded-xl bg-orange-600 text-white font-bold">Sign in</button><button type="button" onClick={onBrowse} className="block mx-auto mt-2 min-h-11 px-4 font-semibold text-sm text-orange-700 dark:text-orange-300">Browse shops</button></section>
    :orders===null&&!error?<ScreenSkeleton label="Loading pickup orders…"/>
-   :!error&&active.length===0?<section className="py-8 text-center"><ShoppingBag className="w-12 h-12 mx-auto text-orange-500"/><h2 className="mt-4 font-bold">No active pickups</h2><button type="button" onClick={onBrowse} className="mt-4 min-h-[44px] px-6 rounded-xl bg-orange-600 text-white font-bold">Browse shops</button></section>
+   :!error&&!incomplete&&active.length===0?<section className="py-8 text-center"><ShoppingBag className="w-12 h-12 mx-auto text-orange-500"/><h2 className="mt-4 font-bold">No active pickups</h2><button type="button" onClick={onBrowse} className="mt-4 min-h-[44px] px-6 rounded-xl bg-orange-600 text-white font-bold">Browse shops</button></section>
    :active.map(order=>{
     const shop=shops.find(s=>s.id===order.shop_id),index=stages.findIndex(s=>s.status===order.status);
     const pending=props.hasPendingCancellation(order),canCancel=order.status==='pending'||pending;

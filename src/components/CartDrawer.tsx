@@ -1,3 +1,4 @@
+import {pickupCartLineKey} from "../services/pickupCartRules";
 import { MAX_PICKUP_ITEM_QUANTITY } from "../services/pickupMapping";
 import React from "react";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
@@ -13,6 +14,7 @@ import {
   AlertCircle
 } from "lucide-react";
 import { BottomSheet } from "./BottomSheet";
+import {QuantityValue} from "./QuantityValue";
 import { CartItem, Shop } from "../types";
 import { BlurUpImage } from "./BlurUpImage";
 import { DEFAULT_MENU_IMAGE } from "../utils";
@@ -137,14 +139,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             {/* Scrollable Cart Items List */}
             <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-3">
               <AnimatePresence initial={false}>
-                {cart.map((item, idx) => {
+                {cart.map((item) => {
                   const customSum = (item.selectedCustomizations || []).reduce((c, val) => c + val.price, 0);
                   const itemUnitPrice = item.price + customSum;
                   const itemTotalPrice = itemUnitPrice * item.quantity;
 
                   return (
                     <motion.div
-                      key={`${item.id}-${idx}`}
+                      key={pickupCartLineKey(item)}
                       initial={reduceMotion ? false : { opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={reduceMotion ? {opacity:1,y:0} : { opacity: 0, y: -5 }}
@@ -219,7 +221,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                             </button>
 
                             <span className="w-6 text-center text-sm tabular-nums font-semibold text-slate-900 dark:text-white">
-                              {item.quantity}
+                              <QuantityValue value={item.quantity}/>
                             </span>
 
                             <button
@@ -235,7 +237,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                                 );
                               }}
                               className="min-h-[44px] min-w-[44px] motion-safe:active:scale-[0.98] disabled:opacity-50 flex items-center justify-center rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-2xs hover:bg-orange-50 hover:text-orange-600 transition-colors cursor-pointer"
-                              disabled={item.quantity >= MAX_PICKUP_ITEM_QUANTITY}
+                              disabled={cart.filter(line=>line.id===item.id&&line.shopId===item.shopId).reduce((sum,line)=>sum+line.quantity,0) >= MAX_PICKUP_ITEM_QUANTITY}
                               aria-label={`Increase quantity of ${item.name}`}
                             >
                               <Plus className="w-3 h-3" />

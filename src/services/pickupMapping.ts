@@ -1,3 +1,4 @@
+import {pickupRecipientErrors,canonicalPickupPhone} from "./pickupRecipient.ts";
 import type {CartItem,Shop} from "../types";
 export const PICKUP_ORDER_RADIUS_KM = 4;
 
@@ -61,7 +62,7 @@ export function mapPickupShop(shop:any,items:any[]):Shop {
 export const MAX_PICKUP_ITEM_QUANTITY = 20;
 
 /** Use one normalized item representation for quoting and safe cart reconciliation. */
-function normalizePickupCart(cart:CartItem[]) {
+export function normalizePickupCart(cart:CartItem[]) {
  if(!cart.length || new Set(cart.map(i=>i.shopId)).size!==1) throw new Error("Choose items from one pickup shop per quote.");
  for(const item of cart) if(!Number.isSafeInteger(item.quantity) || item.quantity<1 || item.quantity>MAX_PICKUP_ITEM_QUANTITY || item.selectedCustomizations?.length)
   throw new Error("Choose 1 to 20 of each menu item. Priced menu options are unavailable for this pilot.");
@@ -104,11 +105,11 @@ export function pickupCartMatchesIntent(cart:CartItem[],intent:unknown):boolean 
 export function pickupCartIntent(cart:CartItem[],location:{lat:number;lng:number},name:string,phone:string,method:string) {
  if(!cart.length || new Set(cart.map(i=>i.shopId)).size!==1) throw new Error("Choose items from one pickup shop per quote.");
  if(!["cash","card_machine"].includes(method)) throw new Error("Pay at the shop with cash or its physical card machine.");
- if(!name.trim() || !/^\+?[0-9 ()-]{9,20}$/.test(phone.trim())) throw new Error("Enter your name and a callable phone number.");
+ if(Object.keys(pickupRecipientErrors(name,phone)).length)throw new Error("Enter your name and a callable South African phone number.");
  const {items}=normalizePickupCart(cart);
  return {contract_version:"pickup-v1",idempotency_key:crypto.randomUUID(),shop_id:cart[0].shopId,
   items,delivery_type:"collection",delivery_schedule_mode:"standard",
-  payment_method:method,tip_amount:0,customer_details:{name:name.trim(),phone:phone.trim()},launch_location:requireRealLocation(location)};
+  payment_method:method,tip_amount:0,customer_details:{name:name.trim(),phone:canonicalPickupPhone(phone)},launch_location:requireRealLocation(location)};
 }
 export function blockPickupSubmission():never {
  throw new Error("Order submission is not enabled yet. Your quote is not an order. No payment has been taken. Pickup database activation requires separate approval.");

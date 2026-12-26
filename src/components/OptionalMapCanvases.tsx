@@ -1,3 +1,4 @@
+import {verifiedShopPoint,mapShopStatus} from "../services/mapShopFacts";
 /**
  * Optional map canvases. Loaded only when a user opens a map view.
  * The existing Leaflet marker styling, pins and actions are preserved.
@@ -96,12 +97,9 @@ export function DiscoverMapCanvas({userLocation,sortedShops,onSelectShop,trigger
                 )}
 
                 {sortedShops.map((shop) => {
-                  const sLat =
-                    shop.latitude ||
-                    -25.9964 + (hashString(shop.id) % 10) * 0.005;
-                  const sLng =
-                    shop.longitude ||
-                    28.2268 + (hashString(shop.id) % 10) * 0.005;
+                  const point=verifiedShopPoint(shop);
+                  if(!point)return null;
+                  const sLat=point.lat,sLng=point.lng;
                   const dist = userLocation
                     ? calculateDistance(
                         sLat,
@@ -222,9 +220,9 @@ export function AddressPickerMapCanvas({markerPos,setMarkerPos,onLocationChange}
  );
 }
 
-export function ExploreMapCanvas({mapCenter,isMapFullscreen,userLocation,maxDistance,
+export function ExploreMapCanvas({mapCenter,focusRevision,isMapFullscreen,userLocation,maxDistance,
   activeProximityRiders,legendFilter,filteredShops,favorites,setSelectedShopId,triggerHaptic}:{
-  mapCenter:[number,number];isMapFullscreen:boolean;userLocation:Point|null;maxDistance:number|null;
+  mapCenter:[number,number];focusRevision?:number;isMapFullscreen:boolean;userLocation:Point|null;maxDistance:number|null;
   activeProximityRiders:any[]|null|undefined;legendFilter:string;filteredShops:Shop[];favorites:string[];
   setSelectedShopId:(id:string|null)=>void;triggerHaptic:(pattern?:number|number[])=>void;
 }) {
@@ -243,7 +241,7 @@ export function ExploreMapCanvas({mapCenter,isMapFullscreen,userLocation,maxDist
               url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
             {/* Auto-focus on geolocation & Return to My Location button */}
-            <ExploreMapUserTracker userLocation={userLocation} center={mapCenter} />
+            <ExploreMapUserTracker userLocation={userLocation} center={mapCenter} focusRevision={focusRevision} />
 
             {/* Distance Radius Filter Circle */}
             {userLocation && maxDistance !== null && (
@@ -280,7 +278,7 @@ export function ExploreMapCanvas({mapCenter,isMapFullscreen,userLocation,maxDist
             >
               {filteredShops
                 .filter((shop) => {
-                  const status = getShopStatus(shop);
+                  const status = mapShopStatus(shop,getShopStatus(shop));
                   if (legendFilter === 'all') return true;
                   if (legendFilter === 'shop') return status.isOpen;
                   if (legendFilter === 'closed_shop') return !status.isOpen;
@@ -288,7 +286,7 @@ export function ExploreMapCanvas({mapCenter,isMapFullscreen,userLocation,maxDist
                 })
                 .map((shop) => {
                   const isFollowed = favorites.includes(shop.id);
-                  const status = getShopStatus(shop);
+                  const status = mapShopStatus(shop,getShopStatus(shop));
 
                   return (
                     <MemoizedShopMarker
@@ -296,6 +294,7 @@ export function ExploreMapCanvas({mapCenter,isMapFullscreen,userLocation,maxDist
                       shop={shop}
                       isFollowed={isFollowed}
                       isOpen={status.isOpen}
+                      statusLabel={status.message==="Hours unavailable"?"Hours unavailable":undefined}
                       onSelectShop={(id) => {
                         setSelectedShopId(id);
                         triggerHaptic(10);

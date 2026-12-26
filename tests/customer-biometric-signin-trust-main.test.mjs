@@ -15,7 +15,7 @@ test("customer login cannot treat remembered localStorage or unverified WebAuthn
 test("customer password login, ordinary remember-email and recovery are retained",()=>{
  assert.match(src,/supabase\.auth\.signInWithPassword\(/);
  assert.match(src,/localStorage\.setItem\(["']remembered_identifier["'], identifier\.trim\(\)\)/);
- assert.match(src,/localStorage\.removeItem\(["']remember_me_secure_token["']\)/);
+ assert.match(src,/(?:localStorage\.removeItem|removeStartupStorage)\(["']remember_me_secure_token["']\)/);
  assert.match(src,/localStorage\.removeItem\(["']biometric_credential_id["']\)/);
  assert.match(src,/supabase\.auth\.resetPasswordForEmail\(/);
  assert.match(src,/const handleLogin = async \(\) =>/);
@@ -23,9 +23,11 @@ test("customer password login, ordinary remember-email and recovery are retained
 test("customer app never derives authorization role from editable identity metadata",()=>{
  assert.doesNotMatch(src,/userMeta\.role|user_metadata\.role|is_admin:\s*userMeta|is_vendor:\s*userMeta/);
  const block=src.slice(src.indexOf("const handleLogin ="),src.indexOf("const handleForgotPassword ="));
- assert.equal((block.match(/role:\s*["']user["']/g)||[]).length,1,
-  "Customer UI uses its ordinary nonstaff display role");
- assert.equal((block.match(/role:\s*["']customer["']/g)||[]).length,1,
-  "Customer profile writes use the safe customer database role");
+ // Sign-in no longer creates/replaces profile data, including any role.
+ // Account-scoped App hydration supplies the ordinary display role.
+ assert.doesNotMatch(block,/role:\s*|upsertProfileWithRPC|setUserProfile/);
+ const app=readFileSync(new URL("../src/App.tsx",import.meta.url),"utf8");
+ assert.doesNotMatch(app,/userMeta\.role|user_metadata\.role|uMeta\.role/);
+ assert.match(app,/role:\s*["']user["']/);
  assert.match(block,/supabase\.auth\.signInWithPassword/);
 });

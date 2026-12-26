@@ -18,7 +18,7 @@ const TOUR_STEPS = [
   {
     icon: CheckCircle,
     title: "Collect and Pay at the Shop",
-    description: "Check Orders for your pickup status. When it’s ready, collect and pay at the shop.",
+    description: "When ordering is available, check Orders for pickup status. Collect and pay at the shop when ready.",
     badge: "Step 3 of 3"
   }
 ];

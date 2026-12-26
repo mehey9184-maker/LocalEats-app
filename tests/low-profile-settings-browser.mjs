@@ -1,0 +1,43 @@
+import {chromium} from "playwright";
+import {createServer} from "vite";
+import assert from "node:assert/strict";
+const server=await createServer({server:{host:"127.0.0.1",port:0}});
+let browser;
+try{
+ await server.listen();
+ const origin="http://127.0.0.1:"+server.httpServer.address().port;
+ browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:["--no-sandbox","--disable-dev-shm-usage"]}:{})});
+ const context=await browser.newContext({viewport:{width:320,height:700},reducedMotion:"reduce",serviceWorkers:"block"});
+ await context.route("**/*",route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+ await context.addInitScript(()=>{
+  const native=Storage.prototype.setItem;
+  Storage.prototype.setItem=function(key,value){if(key==="fixture-data")throw new Error("Synthetic preference storage restriction");return native.call(this,key,value);};
+ });
+ const page=await context.newPage(),errors=[];page.setDefaultTimeout(10000);page.on("pageerror",e=>errors.push(e.message));
+ await page.goto(origin+"/tests/low-profile-settings-fixture.html");
+ const card=page.getByRole("button",{name:/Edit profile for SyntheticUnbroken/});
+ await card.waitFor();
+ const geometry=await card.evaluate(el=>{const label=el.querySelector("h3");const a=el.getBoundingClientRect(),b=label.getBoundingClientRect();return {cardWidth:a.width,labelInside:b.left>=a.left&&b.right<=a.right,hasWrap:label.scrollHeight>22,overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth};});
+ assert.equal(geometry.labelInside,true);assert.equal(geometry.hasWrap,true);assert.equal(geometry.overflow,false);
+ const dark=page.getByRole("switch",{name:"Dark Mode"});
+ await dark.click();assert.equal(await dark.getAttribute("aria-checked"),"true");
+ assert.equal(await page.getByText(/Saving it for next time/).count(),0);
+ await page.getByRole("switch",{name:"Data Saver Mode"}).click();
+ await page.getByText(/Saving it for next time/).waitFor();
+ assert.equal(await page.getByRole("switch",{name:"Data Saver Mode"}).getAttribute("aria-checked"),"true");
+ console.log("PASS 320px long settings name and genuine failed preference persistence feedback; successful toggle remains quiet");
+ await page.getByRole("button",{name:"Guide fixture"}).click();
+ await page.getByRole("button",{name:"App Guide"}).click();
+ const dialog=page.getByRole("dialog",{name:"How it Works"});await dialog.waitFor();
+ const mute=page.getByRole("button",{name:"Mute app sounds"});
+ await mute.click();assert.equal(await mute.getAttribute("aria-pressed"),"true");
+ assert.equal(await page.getByRole("button",{name:/Order sent/}).isDisabled(),true);
+ await page.getByText(/Unmute to preview/).waitFor();
+ await mute.click();assert.equal(await mute.getAttribute("aria-pressed"),"false");
+ assert.equal(await page.getByRole("button",{name:/Order sent/}).isEnabled(),true);
+ const spark=page.getByRole("button",{name:"Start interactive guide"}).locator("svg");
+ assert.equal(await spark.evaluate(el=>getComputedStyle(el).animationName),"none");
+ assert.deepEqual(errors,[]);
+ console.log("PASS mute label and disabled previews; reduced-motion decorative animation inactive");
+ await context.close();
+}finally{await browser?.close();await server.close();}

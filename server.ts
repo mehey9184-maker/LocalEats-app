@@ -95,7 +95,7 @@ const authenticateJWT = async (req: any, res: any, next: any) => {
       };
       return next();
     } catch (fbErr: any) {
-      console.warn("[Auth Middleware] Firebase ID token verification failed:", fbErr?.message || fbErr);
+      console.warn("[Auth Middleware] Firebase ID token verification failed");
       return res.status(401).json({ error: 'Invalid or expired token' });
     }
   }
@@ -204,13 +204,13 @@ app.post("/api/profiles", authenticateJWT, async (req: any, res: any) => {
       .single();
 
     if (error) {
-      console.error("Supabase profile save error:", error);
+      console.error("Supabase profile save error");
       return res.status(500).json({ error: error.message });
     }
 
     return res.json({ success: true, profile: data });
   } catch (err: any) {
-    console.error("Profile save error:", err);
+    console.error("Profile save error");
     return res.status(500).json({ error: err.message || "Failed to save profile" });
   }
 });
@@ -279,13 +279,13 @@ app.get("/api/v1/shops", async (req, res) => {
       .eq("is_active", true);
 
     if (error) {
-      console.error("[LocalEats API] Error fetching shops:", error);
+      console.error("[LocalEats API] Error fetching shops");
       return res.status(500).json({ success: false, error: "Failed to fetch shops" });
     }
 
     return res.status(200).json({ success: true, shops: shops || [] });
   } catch (error) {
-    console.error("[LocalEats API] Exception fetching shops:", error);
+    console.error("[LocalEats API] Exception fetching shops");
     return res.status(500).json({ success: false, error: "Internal server error" });
   }
 });
@@ -309,13 +309,13 @@ app.get("/api/v1/shops/:shopId/menu", async (req, res) => {
       .eq("is_available", true);
 
     if (error) {
-      console.error("[LocalEats API] Error fetching menu items:", error);
+      console.error("[LocalEats API] Error fetching menu items");
       return res.status(500).json({ success: false, error: "Failed to fetch menu items" });
     }
 
     return res.status(200).json({ success: true, items: items || [] });
   } catch (error) {
-    console.error("[LocalEats API] Exception fetching menu items:", error);
+    console.error("[LocalEats API] Exception fetching menu items");
     return res.status(500).json({ success: false, error: "Internal server error" });
   }
 });
@@ -343,7 +343,7 @@ app.post("/api/orders", authenticateJWT, async (req, res) => {
     
     const auth_user_id = (req as any).user.id;
 
-    console.log("[API /orders] Request received for shop:", shop_id, "with clientPricing:", !!_clientPricing);
+    console.log("[API /orders] Request received for shop");
 
     if (!idempotency_key) return res.status(400).json({ error: "idempotency_key is required." });
     if (!shop_id) return res.status(400).json({ error: "shop_id is required." });
@@ -356,7 +356,7 @@ app.post("/api/orders", authenticateJWT, async (req, res) => {
       .single();
 
     const isMissingData = (shopError || !shopData);
-    console.log("[API /orders] isMissingData?", isMissingData, "shopError:", shopError);
+    console.log("[API /orders] isMissingData?");
 
     let calculatedSubtotal = 0;
     let calculatedDeliveryFee = 0;
@@ -367,7 +367,7 @@ app.post("/api/orders", authenticateJWT, async (req, res) => {
 
     // MIGRATION BRIDGE
     if (isMissingData && _clientPricing) {
-      console.log(`[Migration Fallback] Shop ${shop_id} not in Supabase yet. Using client pricing.`);
+      console.log("[Migration Fallback] Shop");
       calculatedSubtotal = _clientPricing.subtotal || 0;
       calculatedDeliveryFee = _clientPricing.delivery_fee || 0;
       calculatedServiceFee = _clientPricing.service_fee || 0;
@@ -425,7 +425,7 @@ app.post("/api/orders", authenticateJWT, async (req, res) => {
       idempotency_key
     };
     
-    console.log("[API /orders] Inserting Payload:", insertPayload);
+    console.log("[API /orders] Inserting Payload");
     const { data: newOrder, error: insertError } = await supabaseAdmin
       .from('orders')
       .insert(insertPayload)
@@ -445,7 +445,7 @@ app.post("/api/orders", authenticateJWT, async (req, res) => {
          delete insertPayload.idempotency_key;
          const { data: fallbackOrder, error: fallbackError } = await supabaseAdmin.from('orders').insert(insertPayload).select().single();
          if (fallbackError) {
-           console.error("Order Insert Error (Fallback):", fallbackError);
+           console.error("Order Insert Error (Fallback)");
            // Fallback to in-memory if supabase fails due to schema issues
            const newOrder = { id: Date.now().toString(), ...insertPayload, created_at: new Date().toISOString() };
            serverOrders.unshift(newOrder);
@@ -453,7 +453,7 @@ app.post("/api/orders", authenticateJWT, async (req, res) => {
          }
          return res.json({ success: true, order: fallbackOrder });
       } else {
-         console.error("Order Insert Error:", insertError);
+         console.error("Order Insert Error");
          return res.status(500).json({ error: "Failed to persist order to database. " + (insertError.message || JSON.stringify(insertError)) });
       }
     }
@@ -463,7 +463,7 @@ app.post("/api/orders", authenticateJWT, async (req, res) => {
        order: newOrder || existingOrder
      });
   } catch (err: any) {
-    console.error("Create Order Error:", err);
+    console.error("Create Order Error");
     return res.status(500).json({ error: "Internal Server Error processing order." });
   }
 });
@@ -512,7 +512,7 @@ app.post("/api/v1/orders/:id/accept", authenticateJWT, async (req, res) => {
 
     if (updateError) {
       if (updateError.code === 'PGRST204' || updateError.message.includes('Could not find')) {
-         console.warn("[API /orders/accept] Missing extended columns, falling back to basic update:", updateError.message);
+         console.warn("[API /orders/accept] Missing extended columns, falling back to basic update");
          const { data: fallbackOrder, error: fallbackError } = await supabaseAdmin
           .from('orders')
           .update({ 
@@ -524,19 +524,19 @@ app.post("/api/v1/orders/:id/accept", authenticateJWT, async (req, res) => {
           .single();
           
          if (fallbackError) {
-            console.error("Order Accept Fallback Error:", fallbackError);
+            console.error("Order Accept Fallback Error");
             return res.status(500).json({ error: "Failed to accept order (fallback).", details: fallbackError.message });
          }
          return res.json({ success: true, order: fallbackOrder });
       }
 
-      console.error("Order Accept Update Error:", updateError);
+      console.error("Order Accept Update Error");
       return res.status(500).json({ error: "Failed to accept order.", details: updateError.message });
     }
 
     return res.json({ success: true, order: updatedOrder });
   } catch (err) {
-    console.error("Order Accept Catch Error:", err);
+    console.error("Order Accept Catch Error");
     return res.status(500).json({ error: "Internal server error accepting order." });
   }
 });
@@ -592,7 +592,7 @@ app.patch("/api/orders/:id", authenticateJWT, async (req, res) => {
        if (!error && data) {
          return res.json({ success: true, order: data });
        } else {
-         console.error("Native PATCH error:", error);
+         console.error("Native PATCH error");
        }
     }
     
@@ -614,7 +614,7 @@ app.patch("/api/orders/:id", authenticateJWT, async (req, res) => {
     serverOrders.unshift(newOrder);
     return res.json({ success: true, order: newOrder });
   } catch (err: any) {
-    console.error("Order update error:", err);
+    console.error("Order update error");
     return res.status(500).json({ error: err.message || "Failed to update order" });
   }
 });
@@ -670,7 +670,7 @@ async function startServer() {
   }
 
   app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Server running on http://0.0.0.0:${PORT}`);
+    console.log("Server running on http://0.0.0.0");
   });
 }
 

@@ -19,3 +19,12 @@ export function acceptMealReviewResult(value:unknown,action:MealReviewAction):Me
  if(!r||r.status!==expected||(expected==="later"?(typeof r.available_at!=="string"||!Number.isFinite(Date.parse(r.available_at))):r.available_at!==null))throw Error("Your review choice was not confirmed. Try again.");
  return r;
 }
+
+export const MEAL_REVIEW_READ_BACKOFF_MS=5*60_000;
+export type MealReviewReadAttempt={key:string;at:number;entry:number};
+/** A null prompt is not a permanent verdict. Only fresh candidates or a
+ * real reentry after backoff can ask again; history polling never does. */
+export function canReadMealReview(last:MealReviewReadAttempt|null,key:string,entry:number,hasPrompt:boolean,now=Date.now()){
+ if(!key||hasPrompt)return false;
+ return !last||last.key!==key||(last.entry!==entry&&now-last.at>=MEAL_REVIEW_READ_BACKOFF_MS);
+}

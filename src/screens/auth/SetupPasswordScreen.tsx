@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import { NEW_PASSWORD_MIN_LENGTH,validateNewPassword } from "../../services/newPasswordValidation";
+import React, { useState, useRef } from "react";
 import {motion, useReducedMotion} from "motion/react";
 import { ArrowRight, Lock, Eye, EyeOff, Check, Circle, Loader2 } from "lucide-react";
 import { SignupFlowHeader } from "../../components/SignupFlowHeader";
@@ -28,27 +29,15 @@ export function SetupPasswordScreen({
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const passwordRef=useRef<HTMLInputElement>(null),confirmPasswordRef=useRef<HTMLInputElement>(null);
+  const [fieldErrors,setFieldErrors]=useState<{password?:string;confirmation?:string}>({});
   const reduceMotion=useReducedMotion();
 
   const handleSignUp = async () => {
-    if (!password || !confirmPassword) {
-      setNotification({
-        message: "Please fill in both password fields",
-        type: "error",
-      });
-      return;
-    }
-    if (password !== confirmPassword) {
-      setNotification({ message: "Passwords do not match", type: "error" });
-      return;
-    }
-    if (password.length < 8) {
-      setNotification({
-        message: "Use at least 8 characters for your password",
-        type: "error",
-      });
-      return;
-    }
+    const errors=validateNewPassword(password,confirmPassword);
+    setFieldErrors(errors);
+    if(errors.password){passwordRef.current?.focus();return;}
+    if(errors.confirmation){confirmPasswordRef.current?.focus();return;}
 
     setLoading(true);
     try {
@@ -107,7 +96,7 @@ export function SetupPasswordScreen({
     }
   };
 
-  const longEnough=password.length>=8;
+  const longEnough=password.length>=NEW_PASSWORD_MIN_LENGTH;
   const mixed=/[A-Za-z]/.test(password) && /[0-9]/.test(password);
   const matching=Boolean(confirmPassword) && password===confirmPassword;
   const inputStyle="h-14 w-full min-w-0 rounded-2xl border border-slate-200 bg-slate-50 pl-12 pr-14 text-base text-slate-900 outline-none transition-colors focus:border-orange-600 focus:ring-2 focus:ring-orange-500/25 dark:border-slate-700 dark:bg-slate-900 dark:text-white";
@@ -121,14 +110,14 @@ export function SetupPasswordScreen({
       <h1 className="font-display text-[27px] font-bold leading-[1.08] tracking-tight">Make it yours.</h1>
       <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">Choose a password for your LocalEats account.</p>
      </motion.div>
-     <form className="mt-5 space-y-4" onSubmit={e=>{e.preventDefault();void handleSignUp();}}>
+     <form noValidate className="mt-5 space-y-4" onSubmit={e=>{e.preventDefault();void handleSignUp();}}>
       <div>
        <label htmlFor="signup-password" className="text-xs font-extrabold text-slate-800 dark:text-white">Password</label>
        <div className="relative mt-2">
         <Lock className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-500" aria-hidden="true"/>
-        <input id="signup-password" value={password} onChange={e=>setPassword(e.target.value)}
-         autoComplete="new-password" type={showPassword?"text":"password"} placeholder="At least 8 characters" minLength={8}
-         aria-describedby="password-guidance"
+        <input ref={passwordRef} id="signup-password" value={password} onChange={e=>{setPassword(e.target.value);setFieldErrors(previous=>({...previous,password:undefined,confirmation:undefined}));}}
+         autoComplete="new-password" type={showPassword?"text":"password"} placeholder={`At least ${NEW_PASSWORD_MIN_LENGTH} characters`} minLength={NEW_PASSWORD_MIN_LENGTH} aria-required="true"
+         aria-invalid={Boolean(fieldErrors.password)} aria-describedby={fieldErrors.password?"password-guidance signup-password-error":"password-guidance"}
          className={inputStyle}/>
         <button type="button" onClick={()=>setShowPassword(v=>!v)}
          aria-label={showPassword?"Hide password":"Show password"} aria-pressed={showPassword}
@@ -136,18 +125,19 @@ export function SetupPasswordScreen({
          {showPassword?<EyeOff className="h-5 w-5"/>:<Eye className="h-5 w-5"/>}
         </button>
        </div>
+       {fieldErrors.password&&<p id="signup-password-error" role="alert" className="mt-1 text-xs text-red-700 dark:text-red-300">{fieldErrors.password}</p>}
       </div>
       <div>
        <label htmlFor="signup-confirm-password" className="text-xs font-extrabold text-slate-800 dark:text-white">Confirm password</label>
        <div className="relative mt-2">
         <Lock className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-500" aria-hidden="true"/>
-        <input id="signup-confirm-password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)}
+        <input ref={confirmPasswordRef} id="signup-confirm-password" value={confirmPassword} onChange={e=>{setConfirmPassword(e.target.value);setFieldErrors(previous=>({...previous,confirmation:undefined}));}}
          autoComplete="new-password" type={showPassword?"text":"password"} placeholder="Repeat your password"
-         aria-invalid={Boolean(confirmPassword)&&!matching} aria-describedby="password-guidance"
+         aria-required="true" aria-invalid={Boolean(fieldErrors.confirmation)||(Boolean(confirmPassword)&&!matching)} aria-describedby={fieldErrors.confirmation||(Boolean(confirmPassword)&&!matching)?"password-guidance signup-confirm-password-error":"password-guidance"}
          className={inputStyle}/>
         {matching&&<Check className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-emerald-600" aria-hidden="true"/>}
        </div>
-       {Boolean(confirmPassword)&&!matching&&<p role="alert" className="mt-1 text-xs text-red-600">Passwords don't match yet</p>}
+       {(fieldErrors.confirmation||(Boolean(confirmPassword)&&!matching))&&<p id="signup-confirm-password-error" role="alert" className="mt-1 text-xs text-red-700 dark:text-red-300">{fieldErrors.confirmation||"Passwords don't match yet"}</p>}
       </div>
       <div id="password-guidance" className="rounded-2xl border border-emerald-100 bg-[#f7fcf8] p-4 dark:border-slate-700 dark:bg-slate-900">
        <h2 className="text-xs font-extrabold text-slate-800 dark:text-white">Make a strong password</h2>
@@ -158,7 +148,7 @@ export function SetupPasswordScreen({
        </ul>
       </div>
       <div className="pt-4">
-       <motion.button type="submit" disabled={loading||!password||!confirmPassword}
+       <motion.button type="submit" disabled={loading}
         whileTap={reduceMotion?undefined:{scale:0.985}} transition={{type:"spring",stiffness:380,damping:25}}
         className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-[#c2410c] px-5 text-sm font-extrabold text-white shadow-lg shadow-orange-700/15 hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">
         {loading?<><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true"/>Creating account…</>:<>Create account<ArrowRight className="h-4 w-4" aria-hidden="true"/></>}
@@ -166,7 +156,7 @@ export function SetupPasswordScreen({
       </div>
      </form>
      <p className="mt-auto pt-5 text-center text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-      We may email you a verification link before you can sign in.
+      We may email you a verification link. You can browse after creating your account.
      </p>
     </div>
    </div>

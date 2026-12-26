@@ -41,7 +41,7 @@ test('quote sends IDs/quantities and pickup contact, never client prices',()=>{
  const intent=pickupCartIntent([item],point,'Test','0712345678','cash');
  assert.deepEqual(intent.items,[{menu_item_id:'real-menu',quantity:2}]);
  assert.equal(intent.delivery_type,'collection');assert.equal(intent.tip_amount,0);
- assert.equal(intent.customer_details.phone,'0712345678');assert.ok(!JSON.stringify(intent).includes('0.01'));
+ assert.equal(intent.customer_details.phone,'+27712345678');assert.ok(!JSON.stringify(intent).includes('0.01'));
 });
 test('invalid carts, contact and unsupported options cannot obtain a quote',()=>{
  for(const cart of [[],[item,{...item,shopId:'other'}],[{...item,quantity:0}],[{...item,selectedCustomizations:[{name:'Extra',price:5}]}]])

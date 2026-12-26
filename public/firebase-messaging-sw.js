@@ -39,8 +39,15 @@ self.addEventListener('push', event => {
   if (payload.data?.type !== 'pickup_ready') return;
   const eventId=payload.data.event_id;
   if (typeof eventId !== 'string' || !eventId.trim()) return;
-  event.waitUntil(showPickupReady(eventId,payload.data));
+  event.waitUntil((async()=>{if(await matchesPickupBinding(payload.data?.pickup_binding))await showPickupReady(eventId,payload.data);})());
 });
+// A provider-accepted message can arrive after logout/opt-out. Require the
+// current opaque binding immediately before showing it, failing closed on old
+// unbound payloads, missing storage or cache errors.
+async function matchesPickupBinding(binding){
+ if(typeof binding!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(binding)||!self.caches)return false;
+ try{const item=await self.caches.match(new URL('/__localeats-customer-alert-binding',self.location.origin),{cacheName:'localeats-customer-alert-binding-v1'});return !!item&&await item.text()===binding;}catch{return false;}
+}
 // Use a one-way digest for a stable order tag: never expose the raw order ID
 // in the system notification or its click data. Older browsers fall back to
 // the already deduplicated event tag.
@@ -90,13 +97,13 @@ async function notificationDataSaver(){
 async function showBrandedShopPush(title,options,data) {
   const image=shopPushCover(data?.shop_cover_url);
   if(image && !(await notificationDataSaver())){
-    try { await self.registration.showNotification(title,{...options,image});return; }
+    try { if(!await matchesPickupBinding(data?.pickup_binding))return;await self.registration.showNotification(title,{...options,image});return; }
     catch { /* The system may not support expanded image notifications. */ }
   }
-  try { return await self.registration.showNotification(title,options); }
+  try { if(!await matchesPickupBinding(data?.pickup_binding))return;return await self.registration.showNotification(title,options); }
   catch(error) {
     if(!options.actions?.length)throw error;
     const {actions,...plain}=options;
-    return self.registration.showNotification(title,plain);
+    if(await matchesPickupBinding(data?.pickup_binding))return self.registration.showNotification(title,plain);
   }
 }

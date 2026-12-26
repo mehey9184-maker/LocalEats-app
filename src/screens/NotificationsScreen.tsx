@@ -17,6 +17,10 @@ interface NotificationItem {
 
 interface NotificationsScreenProps {
   notifications: NotificationItem[];
+  signedIn?:boolean;
+  loading?:boolean;
+  error?:boolean;
+  onRetry?:()=>void;
   onBack: () => void;
   onRead: (id: string) => void;
   onDelete: (id: string) => void;
@@ -30,6 +34,7 @@ interface NotificationsScreenProps {
 
 export function NotificationsScreen({
   notifications = [],
+  signedIn=true,loading=false,error=false,onRetry,
   onBack,
   onRead,
   onDelete,
@@ -98,11 +103,13 @@ export function NotificationsScreen({
 
       {/* Notifications List */}
       <div className="max-w-2xl mx-auto p-4 space-y-3">
+        {signedIn&&error&&<div role="status" className="rounded-xl border border-amber-200 p-4 text-sm dark:border-amber-800">{notifications.length?"Couldn't refresh alerts. Showing last known alerts.":"Couldn't load alerts."}{onRetry&&<button type="button" disabled={loading} onClick={onRetry} className="ml-2 min-h-11 px-3 font-semibold underline disabled:opacity-50">{loading?"Retrying…":"Retry"}</button>}</div>}
+        {signedIn&&loading&&!error&&<p role="status" className="text-sm text-slate-600 dark:text-slate-300">Checking alerts…</p>}
         {recent.length>0&&<div className="flex items-center justify-between pt-1">
           <h2 className="text-sm font-bold text-slate-800 dark:text-slate-200">Recent alerts</h2>
-          <span className="text-xs font-medium text-slate-600 dark:text-slate-300">{recent.some(n=>!n.read)?"New updates":"All caught up"}</span>
+          <span className="text-xs font-medium text-slate-600 dark:text-slate-300">{error||loading?"Last known alerts":recent.some(n=>!n.read)?"New updates":"All caught up"}</span>
         </div>}
-        {recent.length === 0 && reminderHistory.length === 0 ? (
+        {!signedIn ? <p className="py-8 text-center text-sm">Sign in to see your pickup alerts.</p> : recent.length === 0 && reminderHistory.length === 0 && !error && !loading ? (
           <div className="text-center py-16 px-4">
             <div className="w-16 h-16 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-4 text-slate-400">
               <Bell className="w-8 h-8 opacity-40" />

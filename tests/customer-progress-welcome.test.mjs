@@ -12,7 +12,7 @@ test('new account welcome is coordinated after privacy and cookies and can be sk
  assert.match(s,/guidedEntry\?!entryNeeded&&entry\.privacy&&Boolean\(entry\.cookies\):privacyReady && cookieReady/);
  assert.match(s,/entryNeeded&&entryUid&&<CustomerEntryConsent/);
  const intro=read('src/components/CustomerCommunityIntro.tsx');
- assert.match(intro,/Skip for now/);assert.match(intro,/showModal\(\)/);assert.doesNotMatch(intro,/<iframe/);
+ assert.match(intro,/Continue to LocalEats/);assert.match(intro,/showModal\(\)/);assert.doesNotMatch(intro,/<iframe/);
 });
 test('cookie choices use simple descriptions with one-tap explicit acceptance',()=>{
  const s=read('src/components/CookieConsentBanner.tsx');

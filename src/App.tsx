@@ -1,6 +1,13 @@
+import {pickupLocationFailure} from "./services/pickupLocationFailure";
+import {readCustomerAlertPreference,saveCustomerAlertPreference,customerAlertPreferenceKey,clearCustomerPushBinding} from "./services/customerAlertPreference";
+import {restorePickupCart,addPickupCartLine,changePickupCartLine} from "./services/pickupCartRules";
+import {readMenuCategoryOrder,storeDirectionsUrl,copyStoreAddress} from "./services/storefrontTools";
+import {mergeProfileDraft} from "./services/profileDraft";
+import {removeStartupStorage, startupStorageKeys, withSessionDeadline} from "./services/startupSafety";
 import {syncNotificationDataSaver} from "./services/notificationDataSaver";
 import {StorePriceSort} from "./components/StorePriceSort";
 import { StoreMenuActions } from "./components/StoreMenuActions";
+import { BottomSheet } from "./components/BottomSheet";
 import "./components/homePolish.css";
 import {usePickupMealReview} from "./hooks/usePickupMealReview";
 import {LocationActionCard,OrderAlertActionCard,CatalogRecoveryActionCard,AppUpdateActionCard,isLocationRecoveryMessage} from "./components/CustomerActionCards";
@@ -8,18 +15,23 @@ import {shopWarningGuidance} from "./services/shopCardTrustState";
 import {isRootAppWorker,observeRootUpdate,rootPageEntryAssets} from "./services/appUpdate";
 import {CUSTOMER_RELEASE} from "./services/customerRelease";
 import {AppUpdateExperience} from "./components/AppUpdateExperience";
-import type { PickupOrder } from "./pickup/client";
+import {AppRecoveryNotice} from "./components/AppRecoveryNotice";
+import type { PickupOrder, PickupTrackingOrder } from "./pickup/client";
 import {MAX_PICKUP_ITEM_QUANTITY, retryPickupDiscovery, isOutsidePickupArea, isWithinPickupArea} from "./services/pickupMapping";
 import {readPickupCatalog, readPublicBrowseCatalogProgressive, customerPickupApi, pickupOrderingEnabled, cancelCustomerPickup, hasPendingPickupCancellation, capturePickupSession} from "./services/customerPickup";
 import {DATA_SAVER_CHANGE_EVENT} from "./services/dataSaverPreference";
 import {saveOfflineShopDirectory} from "./services/offlineShopDirectory";
 import {OfflineShopDirectory} from "./components/OfflineShopDirectory";
-import {createNotificationInbox,unreadNotificationCount,latestUnreadPickupEventId} from "./services/notificationInbox";
+import {createNotificationInbox,notificationLedgerKey,unreadNotificationCount,latestUnreadPickupEventId} from "./services/notificationInbox";
 import {trackingPickups,pickupAttentionCount} from "./services/pickupOrderViews";
+import {readTrackingPickups} from "./services/pickupTrackingCompleteness";
 import {usePickupReadyReminder} from "./hooks/usePickupReadyReminder";
 import {compareShopUpdates, type ShopUpdateBaseline, readShopUpdatesPreference, saveShopUpdatesPreference, reserveShopUpdate, consumePickupAlert, isCustomerPushOpenMessage, syncCustomerAppBadge, closeReadPickupNotifications} from "./services/customerNotificationExperience";
 import {nearbyCatalogKey} from "./services/nearbyCatalogCache";
 import {shopRatingLabel,shopRatingFacts,restaurantMetadata} from "./services/catalogFacts";
+import {normalizedRecentSearchTerms,readRecentSearchTerms,writeRecentSearchTerms} from "./services/recentSearchTerms";
+import {verifiedShopPoint,mapShopStatus} from "./services/mapShopFacts";
+import {readFreshPickupLocation,pickupLocationExpiryDelay,applyPickupLocationUncertainty,type FreshPickupLocation} from "./services/pickupLocationQuality";
 import {readPickupWithDeadline} from './services/pickupRead';
 import {shouldPollCustomerHistory,ACTIVE_HISTORY_MS} from "./services/historyPollingPolicy";
 /**
@@ -165,7 +177,6 @@ import {
   SlidersHorizontal,
   Languages,
   HelpCircle,
-  ShieldCheck,
   Apple,
   ExternalLink,
   Wifi,
@@ -250,7 +261,7 @@ import {
   MY_KOTA_TEST_STORE,
   mergeShopsCatalogs,
 } from "./utils";
-import { auth, onForegroundMessage, registerAndSyncPushToken, revokePickupPushSubscription, FirestoreService } from "./lib/firebase";
+import { auth, onForegroundMessage, registerAndSyncPushToken, disableCustomerPickupAlerts, revokePickupPushSubscription, FirestoreService } from "./lib/firebase";
 import {CustomerPostOrderPushPrompt} from "./components/CustomerPostOrderPushPrompt";
 import { canManageCustomerProfile, profileDestination, profileTabDestination, shouldRedirectProtectedProfile } from "./lib/profileAccess";
 import { upsertProfileWithRPC, customerProfileWritesEnabled } from "./lib/profileService";
@@ -285,11 +296,13 @@ import { StartupExperience } from "./components/StartupExperience";
 import {CustomerInstallOffer} from "./components/CustomerInstallOffer";
 import {createMenuInstallInvite} from "./services/menuInstallInvite";
 import {qrShopId, withoutShopLink, createCheckoutReturn, signedInCustomer, checkoutNavigationStack, completedSignInScreen} from "./services/customerEntry";
+import {ENTRY_CHANGED, ENTRY_COOKIES,readRememberedCart,persistRememberedCart,hasActivePickup} from "./services/entryConsent";
+import {mergeHostedProfile} from "./services/customerProfileHydration";
 import { BottomNavigation } from "./components/BottomNavigation";
 import { useCustomerPreference } from "./hooks/useCustomerPreference";
-import { buildOrderAgainSuggestions, resolveCustomerPreference } from "./services/customerDefaults";
+import { buildOrderAgainSuggestions, resolveCustomerPreference, persistCustomerPreference } from "./services/customerDefaults";
 import { ScreenSkeleton } from "./components/ScreenSkeleton";
-import { useScreenScrollMemory } from "./hooks/useScreenScrollMemory";
+import { useScreenScrollMemory, useRememberedElementScroll } from "./hooks/useScreenScrollMemory";
 import { ActiveOrderMiniTracker } from "./components/ActiveOrderMiniTracker";
 
 import { ShopChatModal } from "./components/ShopChatModal";
@@ -297,14 +310,13 @@ import { QuickReorderWidget } from "./components/QuickReorderWidget";
 import { CartDrawer } from "./components/CartDrawer";
 import { FloatingCartButton } from "./components/FloatingCartButton";
 
-import { AnimatedPrice } from "./components/AnimatedPrice";
+import { QuantityValue } from "./components/QuantityValue";
 import {
   OrderHistorySkeleton,
   ShopOrdersSkeleton,
 StatsSkeleton,
 } from "./components/FacebookSkeleton";
 import { audioHelper } from "./lib/audioHelper";
-import { GlobalChatListener } from "./components/GlobalChatListener";
 import { cacheBusinessResults, getCachedBusinessResults } from "./lib/offlineCache";
 
 import { ShopCard, MenuItemCard } from "./components/ShopCard";
@@ -461,7 +473,9 @@ export default function App() {
     return createMenuInstallInvite(storage);
   });
   const [, refreshMenuInvite] = useState(0);
+  const [checkoutRecoveryOnly,setCheckoutRecoveryOnly]=useState(false);
   const requestCheckout = () => {
+    setCheckoutRecoveryOnly(false);
     setIsCartDrawerOpen(false);
     if (!signedInCustomer(auth.currentUser, session?.user?.id)) {
       checkoutReturn.current.request();
@@ -472,7 +486,7 @@ export default function App() {
   };
   useEffect(() => {
     if (currentScreen === "checkout") checkoutVisited.current = true;
-    else if (checkoutVisited.current && !["login", "login-success", "signup", "setup-password", "success"].includes(currentScreen)) {
+    else if (!["login", "login-success", "signup", "setup-password", "success"].includes(currentScreen)) {
       checkoutReturn.current.complete(); checkoutVisited.current = false;
     }
   }, [currentScreen]);
@@ -518,24 +532,11 @@ export default function App() {
   // returning customer or a guest; IndexedDB auth is not synchronous.
   const [isRestoringSession, setIsRestoringSession] = useState(true);
   const [authRestoreSlow, setAuthRestoreSlow] = useState(false);
+  const [authRestoreAttempt,setAuthRestoreAttempt]=useState(0);
   const [pendingPickupOpen,setPendingPickupOpen]=useState(()=>typeof window!=="undefined"&&consumePickupAlert(window.location.href).requested);
   const [favorites, setFavorites] = useState<string[]>(() => {
     return safeLocalStorageGet("favorites", []);
   });
-
-  const [forcedTheme, setForcedTheme] = useState<"light" | "dark" | "high-contrast" | "default">(() => {
-    try {
-      return (localStorage.getItem("dev_forced_theme") as any) || "default";
-    } catch {
-      return "default";
-    }
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem("dev_forced_theme", forcedTheme);
-    } catch {}
-  }, [forcedTheme]);
 
   useEffect(() => {
     const pushDebugLog = (type: "navigation" | "network", message: string, status?: "pending" | "success" | "error", details?: string) => {
@@ -555,7 +556,9 @@ export default function App() {
     (window as any).__pushDebugLog = pushDebugLog;
   }, []);
 
-  const [isDarkMode, setIsDarkMode] = useCustomerPreference("dark_mode","theme");
+  const [isDarkMode, chooseDarkMode] = useCustomerPreference("dark_mode","theme");
+  const notifyPreferenceStorageFailure=()=>toast.info("Preference applied now. Saving it for next time was not confirmed.");
+  const setIsDarkMode=(value:boolean)=>{if(!chooseDarkMode(value))notifyPreferenceStorageFailure();};
 
   const [hapticEnabled, setHapticEnabled] = useState(() => {
     try {
@@ -567,7 +570,8 @@ export default function App() {
     }
   });
 
-  const [dataSaverEnabled, setDataSaverEnabled, systemDataSaver] = useCustomerPreference("data_saver_enabled","data");
+  const [dataSaverEnabled, chooseDataSaver, systemDataSaver] = useCustomerPreference("data_saver_enabled","data");
+  const setDataSaverEnabled=(value:boolean|null)=>{if(!chooseDataSaver(value))notifyPreferenceStorageFailure();};
 
   const [orderAgainEnabled, setOrderAgainEnabled] = useState(() => {
     try { return resolveCustomerPreference(localStorage.getItem("order_again_enabled"),true); }
@@ -627,14 +631,31 @@ export default function App() {
   const [locationIssue, setLocationIssue] = useState<string | null>(null);
   const [locationChecking, setLocationChecking] = useState(false);
   const locationRequestGeneration = useRef(0);
-  const [cart, setCart] = useState<CartItem[]>(() => {
-    const loadedCart = safeLocalStorageGet("cart", []) as CartItem[];
-    if (Array.isArray(loadedCart)) {
-      return loadedCart.filter((item: CartItem) => item && item.shopId && item.shopId !== "null" && item.shopId !== "undefined");
-    }
-    return [];
-  });
-  
+  const locationRequestInFlight = useRef(false);
+  // A draft is visible only to its verified owner, never during auth restoration.
+  const cartScope=isRestoringSession||(!customerAccountVerified&&!!auth.currentUser&&!auth.currentUser.isAnonymous)
+    ? null : customerAccountVerified ? "account:"+session?.user?.id : "guest";
+  const [ownedCart,setOwnedCart]=useState<{owner:string|null;items:CartItem[]}>({owner:null,items:[]});
+  const cart=useMemo(()=>ownedCart.owner===cartScope?ownedCart.items:[],[ownedCart,cartScope]);
+  const setCart=useCallback<Dispatch<SetStateAction<CartItem[]>>>((next)=>{
+    setOwnedCart(previous=>{
+      if(!cartScope||previous.owner!==cartScope)return previous;
+      return {owner:cartScope,items:typeof next==="function"?next(previous.items):next};
+    });
+  },[cartScope]);
+  useLayoutEffect(()=>{
+    if(!cartScope)return;
+    let storage:Storage|null=null;
+    try{storage=window.localStorage;}catch{}
+    const restored=restorePickupCart(readRememberedCart(storage,cartScope));
+    if(restored.repaired)toast.error("Saved basket could not be restored safely. Choose items again.");
+    setOwnedCart(previous=>{
+      if(previous.owner===cartScope)return previous;
+      const guestTransfer=previous.owner==="guest"&&cartScope.startsWith("account:")&&checkoutReturn.current.destination()==="checkout";
+      return {owner:cartScope,items:guestTransfer?previous.items:restored.items};
+    });
+  },[cartScope]);
+
   const [isSyncing, setIsSyncing] = useState(false);
 
   // Public Settings no longer renders network diagnostics. Do not query the legacy
@@ -887,19 +908,19 @@ export default function App() {
       return () => clearTimeout(timer);
     }
   }, [notification]);
-  const [userLocation, setUserLocation] = useState<{
-    lat: number;
-    lng: number;
-  } | null>(null);
+  const [userLocation, setUserLocation] = useState<FreshPickupLocation|null>(null);
   const displayedCatalogKeyRef=useRef<string|null>(null);
   const noVisibleShops=useMemo<Shop[]>(()=>[],[]);
   // Browse-only is a DIFFERENT catalog from the exact verified GPS catalog.
   // A location change never inherits stale distance/ordering claims.
   const currentCatalogKey=userLocation ? nearbyCatalogKey(userLocation) : "browse-only:no-gps";
+  const locationQualifiedShops=useMemo(()=>applyPickupLocationUncertainty(shops,userLocation),[shops,userLocation]);
   const visibleShops=currentCatalogKey===displayedCatalogKeyRef.current
-    ? shops : noVisibleShops;
+    ? locationQualifiedShops : noVisibleShops;
   const selectedStore = visibleShops.find(shop => shop.id === selectedStoreId);
-  const [notificationFeed,setNotificationFeed] = useState<{uid:string;items:AppNotification[]} | null>(null);
+  const checkoutLocation=userLocation&&pickupLocationExpiryDelay(userLocation)>0&&visibleShops.some(shop=>shop.id===cart[0]?.shopId&&isWithinPickupArea(shop))
+    ? {lat:userLocation.lat,lng:userLocation.lng} : null;
+  const [notificationFeed,setNotificationFeed] = useState<{uid:string;items:AppNotification[];loading:boolean;error:boolean} | null>(null);
   const notifications = useMemo(()=>notificationFeed?.uid === session?.user?.id ? notificationFeed?.items ?? [] : [],[notificationFeed,session?.user?.id]);
   const [notificationInbox] = useState(()=>createNotificationInbox({
     getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value),
@@ -973,8 +994,20 @@ export default function App() {
   }, [profileVerified,userProfile]);
 
   useEffect(() => {
-    safeLocalStorageSet("cart", JSON.stringify(cart));
-  }, [cart]);
+    const syncCartRecovery=()=>{
+      let storage:Storage|null=null;
+      try{storage=window.localStorage;}catch{}
+      if(cartScope&&ownedCart.owner===cartScope)persistRememberedCart(storage,cart,cartScope);
+    };
+    const onStorage=(event:StorageEvent)=>{if(event.key===ENTRY_COOKIES||event.key===null)syncCartRecovery();};
+    syncCartRecovery();
+    window.addEventListener(ENTRY_CHANGED,syncCartRecovery);
+    window.addEventListener("storage",onStorage);
+    return ()=>{
+      window.removeEventListener(ENTRY_CHANGED,syncCartRecovery);
+      window.removeEventListener("storage",onStorage);
+    };
+  }, [cart,cartScope,ownedCart.owner]);
 
   useEffect(() => {
     safeLocalStorageSet("favorites", JSON.stringify(favorites));
@@ -994,24 +1027,14 @@ export default function App() {
       root.classList.remove("dark", "high-contrast");
       body.classList.remove("dark", "high-contrast");
       
-      if (forcedTheme === "dark") {
+      if (isDarkMode) {
         root.classList.add("dark");
         body.classList.add("dark");
-      } else if (forcedTheme === "high-contrast") {
-        root.classList.add("dark", "high-contrast");
-        body.classList.add("dark", "high-contrast");
-      } else if (forcedTheme === "light") {
-        // already removed
-      } else {
-        if (isDarkMode) {
-          root.classList.add("dark");
-          body.classList.add("dark");
-        }
       }
     } catch (e) {
       console.warn("DOM Dark class toggle failed:", e);
     }
-  }, [isDarkMode, forcedTheme]);
+  }, [isDarkMode]);
 
   const triggerHaptic = useCallback((
     pattern: number | number[] = 10,
@@ -1215,6 +1238,7 @@ export default function App() {
   }, [fetchShopsData]);
 
   const requestLocation = useCallback((silent = false) => {
+    if(locationRequestInFlight.current)return;
     const generation = ++locationRequestGeneration.current;
     if (!navigator.geolocation) {
       setLocationChecking(false);
@@ -1229,19 +1253,28 @@ export default function App() {
       return;
     }
 
+    locationRequestInFlight.current=true;
     setLocationChecking(true);
-    navigator.geolocation.getCurrentPosition(
+    try {navigator.geolocation.getCurrentPosition(
       (position) => {
         if(generation!==locationRequestGeneration.current)return;
+        locationRequestInFlight.current=false;
         setLocationChecking(false);
+        const fresh=readFreshPickupLocation(position);
+        if(!fresh){
+          setUserLocation(null);
+          setLocationIssue("Location is not accurate or recent enough. Turn on precise location, then check again.");
+          return;
+        }
         setLocationIssue(null);
         // Clear only a previous location error; never dismiss an order alert.
-        setNotification(previous=>previous?.type==="info" && /^(Location access denied|Location timed out|Could not get your location automatically|Geolocation is not supported)/i.test(previous.message) ? null : previous);
-        setUserLocation(previous=>previous?.lat===position.coords.latitude && previous?.lng===position.coords.longitude ? previous : {lat:position.coords.latitude,lng:position.coords.longitude});
+        setNotification(previous=>previous?.type==="info" && /^(Location access denied|Location timed out|Could not get your location automatically|Geolocation is not supported|Location is unavailable)/i.test(previous.message) ? null : previous);
+        setUserLocation(fresh);
         // Notification removed to keep it in the background as requested
       },
       (error) => {
         if(generation!==locationRequestGeneration.current)return;
+        locationRequestInFlight.current=false;
         setLocationChecking(false);
         if (error?.message && error.message.includes("permissions policy")) {
           console.log("Geolocation disabled by iframe permissions policy.");
@@ -1251,24 +1284,34 @@ export default function App() {
         // Any denied/timed-out GPS must revoke previously displayed
         // distance/ordering claims; fall back only to public browse-only data.
         setUserLocation(null);
-        setLocationIssue(error.code === error.PERMISSION_DENIED ? "Location access denied. Allow location in settings, then check again." : "Location timed out. Enable location, then check again.");
-        if (silent === true) return; // Keep the existing non-intrusive automatic location behavior.
-        
-        let errorMsg = "Could not get your location automatically.";
-        if (error.code === error.PERMISSION_DENIED) {
-          errorMsg = "Location access denied. Allow your real location to discover pickup shops within 4 km.";
-        } else if (error.code === error.TIMEOUT) {
-          errorMsg =
-            "Location timed out. Please retry; no default discovery location is used.";
-        }
+        const failure=pickupLocationFailure(error.code);
+        setLocationIssue(failure.issue);
+        if (silent === true) return; // Keep existing non-intrusive automatic location behavior.
         setNotification({
-          message: errorMsg,
+          message: failure.notification,
           type: "info",
         });
       },
-      { timeout: 25000, enableHighAccuracy: false, maximumAge: 300000 },
-    );
+      { timeout: 25000, enableHighAccuracy: true, maximumAge: 0 },
+    );}catch{locationRequestInFlight.current=false;setLocationChecking(false);setUserLocation(null);setLocationIssue("Location is unavailable. Check device settings and try again.");}
   }, []);
+
+  useEffect(()=>{
+    if(!userLocation)return;
+    const expire=()=>{
+      if(pickupLocationExpiryDelay(userLocation)>0)return;
+      setUserLocation(null);
+      setLocationIssue("Location expired. Check again to confirm pickup availability.");
+    };
+    const timer=setTimeout(expire,pickupLocationExpiryDelay(userLocation));
+    document.addEventListener("visibilitychange",expire);
+    window.addEventListener("focus",expire);
+    return ()=>{
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange",expire);
+      window.removeEventListener("focus",expire);
+    };
+  },[userLocation]);
 
   useEffect(() => {
     if (searchQuery.length > 1) {
@@ -1284,6 +1327,49 @@ export default function App() {
     }
   }, [searchQuery, visibleShops]);
 
+  const [pushRegistration,setPushRegistration]=useState<{uid:string;current:()=>boolean;confirmed:boolean;busy:boolean}|null>(null);
+  const pushLogoutPending=useRef(false);
+  const pushControl=useRef(0);
+  const localOffIntent=useRef<string|null>(null);
+  const confirmedOff=useRef<string|null>(null);
+  const [alertOffState,setAlertOffState]=useState<{uid:string;local:boolean;server:boolean}|null>(null);
+  const [alertPreferenceRevision,setAlertPreferenceRevision]=useState(0);
+  const alertUid=session?.user?.id;
+  const orderAlertsDisabled=!!alertUid&&(alertOffState?.uid===alertUid||readCustomerAlertPreference(alertUid)==="disabled");
+  const orderAlertsOffConfirmed=alertOffState?.uid===alertUid&&!!alertOffState?.local&&!!alertOffState?.server;
+  useEffect(()=>{pushControl.current++;localOffIntent.current=null;confirmedOff.current=null;setAlertOffState(null);void clearCustomerPushBinding();},[alertUid]);
+  useEffect(()=>{
+    if(!alertUid)return;const changed=(event:StorageEvent)=>{
+      if(event.key!==customerAlertPreferenceKey(alertUid))return;
+      pushControl.current++;localOffIntent.current=null;confirmedOff.current=null;setAlertOffState(null);setPushRegistration(null);setAlertPreferenceRevision(v=>v+1);
+      if(readCustomerAlertPreference(alertUid)==="disabled")void clearCustomerPushBinding();
+    };window.addEventListener("storage",changed);return()=>window.removeEventListener("storage",changed);
+  },[alertUid]);
+  const runningPush=useRef<{uid:string;current:()=>boolean;promise:Promise<string|null>}|null>(null);
+  const registerCustomerPush=useCallback((uid:string,explicit=false):Promise<string|null>=>{
+    if(typeof window==="undefined"||!["localeatssa.co.za","www.localeatssa.co.za"].includes(window.location.hostname))return Promise.resolve(null);
+    if(!explicit&&(localOffIntent.current===uid||["disabled","unknown"].includes(readCustomerAlertPreference(uid))))return Promise.resolve(null);
+    if(explicit){pushControl.current++;confirmedOff.current=null;}
+    const generation=pushControl.current,ticket=capturePickupSession();const current=()=>ticket.uid===uid&&ticket.current()&&!pushLogoutPending.current&&pushControl.current===generation&&(explicit||!["disabled","unknown"].includes(readCustomerAlertPreference(uid)));
+    if(!current())return Promise.resolve(null);
+    const running=runningPush.current;if(running?.uid===uid&&running.current())return running.promise;
+    setPushRegistration({uid,current,confirmed:false,busy:true});
+    const promise=registerAndSyncPushToken(uid,current,explicit).catch(()=>null).then(token=>{
+      if(ticket.current()&&!pushLogoutPending.current&&pushControl.current===generation){setPushRegistration({uid,current,confirmed:!!token,busy:false});if(token){localOffIntent.current=null;setAlertOffState(null);}setAlertPreferenceRevision(v=>v+1);}
+      return current()?token:null;
+    }).finally(()=>{if(runningPush.current?.promise===promise)runningPush.current=null;});
+    runningPush.current={uid,current,promise};return promise;
+  },[]);
+  const pushRegistrationCurrent=pushRegistration?.uid===session?.user?.id&&pushRegistration?.current();
+  const disableOrderAlerts=useCallback(async(uid:string)=>{
+    if(typeof window==="undefined"||!["localeatssa.co.za","www.localeatssa.co.za"].includes(window.location.hostname))return false;
+    const ticket=capturePickupSession();const generation=++pushControl.current;const current=()=>ticket.uid===uid&&ticket.current()&&generation===pushControl.current&&!pushLogoutPending.current;
+    if(!current())return false;
+    // Persist the user's explicit opt-out synchronously, before any network await.
+    localOffIntent.current=uid;confirmedOff.current=null;saveCustomerAlertPreference(uid,"disabled");setAlertOffState({uid,local:false,server:false});setPushRegistration(null);
+    const result=await disableCustomerPickupAlerts(uid,current).catch(()=>({local:false,server:false}));
+    if(current()){setAlertOffState({uid,...result});if(result.local&&result.server)confirmedOff.current=uid;}return current()&&result.local&&result.server;
+  },[]);
   // Browser alert consent is independent of the real-order activation gate.
   // Request permission only after a click. Preview never registers its device
   // token with the Production pickup API; Orders is always the status fallback.
@@ -1312,7 +1398,7 @@ export default function App() {
           toast.info("Sign in to LocalEats to connect alerts to your account.");
           return false;
         }
-        const saved = await registerAndSyncPushToken(uid);
+        const saved = await registerCustomerPush(uid,true);
         if (saved) toast.success("Pickup notifications registered for this device.");
         else toast.error("Registration not confirmed. Follow your pickup in Orders.");
         return !!saved;
@@ -1321,7 +1407,7 @@ export default function App() {
         return false;
       }
     },
-    [session?.user?.id]
+    [session?.user?.id,registerCustomerPush]
   );
 
   // Listen for FCM foreground hints only. FCM is a wake-up hint only. Do not echo arbitrary provider text or
@@ -1397,20 +1483,7 @@ export default function App() {
 
       if(auth.currentUser?.uid!==userId)return;
       if (data) {
-        setUserProfile((previous) => {const prev=sameProfileOwner(previous);return ({
-          ...prev,
-          id: data.user_id || data.id || userId,
-          fullName: data.fullName || data.full_name || data.name || prev.fullName || "",
-          email: data.email || prev.email || "",
-          phone: data.phone || prev.phone || "",
-          city: data.city || prev.city || "Johannesburg",
-          address: data.address || data.default_address || prev.address || "",
-          country: data.country || prev.country || "South Africa",
-          role: data.role || prev.role || "customer",
-          photoURL: data.photo_url || data.avatar_url || data.photoURL || prev.photoURL || "",
-          latitude: data.current_latitude || data.latitude || prev.latitude,
-          longitude: data.current_longitude || data.longitude || prev.longitude,
-        });});
+        setUserProfile(previous=>mergeHostedProfile(previous,userId,data));
         if (data.favorites && Array.isArray(data.favorites)) {
           setFavorites(data.favorites);
         }
@@ -1420,7 +1493,7 @@ export default function App() {
         try {
           const { data: authUserData } = await supabase.auth.getUser();
           const authUser = authUserData?.user;
-          if (authUser && authUser.id === userId) {
+          if (authUser && authUser.id === userId && auth.currentUser?.uid===userId) {
             // Auth may provide a display name while the profile endpoint is
             // unavailable. Never trust editable user_metadata for roles and
             // never silently create a profile during a read-only page load.
@@ -1480,16 +1553,17 @@ export default function App() {
     let inFlight = false;
     let lastAttempt = 0;
     const revalidateAllowedPush = () => {
-      if (stopped || inFlight || Notification.permission !== "granted" ||
-          !navigator.onLine || auth.currentUser?.uid !== uid) return;
+      if (stopped || inFlight || !navigator.onLine || auth.currentUser?.uid !== uid) return;
+      const preference=localOffIntent.current===uid?"disabled":readCustomerAlertPreference(uid);
+      if(preference==="disabled"&&confirmedOff.current===uid)return;
+      if(preference!=="disabled"&&(preference==="unknown"||Notification.permission!=="granted"))return;
       const now = Date.now();
       // Avoid re-registering on every focus or repeated visibility changes.
       if (now - lastAttempt < 300000) return;
       lastAttempt = now;
       inFlight = true;
-      void registerAndSyncPushToken(uid).catch(() => null).finally(() => {
-        inFlight = false;
-      });
+      const task=preference==="disabled"?disableOrderAlerts(uid):registerCustomerPush(uid);
+      void task.catch(()=>null).finally(()=>{inFlight=false;});
     };
     revalidateAllowedPush();
     const onVisible = () => {
@@ -1504,7 +1578,7 @@ export default function App() {
       window.removeEventListener("online", revalidateAllowedPush);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [session?.user?.id]);
+  }, [session?.user?.id,disableOrderAlerts,registerCustomerPush]);
 
   // Account switch detection: Clear old user profile and sync immediately with new active session
   useEffect(() => {
@@ -1523,10 +1597,8 @@ export default function App() {
         role: "user"
       };
       setUserProfile(freshProfile);
-      setCart([]);
       setFavorites([]);
       localStorage.setItem("userProfile", JSON.stringify(freshProfile));
-      localStorage.removeItem("cart");
       localStorage.removeItem("favorites");
       localStorage.removeItem("offline_orders_queue");
       fetchUserProfile(session.user.id);
@@ -1540,12 +1612,16 @@ export default function App() {
   // Both sign-out entry points must end the real Firebase session.
   // A failed logout must not pretend success or expose a stale guest view.
   const logoutCustomer = async () => {
+    pushLogoutPending.current=true;pushControl.current++;
+    setPushRegistration(null);
     try {
+      let locallySuppressed=await Promise.race([clearCustomerPushBinding(),new Promise<boolean>(resolve=>setTimeout(()=>resolve(false),250))]);
       // Revoke while the account's Firebase identity still exists. Cap the
       // attempt so a network outage cannot prevent a user from signing out.
-      if (session?.user?.id && typeof navigator !== "undefined" && navigator.onLine) {
+      if (session?.user?.id && typeof navigator !== "undefined" && navigator.onLine && typeof window!=="undefined" && ["localeatssa.co.za","www.localeatssa.co.za"].includes(window.location.hostname)) {
+        const revocationTicket=capturePickupSession();
         await Promise.race([
-          revokePickupPushSubscription(session.user.id).catch(() => false),
+          revokePickupPushSubscription(session.user.id,revocationTicket.current).catch(() => false),
           new Promise(resolve => setTimeout(resolve, 1200)),
         ]);
       }
@@ -1555,6 +1631,7 @@ export default function App() {
         return;
       }
       setSession(null);
+      if(!locallySuppressed)toast.warning("Signed out. Device alert suppression was not confirmed. Block LocalEats notifications in browser settings if needed.");
       mealReview.clear();
       setPostOrderPushPrompt(null);
       setCart([]);
@@ -1576,7 +1653,7 @@ export default function App() {
       setCurrentScreen("splash");
     } catch {
       setNotification({ type: "error", message: "Sign out failed. Please try again." });
-    }
+    } finally {pushLogoutPending.current=false;}
   };
 
   const handleUpdateProfile = async (
@@ -1629,9 +1706,17 @@ export default function App() {
     let active = true;
     // Show a retry prompt if Firebase restoration is slow, but never reveal
     // the splash/login route before auth state is actually known.
+    let startupAccount: typeof auth.currentUser = null;
+    const runInitialAccountWork=(uid:string)=>{
+      const account=auth.currentUser;
+      if(!account || account.uid!==uid || account===startupAccount)return;
+      startupAccount=account;
+      void fetchUserProfile(uid);
+      if (typeof Notification !== "undefined" && Notification.permission === "granted") void registerCustomerPush(uid);
+    };
     const slowTimer = setTimeout(() => {if(active)setAuthRestoreSlow(true);}, 8000);
 
-    const hasToken = Object.keys(localStorage).some(
+    const hasToken = startupStorageKeys().some(
       (key) => (key.startsWith("sb-") && (key.endsWith("-auth-token") || key.includes("auth-token"))) ||
                key === "supabase.auth.token"
     );
@@ -1640,24 +1725,24 @@ export default function App() {
 
     {
       getResilientSession(3000).then(async ({ data: { session } }) => {
-        if (!active) return;
+        if (!active || (session?.user?.id ? auth.currentUser?.uid !== session.user.id : auth.currentUser)) return;
         if (session) {
           // Verify session validity with Supabase auth service to catch wiped DB or revoked tokens
           try {
-            const { data: userData, error: userError } = await supabase.auth.getUser();
+            const { data: userData, error: userError } = await withSessionDeadline<{data?:{user?:unknown};error?:{message?:string}}>(supabase.auth.getUser(),3000);
             if (!active) return;
             if (userError || !userData?.user) {
               const errMsg = (userError?.message || "").toLowerCase();
               if (errMsg.includes("invalid") || errMsg.includes("not found") || errMsg.includes("sub claim") || errMsg.includes("jwt") || errMsg.includes("user_not_found")) {
                 console.warn("[Auth] Stale or invalid session detected after database reset. Purging obsolete session.");
                 // Clear stale tokens and stale profile
-                Object.keys(localStorage).forEach((k) => {
+                startupStorageKeys().forEach((k) => {
                   if ((k.startsWith("sb-") && k.includes("auth-token")) || k === "supabase.auth.token" || k === "localeats_session") {
-                    localStorage.removeItem(k);
+                    removeStartupStorage(k);
                   }
                 });
-                localStorage.removeItem("remember_me_secure_token");
-                localStorage.removeItem("userProfile");
+                removeStartupStorage("remember_me_secure_token");
+                removeStartupStorage("userProfile");
                 setSession(null);
                 setUserProfile({
                   fullName: "",
@@ -1681,10 +1766,12 @@ export default function App() {
             console.info("[Auth] Session validation note:", validateErr);
           }
 
-          setSession(session);
-          if (!localStorage.getItem("remember_me_secure_token")) {
-            localStorage.setItem("remember_me_secure_token", session.access_token || "true");
+          if (!active || auth.currentUser?.uid !== session.user?.id) {
+            throw new Error("ACCOUNT_CHECK_SUPERSEDED");
           }
+          setSession(session);
+          // Firebase owns its session persistence. Never duplicate the access token.
+          removeStartupStorage("remember_me_secure_token");
 
           // Seed user profile state immediately from session metadata
           if (session.user) {
@@ -1699,7 +1786,7 @@ export default function App() {
             });});
           }
 
-          fetchUserProfile(session.user.id);
+          runInitialAccountWork(session.user.id);
           setCurrentScreen((prev) => {
             const preLoginScreens: Screen[] = [
               "splash",
@@ -1716,7 +1803,6 @@ export default function App() {
             if (prev === "setup-password" || prev === "success") return prev;
             return preLoginScreens.includes(prev) ? checkoutReturn.current.resolve(auth.currentUser, session?.user?.id) || "home" : prev;
           });
-          if (typeof Notification !== "undefined" && Notification.permission === "granted") void registerAndSyncPushToken(session.user.id);
         } else {
           // No active auth session found
           if (typeof navigator !== "undefined" && !navigator.onLine && hasCachedUser) {
@@ -1737,10 +1823,10 @@ export default function App() {
           } else {
             // Online and no valid session - clear obsolete cached user profile to prevent ghost-data loops
             console.info("[Auth] No active session online. Resetting unauthenticated state.");
-            localStorage.removeItem("remember_me_secure_token");
-            localStorage.removeItem("localeats_session");
+            removeStartupStorage("remember_me_secure_token");
+            removeStartupStorage("localeats_session");
             if (cachedProfile && !hasToken) {
-              localStorage.removeItem("userProfile");
+              removeStartupStorage("userProfile");
               setUserProfile({
                 fullName: "",
                 email: "",
@@ -1754,33 +1840,21 @@ export default function App() {
           }
         }
         clearTimeout(slowTimer);
+        setAuthRestoreSlow(false);
         setIsRestoringSession(false);
-      }).catch((err) => {
+      }).catch(() => {
         if (!active) return;
-        console.info("[Auth] Session recovery error/offline, fallback to cached state:", err?.message || String(err));
-        if (typeof navigator !== "undefined" && !navigator.onLine && hasCachedUser) {
-          setCurrentScreen((prev) => {
-            const preLoginScreens: Screen[] = [
-              "splash",
-              "signup",
-              "login",
-              "verify",
-              "setup-pin",
-              "setup-password",
-              "success"
-            ];
-            return preLoginScreens.includes(prev) ? "home" : prev;
-          });
-        }
         clearTimeout(slowTimer);
-        setIsRestoringSession(false);
+        // Unconfirmed is not a guest identity. Keep protected UI behind the
+        // gate, offering a bounded retry instead of guessing or reloading.
+        setAuthRestoreSlow(true);
       });
     }
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!active) return;
+      if (!active || (session?.user?.id ? auth.currentUser?.uid !== session.user.id : auth.currentUser)) return;
       if (_event === "PASSWORD_RECOVERY") {
         setCurrentScreen("reset-password");
         setIsRestoringSession(false);
@@ -1788,7 +1862,7 @@ export default function App() {
       }
       setSession(session);
       if (session) {
-        fetchUserProfile(session.user.id);
+        runInitialAccountWork(session.user.id);
         setCurrentScreen((prev) => {
           const preLoginScreens: Screen[] = [
             "splash",
@@ -1805,10 +1879,10 @@ export default function App() {
           }
           return prev;
         });
-        if (typeof Notification !== "undefined" && Notification.permission === "granted") void registerAndSyncPushToken(session.user.id);
       } else {
         if (_event === "SIGNED_OUT") {
-          localStorage.removeItem("remember_me_secure_token");
+          startupAccount=null;
+          removeStartupStorage("remember_me_secure_token");
         }
         setCurrentScreen((prev) => {
           if (_event === "SIGNED_OUT") {
@@ -1837,7 +1911,7 @@ export default function App() {
       console.warn("React App: Handling expired JWT event. Resetting auth state...");
       setSession(null);
       setUserProfile({ fullName: "", email: "", phone: "", city: "Johannesburg", address: "", country: "South Africa", role: "user" });
-      localStorage.removeItem("remember_me_secure_token");
+      removeStartupStorage("remember_me_secure_token");
       setNotification({
         message: "Your session has expired. Please sign in again.",
         type: "info"
@@ -1857,7 +1931,7 @@ export default function App() {
         console.log("[Auth Cleanup] Explicitly releasing/checking locks on unmount to prevent orphaned lock warnings.");
       }
     };
-  }, []);
+  }, [authRestoreAttempt]);
 
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
@@ -1892,6 +1966,7 @@ export default function App() {
   const historyUserId = session?.user?.id;
   const [pickupHistory, setPickupHistory] = useState<{
     userId: string; orders: PickupOrder[] | null; error: boolean; refreshing: boolean;
+    trackingOrders: PickupTrackingOrder[] | null; trackingComplete: boolean;
     historyCursor?: Pick<PickupOrder,"id"|"created_at"|"user_id">;
   } | null>(null);
   const refreshPickupHistory = useRef<() => void>(() => {});
@@ -1903,14 +1978,14 @@ export default function App() {
     let inFlight = false;
     let inboxInFlight = false;
     let wakePending=false;
-    let verifiedRows:PickupOrder[]|null=null;
+    let verifiedRows:PickupTrackingOrder[]|null=null;
     let lastRefreshStarted=0;
     // Never repeat the same transient inbox error every 30 seconds while
     // the API is unavailable; the Orders screen still preserves its error state.
     let readyInboxErrorShown = false;
     let feedRequest:AbortController|null = null;
     setOrders([]);
-    setNotificationFeed(null);
+    setNotificationFeed(historyUserId?{uid:historyUserId,items:[],loading:true,error:false}:null);
     if (!historyUserId) {
       setPickupHistory(null);
       return;
@@ -1933,6 +2008,8 @@ export default function App() {
       setPickupHistory(previous => ({
         userId: historyUserId,
         orders: previous?.userId === historyUserId ? previous.orders : null,
+        trackingOrders: previous?.userId === historyUserId ? previous.trackingOrders : null,
+        trackingComplete: false,
         historyCursor: previous?.userId === historyUserId ? previous.historyCursor : undefined,
         error: previous?.userId === historyUserId && previous.error,
         refreshing: true,
@@ -1941,11 +2018,20 @@ export default function App() {
         const { orders: rows } = await readPickupWithDeadline(signal => customerPickupApi.orders(false,signal,current),{signal:controller.signal});
         if (!Array.isArray(rows)) throw new Error("Invalid order history");
         const ownedOrders = rows.filter(order => order.user_id === historyUserId);
-        verifiedRows=ownedOrders.length===rows.length?ownedOrders:null;
+        if(ownedOrders.length!==rows.length)throw new Error("Order ownership could not be verified");
+        // A full recent page requires one authoritative active-only read,
+        // not repeated downloads of archived orders. Older deployments remain
+        // visibly incomplete if that read is unavailable.
+        const tracking=await readTrackingPickups(ownedOrders,signal=>readPickupWithDeadline(
+          requestSignal=>customerPickupApi.activePickups(requestSignal,current),{signal,timeoutMs:5000}),{
+          uid:historyUserId,current,signal:controller.signal,
+        });
+        verifiedRows=tracking.complete?tracking.orders:null;
         if (current()) {
           setPickupHistory({
             userId: historyUserId,
             orders: ownedOrders.filter(order => order.delivery_type === "collection"),
+            trackingOrders: tracking.orders,trackingComplete:tracking.complete,
             historyCursor: ownedOrders.length >= 50 ? ownedOrders.at(-1) : undefined,
             error: false,
             refreshing: false,
@@ -1960,6 +2046,7 @@ export default function App() {
         if (current()) setPickupHistory(previous => ({
           userId: historyUserId,
           orders: previous?.userId === historyUserId ? previous.orders : null,
+          trackingOrders: previous?.userId === historyUserId ? previous.trackingOrders : null,trackingComplete:false,
           historyCursor: previous?.userId === historyUserId ? previous.historyCursor : undefined,
           error: true,
           refreshing: false,
@@ -1969,17 +2056,19 @@ export default function App() {
       }
       if (!current() || inboxInFlight) {verifiedRows=null;finishFeed();return;}
       inboxInFlight = true;
+      if(current())setNotificationFeed(previous=>previous?.uid===historyUserId?{...previous,loading:true}:{uid:historyUserId,items:[],loading:true,error:false});
       try {
         const inbox = await readPickupWithDeadline(signal=>customerPickupApi.notifications(signal,current),{signal:controller.signal});
         if(!Array.isArray(inbox.notifications))throw new Error("Invalid notification inbox");
         readyInboxErrorShown = false;
-        if (current()) setNotificationFeed({uid:historyUserId,items:notificationInbox.reconcile(historyUserId,(inbox.notifications ?? []).map((event: any) => ({
+        if (current()) setNotificationFeed({uid:historyUserId,loading:false,error:false,items:notificationInbox.reconcile(historyUserId,(inbox.notifications ?? []).map((event: any) => ({
           id: event.id, title: "Your pickup is ready",
           message: "Open your order for pickup details.",
           type: "order", read: false, timestamp: Date.parse(event.occurred_at), orderId: event.order_id,
         })) as AppNotification[])});
       } catch {
         verifiedRows=null;
+        if(current())setNotificationFeed(previous=>previous?.uid===historyUserId?{...previous,loading:false,error:true}:{uid:historyUserId,items:[],loading:false,error:true});
         if (current() && !readyInboxErrorShown) {
           readyInboxErrorShown = true;
           setNotification({type:"error", message:"Ready notifications could not refresh. Retry; no state was inferred."});
@@ -2021,16 +2110,26 @@ export default function App() {
   }, [insidePickupOrders]);
 
   const currentPickupHistory = pickupHistory?.userId === historyUserId ? pickupHistory : null;
+  const currentPickupTracking = useMemo(()=>currentPickupHistory?{...currentPickupHistory,orders:currentPickupHistory.trackingOrders}:null,[currentPickupHistory]);
   const [pickupTrackingTarget, setPickupTrackingTarget] = useState<{uid: string; orderId: string} | null>(null);
   const openPickupTracking = useCallback((orderId: string) => {
     if (!historyUserId) return;
     setPickupTrackingTarget({uid: historyUserId, orderId});
     setCurrentScreen("order-tracking");
   }, [historyUserId]);
-  const {updatePickupReminder, isReadyAcknowledged} = usePickupReadyReminder(historyUserId, currentPickupHistory, notifications, openPickupTracking);
+  const {updatePickupReminder, isReadyAcknowledged} = usePickupReadyReminder(historyUserId, currentPickupTracking, notifications, openPickupTracking);
   const deviceUnreadCount=customerAccountVerified?unreadNotificationCount(notifications,isReadyAcknowledged):0;
   useEffect(()=>{syncCustomerAppBadge(deviceUnreadCount);},[deviceUnreadCount,historyUserId]);
 
+  useEffect(()=>{
+    if(!historyUserId)return;
+    const sync=(event:StorageEvent)=>{
+      if(event.key!==notificationLedgerKey(historyUserId)||auth.currentUser?.uid!==historyUserId)return;
+      setNotificationFeed(previous=>previous?.uid===historyUserId?{...previous,items:notificationInbox.reconcile(historyUserId,previous.items)}:previous);
+    };
+    window.addEventListener("storage",sync);
+    return()=>window.removeEventListener("storage",sync);
+  },[historyUserId,notificationInbox]);
   // Opening the foreground inbox marks its loaded alerts as seen, not the order as collected.
   useEffect(()=>{
     if(currentScreen !== "notifications" || !historyUserId) return;
@@ -2054,8 +2153,8 @@ export default function App() {
 
     setNotificationFeed(prev=>prev?.uid===historyUserId?{...prev,items:notificationInbox.reconcile(historyUserId,prev.items)}:prev);
   };
-  const trackedPickupCount=trackingPickups(currentPickupHistory?.orders??null).length;
-  const pickupAttention=pickupAttentionCount(currentPickupHistory?.orders??null,isReadyAcknowledged);
+  const trackedPickupCount=trackingPickups(currentPickupTracking?.orders??null).length;
+  const pickupAttention=pickupAttentionCount(currentPickupTracking?.orders??null,isReadyAcknowledged);
   const mealReview=usePickupMealReview(historyUserId,currentPickupHistory,currentScreen==="home",isOnline);
 
   const reloadPickupShops = () => {
@@ -2078,7 +2177,10 @@ export default function App() {
     // not to read the genuine approved menus.
     if(!catalogReadNeeded)return;
     const refresh=()=>{if(document.visibilityState==="visible" && navigator.onLine)void fetchShopsData();};
-    refresh();
+    // Opening an already-offline app does not generate an offline event.
+    // Reconcile once via the same no-network branch before starting polling.
+    if(navigator.onLine===false)void fetchShopsData();
+    else refresh();
     const timer=setInterval(refresh,60000);
     document.addEventListener("visibilitychange",refresh);
     return ()=>{catalogGeneration.current++;clearInterval(timer);document.removeEventListener("visibilitychange",refresh);};
@@ -2092,6 +2194,7 @@ export default function App() {
       if(permission.state==="granted"){requestLocation(true);return;}
       // Revoked consent also invalidates previously verified client distance.
       ++locationRequestGeneration.current;
+      locationRequestInFlight.current=false;
       setLocationChecking(false);
       setUserLocation(null);
       setLocationIssue(permission.state==="denied"?"Location access denied. Allow location in settings, then check again.":null);
@@ -2128,74 +2231,32 @@ export default function App() {
     }
   }, [currentScreen]);
 
-  const initialFavoritesHydratedRef = useRef(false);
-  const prevFavoritesJsonRef = useRef<string>(JSON.stringify(favorites));
-
-  useEffect(() => {
-    // Avoid duplicate profile writes on initial app hydration
-    if (!initialFavoritesHydratedRef.current) {
-      initialFavoritesHydratedRef.current = true;
-      prevFavoritesJsonRef.current = JSON.stringify(favorites);
-      return;
+  const favoriteSaveLock=useRef(false);
+  const toggleFavorite = useCallback(async(shopId:string)=>{
+    if(!customerAccountVerified){
+      showAlert("Login Required","Please sign in or create an account to follow stores.");
+      setPreviousScreen(currentScreen);setCurrentScreen("login");return;
     }
-
-    const currJson = JSON.stringify(favorites);
-    if (prevFavoritesJsonRef.current === currJson) {
-      return;
-    }
-    prevFavoritesJsonRef.current = currJson;
-
-    // Sync favorites to profile if session exists
-    if (session?.user?.id) {
-      upsertProfileWithRPC({
-        user_id: session.user.id,
-        favorites,
-      }).catch((err) => {
-        console.debug("[Favorites Sync Notice]", err);
-      });
-    }
-  }, [favorites, session]);
-
-  const toggleFavorite = useCallback(
-    async (shopId: string) => {
-      if (!session && !userProfile?.id) {
-        showAlert(
-          "Login Required",
-          "Please sign in or create an account to follow stores.",
-        );
-        setPreviousScreen(currentScreen);
-        setCurrentScreen("login");
-        return;
-      }
-
-      const isFollowing = favorites.includes(shopId);
-      const targetUserId = session?.user?.id || userProfile?.id;
-      setFavorites((prev) =>
-        isFollowing ? prev.filter((id) => id !== shopId) : [...prev, shopId],
-      );
+    if(!profileVerified){toast.info("Your profile is loading. Try again shortly.");return;}
+    if(!customerProfileWritesEnabled()){toast.info("Saving favourites is unavailable right now.");return;}
+    const account=auth.currentUser;
+    const captured=capturePickupSession();
+    if(!account||!captured.current()||favoriteSaveLock.current)return;
+    favoriteSaveLock.current=true;
+    const next=favorites.includes(shopId)?favorites.filter(id=>id!==shopId):[...favorites,shopId];
+    const feedback=toast.loading("Saving favourites…");
+    try{
+      const result=await hostedProfileRequest(import.meta.env.VITE_LOCALEATS_API_URL||"",account,"POST",{favorites:next},fetch,import.meta.env.PROD);
+      if(!captured.current())return;
+      const confirmed=result?.favorites;
+      if(!Array.isArray(confirmed)||!confirmed.every(id=>typeof id==="string")||
+        confirmed.length!==next.length||next.some(id=>!confirmed.includes(id)))throw Error("Favourites save not confirmed");
+      setFavorites(confirmed);
       triggerHaptic();
-
-      if (targetUserId) {
-        if (isFollowing) {
-          FirestoreService.unfollowShop(targetUserId, shopId).catch(console.warn);
-        } else {
-          FirestoreService.followShop(targetUserId, shopId).catch(console.warn);
-        }
-      }
-    },
-    [
-      session,
-      favorites,
-      currentScreen,
-      showAlert,
-      shops,
-      userProfile.fullName,
-      triggerHaptic,
-      setFavorites,
-      setPreviousScreen,
-      setCurrentScreen,
-    ],
-  );
+      toast.success("Favourites saved");
+    }catch{if(captured.current())toast.error("Favourites were not confirmed. Try again.");}
+    finally{favoriteSaveLock.current=false;toast.dismiss(feedback);}
+  },[customerAccountVerified,profileVerified,favorites,currentScreen,showAlert,triggerHaptic]);
 
   // One real-location acquisition path is handled by requestLocation on
   // Home/Discover/Explore; a separate 5-second probe previously raced it and
@@ -2227,31 +2288,10 @@ export default function App() {
         return;
       }
       item=verifiedItem;
-      // Defensive Copy and Deep Freeze of Pricing Core Data
-      const secureCustomizations = [...selectedCustomizations].map((c) => 
-        Object.freeze({ name: String(c.name), price: Number(c.price) })
-      );
-      Object.freeze(secureCustomizations);
-
-      const immutableBaseItem = Object.freeze({
-        id: String(item.id),
-        name: String(item.name),
-        price: Number(item.price),
-        image: String(item.image),
-        description: item.description ? String(item.description) : undefined,
-        category: item.category ? String(item.category) : undefined,
-      });
-
-      const buildCartItemNode = (qty: number) => {
-        return Object.freeze({
-          ...immutableBaseItem,
-          shopId: String(shopId),
-          quantity: Math.min(Number(qty), MAX_PICKUP_ITEM_QUANTITY),
-          specialInstructions: String(specialInstructions),
-          selectedCustomizations: secureCustomizations,
-        });
-      };
-
+      const nextLine:CartItem={id:String(item.id),name:String(item.name),price:Number(item.price),image:String(item.image??""),
+        shopId:String(shopId),quantity,specialInstructions,selectedCustomizations};
+      const valid=addPickupCartLine([],nextLine);
+      if(valid.error){toast.error(valid.error);return;}
       // Check if cart has items from a different shop
       if (cart.length > 0 && cart.some((i) => i.shopId !== shopId)) {
         const existingShopName =
@@ -2260,9 +2300,8 @@ export default function App() {
           "Start New Cart?",
           `You already have items from ${existingShopName} in your cart. Would you like to clear your current cart and start a new one from this shop?`,
           () => {
-            if ("vibrate" in navigator) navigator.vibrate([100, 50, 100]);
-            triggerHaptic([100, 50, 100]); // Stronger pulse for clear
-            setCart([buildCartItemNode(quantity)]);
+            triggerHaptic([100, 50, 100], "cart_animation"); // Stronger pulse for clear
+            setCart(valid.items);
             setNotification({
               message: `Started new cart with ${item.name}`,
               type: "success",
@@ -2273,52 +2312,10 @@ export default function App() {
         return;
       }
 
-      if ("vibrate" in navigator) navigator.vibrate([50, 30, 50]);
-      triggerHaptic([50, 30, 50]); // Premium double-pulse haptic
-      setCart((prev) => {
-        // Find matching item with same ID, instructions, and customizations
-        const isSameCustomization = (
-          a: { name: string; price: number }[],
-          b: { name: string; price: number }[],
-        ) => {
-          if (a.length !== b.length) return false;
-          const sortedA = [...a].sort((x, y) => x.name.localeCompare(y.name));
-          const sortedB = [...b].sort((x, y) => x.name.localeCompare(y.name));
-          return sortedA.every(
-            (val, index) =>
-              val.name === sortedB[index].name &&
-              val.price === sortedB[index].price,
-          );
-        };
-
-        const existing = prev.find(
-          (i) =>
-            i.id === item.id &&
-            i.shopId === shopId &&
-            i.specialInstructions === specialInstructions &&
-            isSameCustomization(
-              i.selectedCustomizations || [],
-              secureCustomizations,
-            ),
-        );
-        if (existing) {
-          return prev.map((i) =>
-            i.id === item.id &&
-            i.shopId === shopId &&
-            i.specialInstructions === specialInstructions &&
-            isSameCustomization(
-              i.selectedCustomizations || [],
-              secureCustomizations,
-            )
-              ? Object.freeze({ ...i, quantity: Math.max(i.quantity, Math.min(i.quantity + quantity, MAX_PICKUP_ITEM_QUANTITY)) })
-              : i,
-          );
-        }
-        return [
-          ...prev,
-          buildCartItemNode(quantity),
-        ];
-      });
+      const candidate=addPickupCartLine(cart,nextLine);
+      if(candidate.error){toast.error(candidate.error);return;}
+      triggerHaptic([50, 30, 50], "cart_animation");
+      setCart(prev=>addPickupCartLine(prev,nextLine).items);
       // Notification removed for cleaner UI
     },
     [cart, shops, visibleShops, showConfirm, triggerHaptic, setNotification, setCart],
@@ -2362,26 +2359,13 @@ export default function App() {
       delta: number,
       specialInstructions?: string,
     ) => {
+      const line={id:itemId,shopId,specialInstructions};
+      const next=changePickupCartLine(cart,line,delta);
+      if(next.error){toast.error(next.error);return;}
       triggerHaptic(8);
-      setCart((prev) => {
-        return prev
-          .map((i) => {
-            const matchItem =
-              i.id === itemId &&
-              i.shopId === shopId &&
-              (specialInstructions === undefined || i.specialInstructions === specialInstructions);
-            if (matchItem) {
-              const nextQty = delta > 0
-                ? Math.max(i.quantity, Math.min(i.quantity + delta, MAX_PICKUP_ITEM_QUANTITY))
-                : i.quantity + delta;
-              return nextQty > 0 ? { ...i, quantity: nextQty } : null;
-            }
-            return i;
-          })
-          .filter(Boolean) as CartItem[];
-      });
+      setCart(prev=>changePickupCartLine(prev,line,delta).items);
     },
-    [triggerHaptic, setCart],
+    [triggerHaptic, setCart,cart],
   );
 
   const removeItemFromCart = useCallback(
@@ -2405,73 +2389,11 @@ export default function App() {
     [triggerHaptic, setCart],
   );
 
-  useEffect(() => {
-    if(!profileVerified)return;
-
-    // Only a verified matching customer may sync their own profile.
-    if (session?.user?.id && customerProfileWritesEnabled()) {
-      const timer = setTimeout(async () => {
-        if (!navigator.onLine) return;
-        try {
-          const { error } = await upsertProfileWithRPC({
-            user_id: session.user.id,
-            fullName: userProfile.fullName,
-            email: userProfile.email,
-            phone: userProfile.phone,
-            city: userProfile.city,
-            address: userProfile.address,
-            country: userProfile.country,
-            role: userProfile.role,
-            photo_url: userProfile.photoURL,
-            language: userProfile.language || "en",
-            latitude: userProfile.latitude,
-            longitude: userProfile.longitude,
-            favorites: favorites,
-          });
-
-          if (error) {
-            const isFetchErr = 
-              error.message?.includes("Failed to fetch") || 
-              error.message?.includes("fetch") || 
-              error.message?.includes("upstream connect error") ||
-              error.message?.includes("connection timeout") ||
-              error.message?.includes("disconnect/reset") ||
-              (error.details && error.details.includes("Failed to fetch"));
-
-            const isMissingColumnError = 
-              error.code === "PGRST204" ||
-              error.message?.includes("column");
-
-            if (isMissingColumnError) {
-              // Never post to SPA /api/profiles or pretend the server saved.
-              setNotification({
-                message: "Profile changes could not be saved by the server.",
-                type: "info",
-              });
-            } else {
-              const errStr = (error.message || "").toLowerCase();
-              if (errStr.includes("jwt expired") || errStr.includes("invalid jwt") || errStr.includes("token expired")) {
-                if (typeof window !== "undefined") {
-                  window.dispatchEvent(new CustomEvent("supabase-jwt-expired"));
-                }
-              }
-              if (isFetchErr) {
-                console.log("[Profile Sync] Connection offline or blocked. Profile saved in local state.");
-              } else {
-                console.warn("Notice syncing profile to Supabase:", error.message || error);
-              }
-            }
-          }
-        } catch (err) {
-          console.error("Sync error:", err);
-        }
-      }, 2000);
-      return () => clearTimeout(timer);
-    }
-  }, [userProfile, session, favorites, profileVerified]);
-
+  // Explicit profile saves use the hosted API. Favorites synchronize through
+  // their separate action; never resend a full profile snapshot on hydration.
   const checkoutBackground=currentScreen==="checkout"?(previousScreen==="store-info"&&selectedStore?"store-info":"home"):currentScreen;
   useScreenScrollMemory(checkoutBackground);
+  const fixedViewport=checkoutBackground==="explore"||checkoutBackground==="store-info";
 
   if (isRestoringSession) {
     // Keep one branded loading view in place until the persisted account
@@ -2481,10 +2403,11 @@ export default function App() {
         <AppSkeletonLoader />
         {authRestoreSlow && (
           <div role="status" className="fixed bottom-24 inset-x-4 z-50 max-w-sm mx-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg p-4 text-center">
-            <p className="text-sm font-semibold">Checking your account is taking longer than usual.</p>
-            <button type="button" onClick={() => window.location.reload()} className="mt-3 bg-orange-600 text-white text-sm font-bold py-2 px-5 rounded-lg">
+            <p className="text-sm font-semibold">We couldn’t confirm your account. Check your connection or retry.</p>
+            <button type="button" onClick={() => {setAuthRestoreSlow(false);setAuthRestoreAttempt(v=>v+1);}} className="mt-3 bg-orange-600 text-white text-sm font-bold py-2 px-5 rounded-lg">
               Retry
             </button>
+            {!auth.currentUser && <button type="button" className="block mx-auto mt-2 min-h-11 text-sm font-semibold text-orange-700 dark:text-orange-300" onClick={()=>{setSession(null);setCurrentScreen("home");setIsRestoringSession(false);}}>Browse without signing in</button>}
           </div>
         )}
       </div>
@@ -2492,24 +2415,19 @@ export default function App() {
   }
 
   return (
-    <div className="relative w-full max-w-[100vw] overflow-x-hidden">
+    <div data-app-shell className={`relative w-full max-w-[100vw] overflow-x-hidden ${fixedViewport?"le-fixed-viewport":""}`}>
 
       <AnimatePresence mode="wait">
-        <div className={`relative w-full max-w-[100vw] overflow-x-hidden ${currentScreen==="home"?"le-home-polish":""}`}>
+        <div className={`relative w-full max-w-[100vw] overflow-x-hidden ${fixedViewport?"h-full min-h-0 overflow-hidden":""} ${currentScreen==="home"?"le-home-polish":""}`}>
           <Toaster position="top-center" expand={true} richColors closeButton />
           {postOrderPushPrompt !== null &&
-            postOrderPushPrompt.uid === session?.user?.id &&
+            postOrderPushPrompt.uid === session?.user?.id && !orderAlertsDisabled &&
             typeof Notification !== "undefined" && Notification.permission !== "granted" && (
               <CustomerPostOrderPushPrompt
                 onEnable={() => subscribeToPushNotifications(postOrderPushPrompt.uid)}
                 onDismiss={() => setPostOrderPushPrompt(null)}
               />
             )}
-          <GlobalChatListener 
-            activeOrders={orders.filter(o => o.status !== "completed" && o.status !== "cancelled" && o.status !== "delivered")} 
-            currentScreen={currentScreen} 
-            onNavigateToTracking={() => setCurrentScreen('order-tracking')} 
-          />
 
           {/* Global Saving/Success Overlay */}
           <AnimatePresence>
@@ -2631,10 +2549,10 @@ export default function App() {
               Keep checkout's stable background key and never fade a whole route to white. */}
             <motion.div
               key={checkoutBackground}
-              initial={reduceScreenMotion ? false : {opacity:1,y:3}}
-              animate={{opacity:1,y:0}}
+              initial={reduceScreenMotion ? false : fixedViewport ? false : {opacity:1,y:3}}
+              animate={fixedViewport?{opacity:1}:{opacity:1,y:0}}
               transition={{duration:reduceScreenMotion?0:0.12,ease:"easeOut"}}
-              className="h-full w-full min-h-[100dvh] bg-slate-50 dark:bg-slate-950"
+              className={`h-full w-full bg-slate-50 dark:bg-slate-950 ${fixedViewport?"min-h-0 overflow-hidden":"min-h-[100dvh]"}`}
             >
               {currentScreen === "splash" && (
                 <SplashScreen
@@ -2653,7 +2571,7 @@ export default function App() {
                     setCurrentScreen("setup-password");
                   }}
                   onLogin={() => { signupDraft.current=undefined;setCurrentScreen("login"); }}
-                  onBack={() => { signupDraft.current=undefined;setCurrentScreen("splash"); }}
+                  onBack={() => { signupDraft.current=undefined;checkoutReturn.current.complete();setCurrentScreen("splash"); }}
                   setNotification={setNotification}
                 />
               )}
@@ -2664,7 +2582,7 @@ export default function App() {
                   }}
                   onSignUp={() => setCurrentScreen("signup")}
                   onGuestBrowse={() => { signupDraft.current=undefined; checkoutReturn.current.complete(); setCurrentScreen(selectedStoreId ? "store-info" : "home"); }}
-                  onBack={() => {signupDraft.current=undefined;setCurrentScreen(previousScreen||"splash");}}
+                  onBack={() => {signupDraft.current=undefined;checkoutReturn.current.complete();setCurrentScreen(previousScreen||"splash");}}
                   setNotification={setNotification}
                   biometricsEnabled={biometricsEnabled}
                   onToggleBiometrics={(val) => {
@@ -2702,9 +2620,10 @@ export default function App() {
                 />
               )}
               {currentScreen === "complete-profile" && canManageCustomerProfile(auth.currentUser, session?.user?.id) && (
-                <CompleteProfileScreen
+                profileVerified ? <CompleteProfileScreen
+                  key={session?.user?.id}
                   avatarUid={historyUserId}
-                  userProfile={userProfile}
+                  userProfile={visibleCustomerProfile}
                   onBack={() => setCurrentScreen(previousScreen || "home")}
                   onSave={async (data) => {
                     await handleUpdateProfile(data, true, () => {
@@ -2712,7 +2631,7 @@ export default function App() {
                     });
                   }}
                   setNotification={setNotification}
-                />
+                /> : <ScreenSkeleton label="Loading profile…" />
               )}
               {currentScreen === "login-success" && (
                 <LoginSuccessScreen
@@ -2739,6 +2658,8 @@ export default function App() {
                   onToggleTheme={()=>{setIsDarkMode(!isDarkMode);triggerHaptic(5);}}
                   fetchError={fetchError}
                   locationIssue={locationIssue}
+                  locationChecking={locationChecking}
+                  recentSearchOwner={customerAccountVerified?session?.user?.id:undefined}
                   isOnline={isOnline}
                   onProfile={() => {
                     navigateToProfile("profile");
@@ -2783,6 +2704,10 @@ export default function App() {
                   orderAgainEnabled={orderAgainEnabled}
                   orderAgainHistory={currentPickupHistory?.orders ?? []}
                   onEnableNotifications={() => subscribeToPushNotifications()}
+                  orderAlertsDisabled={orderAlertsDisabled}
+                  pushRegistrationConfirmed={!!pushRegistrationCurrent&&!!pushRegistration?.confirmed}
+                  pushRegistrationBusy={!!pushRegistrationCurrent&&!!pushRegistration?.busy}
+                  pushRegistrationAvailable={["localeatssa.co.za","www.localeatssa.co.za"].includes(window.location.hostname)}
                   dataSaverEnabled={dataSaverEnabled}
                   pickupAttentionCount={pickupAttention}
                   isSyncing={isSyncing}
@@ -2794,6 +2719,10 @@ export default function App() {
                   <Suspense fallback={<ScreenSkeleton label="Loading…" />}>
                 <NotificationsScreen
                   notifications={notifications}
+                  signedIn={!!historyUserId}
+                  loading={!!historyUserId&&(notificationFeed?.uid!==historyUserId||notificationFeed.loading)}
+                  error={!!historyUserId&&notificationFeed?.uid===historyUserId&&!!notificationFeed.error}
+                  onRetry={()=>refreshPickupHistory.current()}
                   pickupOrders={currentPickupHistory?.orders ?? []}
                   onViewOrderHistory={()=>setCurrentScreen("order-history")}
                   acknowledgedPickupIds={currentPickupHistory?.orders?.filter(order=>order.user_id===historyUserId && order.delivery_type==="collection" && isReadyAcknowledged(order.id)).map(order=>order.id) ?? []}
@@ -2813,7 +2742,8 @@ export default function App() {
                     <PickupTrackingScreen
                       key={historyUserId || "guest"}
                       signedIn={!!historyUserId}
-                      orders={currentPickupHistory?.orders ?? null}
+                      orders={currentPickupTracking?.orders ?? null}
+                      trackingComplete={currentPickupHistory?.trackingComplete ?? false}
                       error={currentPickupHistory?.error ?? false}
                       refreshing={currentPickupHistory?.refreshing ?? true}
                       shops={visibleShops}
@@ -2826,6 +2756,7 @@ export default function App() {
                       onCancel={cancelCustomerPickup}
                       onRetry={() => refreshPickupHistory.current()}
                       onHistory={() => {setPickupTrackingTarget(null);setCurrentScreen("order-history");}}
+                      onCheckPreviousSubmission={pickupOrderingEnabled()&&customerAccountVerified?()=>{setCheckoutRecoveryOnly(true);setPreviousScreen("order-tracking");setCurrentScreen("checkout");}:undefined}
                       onSignIn={() => setCurrentScreen("login")}
                       onBrowse={() => setCurrentScreen("home")}
                       onBack={() => setCurrentScreen(previousScreen || "home")}
@@ -2844,6 +2775,8 @@ export default function App() {
                     setCurrentScreen("explore");
                   }}
                   onScanFlyer={() => setShowQRScanner(true)}
+                  fetchError={fetchError}
+                  onRetry={reloadPickupShops}
 
                   onSelectShop={(shopId) => {
                     setPreviousScreen("discover");
@@ -2876,6 +2809,8 @@ export default function App() {
                   triggerHaptic={triggerHaptic}
                   isOnline={isOnline}
                   loadingShops={loadingShops}
+                  fetchError={fetchError}
+                  onRetry={reloadPickupShops}
                   orders={orders}
                   addToCart={addToCart}
                 />
@@ -2890,7 +2825,7 @@ export default function App() {
                   installOffer={<CustomerInstallOffer showInvite={menuInvite.visible()} onDismiss={() => {menuInvite.dismiss(); refreshMenuInvite(v => v + 1);}}/>}
                   onMenuItemViewed={itemId => {menuInvite.viewItem(selectedStore.id, itemId); refreshMenuInvite(v => v + 1);}}
                   shop={selectedStore}
-                  locationIssue={locationIssue}
+                  locationIssue={userLocation&&selectedStore.distance===undefined?"Your location is too close to the 4 km boundary to confirm pickup. Check again with precise location.":locationIssue}
                   locationChecking={locationChecking}
                   onRequestLocation={() => showConfirm("Check pickup location", "Allow your device location to check whether this shop is within 4 km. You can still browse without it.", () => requestLocation(true), "Check location", "Not now")}
                   isFavorite={favorites.includes(selectedStoreId || "")}
@@ -2955,8 +2890,6 @@ export default function App() {
                   userProfile={visibleCustomerProfile}
                   signedIn={customerAccountVerified}
                   setUserProfile={setUserProfile}
-                  forcedTheme={forcedTheme}
-                  onSetForcedTheme={setForcedTheme}
                   onBack={() => setCurrentScreen(previousScreen || "home")}
                   onLogout={() => { void logoutCustomer(); }}
                   onProfile={() => {
@@ -2991,9 +2924,7 @@ export default function App() {
                   onToggleHaptic={() => {
                     const next = !hapticEnabled;
                     setHapticEnabled(next);
-                    try {
-                      localStorage.setItem("haptic_enabled", String(next));
-                    } catch {}
+                    if(!persistCustomerPreference("haptic_enabled",next))notifyPreferenceStorageFailure();
                     if (next && !reduceScreenMotion) {
                       if ("vibrate" in navigator) {
                         navigator.vibrate(15);
@@ -3031,7 +2962,7 @@ export default function App() {
                   onToggleOrderAgain={() => {
                     const next=!orderAgainEnabled;
                     setOrderAgainEnabled(next);
-                    safeLocalStorageSet("order_again_enabled",String(next));
+                    if(!persistCustomerPreference("order_again_enabled",next))notifyPreferenceStorageFailure();
                     triggerHaptic(10, "button_press");
                   }}
                   dataSaverEnabled={dataSaverEnabled}
@@ -3054,6 +2985,10 @@ export default function App() {
                   showPasswordPrompt={showPasswordPrompt}
                   isOnline={isOnline}
                   onSubscribeToPush={customerAccountVerified?subscribeToPushNotifications:undefined}
+                  orderAlertsDisabled={orderAlertsDisabled}
+                  orderAlertsOffConfirmed={orderAlertsOffConfirmed}
+                  orderAlertsConnected={!!pushRegistrationCurrent&&!!pushRegistration?.confirmed}
+                  onDisableOrderAlerts={customerAccountVerified&&alertUid&&["localeatssa.co.za","www.localeatssa.co.za"].includes(window.location.hostname)?()=>disableOrderAlerts(alertUid):undefined}
                   nearbyShopAlerts={nearbyShopAlerts}
                   onNearbyShopAlertsChange={customerAccountVerified?toggleNearbyShopAlerts:undefined}
                   onManualSync={handleManualSync}
@@ -3067,7 +3002,8 @@ export default function App() {
                 </WidgetErrorBoundary>
               )}
               {currentScreen === "profile" && canManageCustomerProfile(auth.currentUser, session?.user?.id) && (
-                <ProfileScreen
+                profileVerified ? <ProfileScreen
+                  key={session?.user?.id}
                   avatarUid={historyUserId}
                   onSettings={()=>{setPreviousScreen("profile");setCurrentScreen("settings");}}
                   onBack={() => setCurrentScreen(previousScreen || "home")}
@@ -3076,17 +3012,17 @@ export default function App() {
                       setCurrentScreen(previousScreen || "home");
                     });
                   }}
-                  userProfile={userProfile}
+                  userProfile={visibleCustomerProfile}
                   onLogout={logoutCustomer}
                   setNotification={setNotification}
                   triggerHaptic={triggerHaptic}
                   isOnline={isOnline}
-                />
+                /> : <ScreenSkeleton label="Loading profile…" />
               )}
               {currentScreen === "contact" && (
                 <WidgetErrorBoundary fallbackName="Contact">
                   <Suspense fallback={<ScreenSkeleton label="Loading…" />}>
-                <ContactScreen
+                <ContactScreen key={visibleCustomerProfile.id||"guest"}
                   onBack={() => setCurrentScreen(previousScreen || "profile")}
                   userProfile={visibleCustomerProfile}
                   showAlert={showAlert}
@@ -3099,12 +3035,13 @@ export default function App() {
                   <Suspense fallback={<div className="fixed bottom-4 inset-x-4 z-[80] mx-auto max-w-md rounded-2xl bg-white dark:bg-slate-900 p-4 shadow-xl text-center text-slate-600 dark:text-slate-200" role="status">Opening checkout…</div>}>
                     <CheckoutScreen
                       key={session?.user?.id ?? "guest"}
-                      userProfile={userProfile}
+                      userProfile={visibleCustomerProfile}
                       session={session}
                       shops={visibleShops}
                       isOnline={isOnline}
-                      onBack={() => setCurrentScreen(checkoutBackground)}
-                      onConfirm={() => setCurrentScreen("home")}
+                      recoveryOnly={checkoutRecoveryOnly}
+                      onBack={() => {setCurrentScreen(checkoutRecoveryOnly?"order-tracking":checkoutBackground);setCheckoutRecoveryOnly(false);}}
+                      onConfirm={() => {setCurrentScreen(checkoutRecoveryOnly?"order-tracking":"home");setCheckoutRecoveryOnly(false);}}
                   onVerifiedPickupPlaced={(orderId: string) => {
                     // Only the authenticated, successful API submission calls this.
                     const uid = session?.user?.id;
@@ -3122,7 +3059,7 @@ export default function App() {
                       setNotification={setNotification}
                       showAlert={showAlert}
                       showConfirm={showConfirm}
-                      userLocation={userLocation}
+                      userLocation={checkoutLocation}
                       runWithProcessing={runWithProcessing}
                       setPreviousScreen={setPreviousScreen}
                       setCurrentScreen={setCurrentScreen}
@@ -3130,17 +3067,6 @@ export default function App() {
                     />
                   </Suspense>
                 </WidgetErrorBoundary>
-              )}
-              {currentScreen === "order-success" && (
-                <OrderSuccessScreen
-                  onHome={() => {
-                    setCart([]);
-                    setCurrentScreen("home");
-                  }}
-                  cart={cart}
-                  shops={visibleShops}
-                  triggerHaptic={triggerHaptic}
-                />
               )}
               {currentScreen === "order-history" && (
                 <WidgetErrorBoundary fallbackName="OrderHistory">
@@ -3154,6 +3080,7 @@ export default function App() {
                   readOrder={customerPickupApi.order}
                   readOlder={customerPickupApi.history}
                   historyCursor={currentPickupHistory?.historyCursor}
+                  activePickupIds={currentPickupTracking?.orders?.map(order=>order.id)??[]}
                   isReadyAcknowledged={isReadyAcknowledged}
                   onTracking={()=>{setPickupTrackingTarget(null);setCurrentScreen("order-tracking");}}
                   onViewPickup={openPickupTracking}
@@ -3213,7 +3140,9 @@ export default function App() {
           
           {/* Global Floating Real-time Order Mini Tracker */}
           <ActiveOrderMiniTracker
-            orders={orders}
+            orders={(currentPickupTracking?.orders??[]).map(order=>({...order,status:order.status==="ready_for_pickup"?"ready":order.status})) as unknown as Order[]}
+            statusStale={!!currentPickupTracking?.error || !isOnline}
+            statusIncomplete={currentPickupTracking?.trackingComplete===false&&!currentPickupTracking.refreshing}
             shops={shops}
             currentScreen={currentScreen}
             hasCart={cart.length > 0}
@@ -3227,7 +3156,7 @@ export default function App() {
           />
 
           <Suspense fallback={null}>
-            <StartupExperience showGuides={currentScreen === "home"} guidedEntry={true} entryUid={session?.user?.id && auth.currentUser?.uid===session.user.id ? session.user.id : undefined} entryNewAccount={Boolean(session?.user?.id && auth.currentUser?.uid===session.user.id && Date.now()-Date.parse(auth.currentUser.metadata.creationTime??"")>=0 && Date.now()-Date.parse(auth.currentUser.metadata.creationTime??"")<86400000)} showConsent={["success","home"].includes(currentScreen) && !orders.some(o=>![ "completed","cancelled","delivered","collected"].includes(o.status))} community={currentScreen === "home" && cart.length===0 && !orders.some(o=>!["completed","cancelled","delivered"].includes(o.status)) && session?.user?.id && auth.currentUser?.uid===session.user.id ? {uid:session.user.id,createdAt:auth.currentUser.metadata.creationTime} : undefined} onRequestHome={() => setCurrentScreen("home")} />
+            <StartupExperience showGuides={currentScreen === "home"} guidedEntry={true} entryUid={session?.user?.id && auth.currentUser?.uid===session.user.id ? session.user.id : undefined} entryNewAccount={Boolean(session?.user?.id && auth.currentUser?.uid===session.user.id && Date.now()-Date.parse(auth.currentUser.metadata.creationTime??"")>=0 && Date.now()-Date.parse(auth.currentUser.metadata.creationTime??"")<86400000)} showConsent={["success","home"].includes(currentScreen) && !hasActivePickup(orders)} community={currentScreen === "home" && cart.length===0 && !hasActivePickup(orders) && session?.user?.id && auth.currentUser?.uid===session.user.id ? {uid:session.user.id,createdAt:auth.currentUser.metadata.creationTime} : undefined} onRequestHome={() => setCurrentScreen("home")} onLeaveConsent={logoutCustomer} />
           </Suspense>
 
           {/* Persistent Standardized Bottom Navigation Bar */}
@@ -3346,6 +3275,8 @@ function HomeScreen({
   onToggleTheme,
   fetchError,
   locationIssue,
+  locationChecking=false,
+  recentSearchOwner,
   onProfile,
   onCheckout,
   onDiscover,
@@ -3377,6 +3308,7 @@ function HomeScreen({
   orderAgainEnabled = true,
   orderAgainHistory = [],
   onEnableNotifications,
+  orderAlertsDisabled=false,pushRegistrationConfirmed=false,pushRegistrationBusy=false,pushRegistrationAvailable=true,
   dataSaverEnabled,
   pickupAttentionCount = 0,
   isSyncing = false,
@@ -3390,6 +3322,8 @@ function HomeScreen({
   onToggleTheme:()=>void;
   fetchError: string | null;
   locationIssue?: string | null;
+  locationChecking?:boolean;
+  recentSearchOwner?:string;
   onProfile: () => void;
   onCheckout: () => void;
   onDiscover: () => void;
@@ -3426,6 +3360,7 @@ function HomeScreen({
   orderAgainEnabled?: boolean;
   orderAgainHistory?: PickupOrder[];
   onEnableNotifications: () => Promise<boolean>;
+  orderAlertsDisabled?:boolean;pushRegistrationConfirmed?:boolean;pushRegistrationBusy?:boolean;pushRegistrationAvailable?:boolean;
   dataSaverEnabled?: boolean;
   pickupAttentionCount?: number;
   isSyncing?: boolean;
@@ -3447,6 +3382,7 @@ function HomeScreen({
   }, [searchQuery]);
 
   const [isHeaderSearching, setIsHeaderSearching] = useState(false);
+  const searchInputRef=useRef<HTMLInputElement>(null);
   const [sortBy, setSortBy] = useState<'recommended' | 'popular' | 'rating' | 'fastest'>(() => {
     try {
       const saved = localStorage.getItem("localeats_shop_sort_preference");
@@ -3469,26 +3405,18 @@ function HomeScreen({
   const headerRef = useRef<HTMLElement>(null);
   const homeSkeletonVisible=loadingShops&&shops.length===0&&!fetchError;
 
-  // Auto-focus header search input when search mode is activated
-  useEffect(() => {
-    if (isHeaderSearching) {
-      const focusSearchInput = () => {
-        const inputEl = document.getElementById("header-search-input") as HTMLInputElement | null;
-        if (inputEl) {
-          inputEl.focus();
-        }
-      };
-      focusSearchInput();
-      const t1 = setTimeout(focusSearchInput, 50);
-      const t2 = setTimeout(focusSearchInput, 150);
-      const t3 = setTimeout(focusSearchInput, 300);
-      return () => {
-        clearTimeout(t1);
-        clearTimeout(t2);
-        clearTimeout(t3);
-      };
-    }
+  // Focus follows the real state immediately; decorative motion never blocks typing.
+  useLayoutEffect(() => {
+    if (isHeaderSearching) searchInputRef.current?.focus({preventScroll:true});
   }, [isHeaderSearching]);
+
+  const closeHeaderSearch=()=>{
+    setIsHeaderSearching(false);
+    setSearchQuery("");
+    setShowSuggestions(false);
+    triggerHaptic(5);
+    requestAnimationFrame(()=>document.getElementById("tour-search-bar")?.focus({preventScroll:true}));
+  };
 
   useLayoutEffect(() => {
     // The actual header stays mounted during catalog loading.
@@ -3559,31 +3487,28 @@ function HomeScreen({
 
   const [selectedCategory, setSelectedCategory] = useState("All");
 
+  useEffect(()=>{if(!userLocation&&selectedCategory==="Nearby")setSelectedCategory("All");},[userLocation,selectedCategory]);
+
   const [selectedQuickFilter, setSelectedQuickFilter] = useState<string | null>(null);
 
-  const [recentSearches, setRecentSearches] = useState<string[]>(() => {
-    try {
-      const saved = localStorage.getItem("recent_searches");
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const saveRecentSearch = useCallback((query: string) => {
-    const trimmed = query.trim();
-    if (!trimmed) return;
-    setRecentSearches((prev) => {
-      const filtered = prev.filter((s) => s.toLowerCase() !== trimmed.toLowerCase());
-      const updated = [trimmed, ...filtered].slice(0, 5);
-      try {
-        localStorage.setItem("recent_searches", JSON.stringify(updated));
-      } catch (e) {
-        console.error(e);
-      }
-      return updated;
+  const searchStorage=()=>{try{return window.localStorage;}catch{return null;}};
+  const [searchHistory,setSearchHistory]=useState<{owner?:string;terms:string[]}>(()=>({owner:recentSearchOwner,terms:readRecentSearchTerms(recentSearchOwner,searchStorage())}));
+  const recentSearches=searchHistory.owner===recentSearchOwner?searchHistory.terms:[];
+  useEffect(()=>{
+    setSearchHistory({owner:recentSearchOwner,terms:readRecentSearchTerms(recentSearchOwner,searchStorage())});
+    try{localStorage.removeItem("recent_searches");}catch{}
+  },[recentSearchOwner]);
+  const setRecentSearches=(update:string[]|((previous:string[])=>string[]))=>{
+    setSearchHistory(previous=>{
+      const terms=normalizedRecentSearchTerms(typeof update==="function"?update(previous.owner===recentSearchOwner?previous.terms:[]):update);
+      writeRecentSearchTerms(recentSearchOwner,searchStorage(),terms);
+      return {owner:recentSearchOwner,terms};
     });
-  }, []);
+  };
+  const saveRecentSearch=(query:string)=>{
+    const trimmed=query.trim();
+    if(trimmed)setRecentSearches(previous=>[trimmed,...previous.filter(term=>term.toLowerCase()!==trimmed.toLowerCase())]);
+  };
 
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [isOrderStatusExpanded, setIsOrderStatusExpanded] = useState(false);
@@ -3595,6 +3520,11 @@ function HomeScreen({
     return "unsupported";
   });
 
+  useEffect(()=>{
+    const recheck=()=>{if(typeof Notification!=="undefined")setNotificationPermissionStatus(Notification.permission);};
+    window.addEventListener("focus",recheck);document.addEventListener("visibilitychange",recheck);
+    return()=>{window.removeEventListener("focus",recheck);document.removeEventListener("visibilitychange",recheck);};
+  },[]);
   const [notificationBannerDismissed, setNotificationBannerDismissed] = useState<boolean>(() => {
     try {
       return localStorage.getItem("localeats_notify_banner_dismissed") === "true";
@@ -3639,7 +3569,6 @@ function HomeScreen({
     if (debouncedSearchQuery.length < 2) return [];
     return shops
       .filter((s) => s.name.toLowerCase().includes(debouncedSearchQuery.toLowerCase()))
-      .map((s) => s.name)
       .slice(0, 5);
   }, [shops, debouncedSearchQuery]);
 
@@ -3676,7 +3605,6 @@ function HomeScreen({
     { id: "braai", label: "Braai 🔥", type: "category" as const, value: "Braai" },
     { id: "open_now", label: "Open Now", type: "quickFilter" as const, value: "Open Now", icon: Activity },
     { id: "top_rated", label: "Top Rated", type: "quickFilter" as const, value: "Top Rated", icon: Star },
-    { id: "halal", label: "Halal", type: "quickFilter" as const, value: "Halal", icon: ShieldCheck },
   ], []);
 
   // Pre-calculate search index map for lightning-fast search matches on low-end devices
@@ -3704,7 +3632,7 @@ function HomeScreen({
       } else if (selectedCategory === "Favorites") {
         matchesCategory = favorites.includes(shop.id);
       } else if (selectedCategory === "Nearby") {
-        matchesCategory = true; // We'll sort these
+        matchesCategory = isWithinPickupArea(shop);
       } else if (selectedCategory === "Kota") {
         matchesCategory =
           shop.category?.toLowerCase() === "kota" ||
@@ -3728,8 +3656,6 @@ function HomeScreen({
         matchesQuickFilter = shop.prepTime === "15-20 min" || shop.prepTime === "10-15 min";
       } else if (selectedQuickFilter === "Open Now") {
         matchesQuickFilter = getShopStatus(shop).isOpen;
-      } else if (selectedQuickFilter === "Halal") {
-        matchesQuickFilter = shopText.includes("halal") || shopText.includes("halaal");
       }
 
       return matchesSearch && matchesCategory && matchesQuickFilter;
@@ -3757,6 +3683,7 @@ function HomeScreen({
       if (statusA.isOpen && !statusB.isOpen) return -1;
       if (!statusA.isOpen && statusB.isOpen) return 1;
 
+      if(selectedCategory==="Nearby")return (a.distance??Infinity)-(b.distance??Infinity);
       if (sortBy === "popular") {
         return getPopularity(b) - getPopularity(a);
       }
@@ -3778,7 +3705,7 @@ function HomeScreen({
       // Rating Sort
       return (b.rating || 0) - (a.rating || 0);
     });
-  }, [filteredShops, userLocation, sortBy]);
+  }, [filteredShops, userLocation, sortBy, selectedCategory]);
 
   const recentShops = useMemo(() => {
     const ids = [...new Set(orders.map((o) => o.shop_id))].slice(0, 5);
@@ -3827,7 +3754,7 @@ function HomeScreen({
           <section aria-label="Browse shops without location" className="space-y-4 rounded-3xl border border-amber-200 bg-amber-50/60 p-3 sm:p-5 dark:border-amber-800 dark:bg-slate-900/40">
             <div className="space-y-1">
               <h3 className="text-sm font-extrabold text-slate-800 dark:text-slate-100">Browse menus</h3>
-              {userLocation&&<p className="text-sm font-medium text-slate-700 dark:text-slate-300">Location is required only when ordering.</p>}
+              {userLocation&&<p className="text-sm font-medium text-slate-700 dark:text-slate-300">Location is required only when ordering. Near the 4 km boundary, open a menu to check location again.</p>}
             </div>
             {cards(noGps,within.length)}
           </section>
@@ -3856,6 +3783,7 @@ function HomeScreen({
       {/* TopBar - Anchored flush to the top edge with zero rounded outer borders */}
       <header
         ref={headerRef}
+        onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node | null))setShowSuggestions(false);}}
         id="home-sticky-header"
         className={`fixed top-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b transition-all duration-200 rounded-none w-full pt-[env(safe-area-inset-top,0px)] ${
           isScrolled
@@ -3871,14 +3799,10 @@ function HomeScreen({
           </div>
 
           {/* Absolute Search Overlay (Appears on click) */}
-          <div className={`absolute inset-x-3 sm:inset-x-4 top-1/2 -translate-y-1/2 flex items-center justify-center gap-2 transition-all duration-300 ${isHeaderSearching ? 'opacity-100 z-10' : 'opacity-0 pointer-events-none -z-10'}`}>
+          <div data-search-motion="true" inert={!isHeaderSearching} data-open={isHeaderSearching}
+            className={`le-search-motion absolute inset-x-3 sm:inset-x-4 top-1/2 flex items-center justify-center gap-2 ${isHeaderSearching ? 'z-10' : 'pointer-events-none -z-10'}`}>
              <button
-              onClick={() => {
-                setIsHeaderSearching(false);
-                setSearchQuery("");
-                setShowSuggestions(false);
-                triggerHaptic(5);
-              }}
+              onClick={closeHeaderSearch}
               className="w-10 h-10 flex items-center justify-center bg-slate-100 dark:bg-slate-800 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors text-slate-700 dark:text-slate-300 cursor-pointer shrink-0"
               aria-label="Close search"
             >
@@ -3887,7 +3811,7 @@ function HomeScreen({
             <div className="le-search-shell group relative flex-1 max-w-full flex items-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
               <Search aria-hidden="true" className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-500 group-focus-within:text-orange-600 transition-colors" />
               <input
-                id="header-search-input"
+                id="header-search-input" ref={searchInputRef}
                 aria-label="Search local kitchens" className="w-full min-h-12 bg-transparent border-none outline-none py-2.5 pl-10 pr-12 text-sm font-medium dark:text-white"
                 placeholder="Search local kitchens..."
                 value={searchQuery}
@@ -3895,7 +3819,7 @@ function HomeScreen({
                   if (searchQuery.trim().length >= 2) {
                     saveRecentSearch(searchQuery.trim());
                   }
-                  setTimeout(() => setShowSuggestions(false), 200);
+
                 }}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
@@ -3903,6 +3827,7 @@ function HomeScreen({
                 }}
                 onFocus={() => setShowSuggestions(true)}
                 onKeyDown={(e) => {
+                  if (e.key === "Escape") { e.preventDefault(); closeHeaderSearch(); return; }
                   if (e.key === "Enter" && searchQuery.trim().length >= 2) {
                     saveRecentSearch(searchQuery.trim());
                     setShowSuggestions(false);
@@ -3939,7 +3864,6 @@ function HomeScreen({
                 setIsHeaderSearching(true);
                 setShowSuggestions(true);
                 triggerHaptic(10);
-                setTimeout(()=>document.getElementById("header-search-input")?.focus(),100);
               }}/>
           </div>
       </div>
@@ -3965,9 +3889,8 @@ function HomeScreen({
                       <button
                         key={`recent-pill-${idx}`}
                         type="button"
-                        onMouseDown={(e) => {
-                          e.preventDefault();
-                          setSearchQuery(term);
+                        onClick={() => {
+                                                    setSearchQuery(term);
                           saveRecentSearch(term);
                           triggerHaptic(5);
                         }}
@@ -3978,12 +3901,8 @@ function HomeScreen({
                     ))}
                     <button
                       type="button"
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        setRecentSearches([]);
-                        try {
-                          localStorage.removeItem("recent_searches");
-                        } catch {}
+                      onClick={() => {
+                                                setRecentSearches([]);
                       }}
                       className="text-[9px] font-extrabold uppercase tracking-wider text-slate-400 hover:text-rose-500 shrink-0 ml-auto cursor-pointer"
                     >
@@ -4009,9 +3928,8 @@ function HomeScreen({
                             transition={{ duration: 0.15, delay: idx * 0.03 }}
                             key={`frequent-${shop.id}`}
                             type="button"
-                            onMouseDown={(e) => {
-                              e.preventDefault();
-                              onStoreInfo(shop.id);
+                            onClick={() => {
+                                                            onStoreInfo(shop.id);
                               setIsHeaderSearching(false);
                               setSearchQuery("");
                               setShowSuggestions(false);
@@ -4038,12 +3956,8 @@ function HomeScreen({
                           </span>
                           <button
                             type="button"
-                            onMouseDown={(e) => {
-                              e.preventDefault();
-                              setRecentSearches([]);
-                              try {
-                                localStorage.removeItem("recent_searches");
-                              } catch {}
+                            onClick={() => {
+                                                            setRecentSearches([]);
                             }}
                             className="text-[10px] font-bold text-orange-600 hover:text-orange-700 dark:text-orange-400 cursor-pointer"
                           >
@@ -4060,9 +3974,8 @@ function HomeScreen({
                           >
                             <button
                               type="button"
-                              onMouseDown={(e) => {
-                                e.preventDefault();
-                                setSearchQuery(s);
+                              onClick={() => {
+                                                                setSearchQuery(s);
                                 setShowSuggestions(false);
                                 saveRecentSearch(s);
                               }}
@@ -4077,9 +3990,6 @@ function HomeScreen({
                                 e.stopPropagation();
                                 setRecentSearches((prev) => {
                                   const updated = prev.filter((item) => item !== s);
-                                  try {
-                                    localStorage.setItem("recent_searches", JSON.stringify(updated));
-                                  } catch {}
                                   return updated;
                                 });
                               }}
@@ -4117,9 +4027,8 @@ function HomeScreen({
                               transition={{ duration: 0.15, delay: idx * 0.03 }}
                               key={`frequent-match-${shop.id}`}
                               type="button"
-                              onMouseDown={(e) => {
-                                e.preventDefault();
-                                onStoreInfo(shop.id);
+                              onClick={() => {
+                                                                onStoreInfo(shop.id);
                                 setIsHeaderSearching(false);
                                 setSearchQuery("");
                                 setShowSuggestions(false);
@@ -4143,28 +4052,27 @@ function HomeScreen({
                         <div className="px-5 py-2.5 bg-slate-50 dark:bg-slate-950/20 text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 border-b border-slate-100 dark:border-slate-800">
                           🔍 Stores Found
                         </div>
-                        {suggestions.map((name, idx) => {
-                          const shop = shops.find(s => s.name === name);
+                        {suggestions.map((shop, idx) => {
                           return (
                             <motion.button
                               initial={{ opacity: 0, scale: 0.96, y: 4 }}
                               animate={{ opacity: 1, scale: 1, y: 0 }}
                               transition={{ duration: 0.15, delay: idx * 0.035 }}
-                              key={`store-${idx}`}
+                              key={`store-${shop.id}`}
                               type="button"
-                              onMouseDown={(e) => {
-                                e.preventDefault();
-                                if (shop) {
-                                  onStoreInfo(shop.id);
-                                  setIsHeaderSearching(false);
-                                  setSearchQuery("");
-                                  setShowSuggestions(false);
-                                }
+                              onClick={() => {
+                                onStoreInfo(shop.id);
+                                setIsHeaderSearching(false);
+                                setSearchQuery("");
+                                setShowSuggestions(false);
                               }}
                               className="w-full text-left px-5 py-3 text-[13px] font-bold flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-800 border-b border-slate-100/40 dark:border-white/5 last:border-none cursor-pointer dark:text-white bg-transparent border-none"
                             >
                               <Store className="w-3.5 h-3.5 text-orange-500" />
-                              {name}
+                              <span className="min-w-0 flex flex-col gap-0.5">
+                                <span>{shop.name}</span>
+                                {shop.address&&<span className="text-xs font-medium text-slate-600 dark:text-slate-300 break-words">{shop.address}</span>}
+                              </span>
                             </motion.button>
                           );
                         })}
@@ -4189,9 +4097,8 @@ function HomeScreen({
                             >
                               <button
                                 type="button"
-                                onMouseDown={(e) => {
-                                  e.preventDefault();
-                                  setSearchQuery(s);
+                                onClick={() => {
+                                                                    setSearchQuery(s);
                                   setShowSuggestions(false);
                                   saveRecentSearch(s);
                                 }}
@@ -4206,9 +4113,6 @@ function HomeScreen({
                                   e.stopPropagation();
                                   setRecentSearches((prev) => {
                                     const updated = prev.filter((item) => item !== s);
-                                    try {
-                                      localStorage.setItem("recent_searches", JSON.stringify(updated));
-                                    } catch {}
                                     return updated;
                                   });
                                 }}
@@ -4237,7 +4141,7 @@ function HomeScreen({
           )}
         </AnimatePresence>
 
-        {/* Sliding Unified Filter Chips Bar: [All 🍽️, Favorites ❤️, Nearby 📍, Kota 🍞, Braai 🔥, Open Now, Top Rated, Fastest, Halal] */}
+        {/* Sliding Unified Filter Chips Bar: [All 🍽️, Favorites ❤️, Nearby 📍, Kota 🍞, Braai 🔥, Open Now, Top Rated] */}
         {currentScreen === "home" && (
           <AnimatePresence initial={false}>
             {showFilters && (
@@ -4265,6 +4169,7 @@ function HomeScreen({
                           whileTap={reduceHomeMotion ? undefined : { scale: 0.98 }}
                           onClick={() => {
                             triggerHaptic(4);
+                            if(chip.value==="Nearby"&&!userLocation){toast.info("Check location to see shops within 4 km. You can still browse all menus.");onRequestLocation();return;}
                             if (chip.type === "category") {
                               setSelectedCategory(chip.value);
                               setSelectedQuickFilter(null);
@@ -4292,7 +4197,8 @@ function HomeScreen({
       </header>
 
       <main className="flex-grow flex flex-col p-4 max-w-screen-xl mx-auto w-full" style={{ paddingTop: headerHeight ? `calc(${headerHeight}px + 1rem)` : "144px" }}>
-        {isUpdateAvailable && <AppUpdateActionCard blocked={cart.length>0||currentScreen!=="home"} onUpdate={()=>{if(cart.length===0&&currentScreen==="home")setUpdateScreen(true)}}/>}
+        {currentScreen==="home"&&<AppRecoveryNotice blocked={cart.length>0}/>}
+         {isUpdateAvailable && <AppUpdateActionCard blocked={cart.length>0||currentScreen!=="home"} onUpdate={()=>{if(cart.length===0&&currentScreen==="home")setUpdateScreen(true)}}/>}
         {isUpdateAvailable&&updateScreen&&currentScreen==="home"&&cart.length===0&&<AppUpdateExperience onClose={()=>setUpdateScreen(false)} onReady={()=>window.location.reload()}/>}
         {/* Compact Persistent Delivery Status Widget (Removed to prevent duplication with global persistent tracker) */}
 
@@ -4317,11 +4223,11 @@ function HomeScreen({
           </div>
         </motion.div>
 
-        {!userLocation && <LocationActionCard onCheck={onRequestLocation} issue={locationIssue}/>}
+        {!userLocation && <LocationActionCard onCheck={onRequestLocation} issue={locationIssue} checking={locationChecking}/>}
 
         {/* Optional permission remains an explicit user action; no automatic prompt. */}
-        {session && pickupAttentionCount > 0 && notificationPermissionStatus !== "granted" && notificationPermissionStatus !== "unsupported" && !notificationBannerDismissed && (
-          <OrderAlertActionCard activeCount={pickupAttentionCount} permission={notificationPermissionStatus}
+        {session && !orderAlertsDisabled && pickupAttentionCount > 0 && (notificationPermissionStatus !== "granted" || (pushRegistrationAvailable&&!pushRegistrationConfirmed)) && notificationPermissionStatus !== "unsupported" && !notificationBannerDismissed && (
+          <OrderAlertActionCard activeCount={pickupAttentionCount} permission={notificationPermissionStatus} registrationBusy={pushRegistrationBusy}
             onEnable={()=>void handleRequestNotifications()} onDismiss={handleDismissNotificationBanner}/>
         )}
 
@@ -4440,8 +4346,8 @@ function HomeScreen({
           {homeSkeletonVisible ? <CatalogLoadingCard /> : renderedShopList}
         </section>
         {/* Optional alerts belong below browsing; an active pickup keeps recovery above. */}
-        {session && pickupAttentionCount === 0 && notificationPermissionStatus !== "granted" && notificationPermissionStatus !== "unsupported" && !notificationBannerDismissed && (
-          <OrderAlertActionCard activeCount={0} permission={notificationPermissionStatus}
+        {session && !orderAlertsDisabled && pickupAttentionCount === 0 && (notificationPermissionStatus !== "granted" || (pushRegistrationAvailable&&!pushRegistrationConfirmed)) && notificationPermissionStatus !== "unsupported" && !notificationBannerDismissed && (
+          <OrderAlertActionCard activeCount={0} permission={notificationPermissionStatus} registrationBusy={pushRegistrationBusy}
             onEnable={()=>void handleRequestNotifications()} onDismiss={handleDismissNotificationBanner}/>
         )}
 
@@ -4571,182 +4477,6 @@ const cleanInstructionsForDisplay = (instructions: string | null | undefined) =>
   return instructions.replace(/\[CARD_MACHINE_PAYMENT:[^\]]+\]/, "").trim().replace(/^•\s*/, "").replace(/\s*•\s*$/, "").replace(/\s*•\s*•\s*/g, " • ");
 };
 
-function OrderSuccessScreen({
-  onHome,
-  cart,
-  shops,
-  triggerHaptic,
-}: {
-  onHome: () => void;
-  cart: CartItem[];
-  shops: Shop[];
-  triggerHaptic: (pattern?: number | number[]) => void;
-}) {
-  const [showRatePrompt, setShowRatePrompt] = useState(true);
-
-  useEffect(() => {
-    if ("vibrate" in navigator) {
-      navigator.vibrate([20, 50, 20, 50, 30]); // Success fanfare haptic
-    }
-  }, []);
-  const totalAmount = cart.reduce(
-    (sum, item) => sum + item.price * item.quantity,
-    0,
-  );
-  const shopIds = Array.from(new Set(cart.map((item) => item.shopId)));
-  const shopNames = shopIds
-    .map((id) => shops.find((s) => s.id === id)?.name)
-    .filter(Boolean);
-  const shopDisplay =
-    shopNames.length > 1 ? "multiple stores" : shopNames[0] || "the store";
-
-  return (
-    <div className="bg-white dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100 min-h-screen flex flex-col items-center justify-center p-6 text-center">
-      <div className="max-w-2xl mx-auto w-full flex flex-col items-center py-12">
-        <div className="relative mb-12 flex items-center justify-center">
-          <div className="absolute inset-0 bg-primary/10 rounded-full scale-150 blur-3xl"></div>
-          <div className="relative h-48 w-48 rounded-full bg-primary/10 flex items-center justify-center border-2 border-primary/5">
-            <div className="h-32 w-32 rounded-full bg-primary flex items-center justify-center shadow-xl shadow-primary/40 animate-in zoom-in duration-500">
-              <Check className="w-16 h-16 text-white" strokeWidth={4} />
-            </div>
-          </div>
-        </div>
-
-        <h1 className="text-4xl md:text-5xl font-black tracking-tight text-slate-900 dark:text-white uppercase italic mb-4">
-          Order Placed!
-        </h1>
-        <p className="text-slate-600 dark:text-slate-400 text-lg md:text-xl font-medium mb-12 max-w-md mx-auto">
-          Your order for{" "}
-          <span className="text-primary font-bold">
-            R {totalAmount.toFixed(2)}
-          </span>{" "}
-          has been sent to {shopDisplay}.
-        </p>
-
-        <div className="w-full max-w-screen-md grid grid-cols-1 md:grid-cols-2 gap-4 mb-12">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl p-8 shadow-sm border border-slate-100 dark:border-slate-800 text-left flex items-start gap-5">
-            <div className="size-16 bg-orange-600/10 rounded-2xl flex items-center justify-center text-orange-600 shrink-0">
-              <Clock className="w-8 h-8" />
-            </div>
-            <div>
-              <p className="text-sm font-black text-orange-600 uppercase tracking-widest mb-1">
-                Time Estimate
-              </p>
-              <p className="text-slate-900 dark:text-white text-xl font-bold leading-tight">
-                Ready in 15-20 mins
-              </p>
-              <p className="text-slate-500 text-sm mt-1 uppercase font-black text-[10px] tracking-tighter">
-                Status: Preparing Now
-              </p>
-            </div>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 rounded-3xl p-8 shadow-sm border border-slate-100 dark:border-slate-800 text-left flex items-start gap-5">
-            <div className="size-16 bg-green-600/10 rounded-2xl flex items-center justify-center text-green-600 shrink-0">
-              <Package className="w-8 h-8" />
-            </div>
-            <div>
-              <p className="text-sm font-black text-green-600 uppercase tracking-widest mb-1">
-                Order Status
-              </p>
-              <p className="text-slate-900 dark:text-white text-xl font-bold leading-tight">
-                Sent to Merchant
-              </p>
-              <p className="text-slate-500 text-sm mt-1 uppercase font-black text-[10px] tracking-tighter">
-                Tracking ID: #{Math.floor(1000 + Math.random() * 9000)}
-              </p>
-            </div>
-          </div>
-          <div className="bg-white dark:bg-slate-900 rounded-3xl p-8 shadow-sm border border-slate-100 dark:border-slate-800 text-left flex items-start gap-5 md:col-span-2">
-            <div className="size-16 bg-amber-500/10 rounded-2xl flex items-center justify-center text-amber-500 shrink-0">
-              <Star className="w-8 h-8" />
-            </div>
-            <div>
-              <p className="text-sm font-black text-amber-500 uppercase tracking-widest mb-1">
-                Loyalty Reward
-              </p>
-              <p className="text-slate-900 dark:text-white text-xl font-bold leading-tight">
-                +{Math.floor(totalAmount / 10)} Points Earned
-              </p>
-              <p className="text-slate-500 text-sm mt-1 uppercase font-black text-[10px] tracking-tighter">
-                Added to your profile balance
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Dynamic Rating Prompt */}
-        <AnimatePresence>
-          {showRatePrompt && (
-            <motion.div
-              initial={{ opacity: 0, y: 20, scale: 0.95 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.9 }}
-              className="w-full max-w-md bg-[#221610] text-white p-8 rounded-[40px] shadow-xl relative overflow-hidden mb-12 border border-white/5"
-            >
-              <div className="absolute top-0 right-0 p-4">
-                <button
-                  onClick={() => setShowRatePrompt(false)}
-                  className="text-white/20 hover:text-white transition-colors"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-              <div className="flex flex-col items-center gap-6 relative z-10">
-                <div className="size-20 bg-orange-600 rounded-3xl flex items-center justify-center shadow-xl shadow-orange-600/30 rotate-3">
-                  <Star className="w-10 h-10 text-white fill-current" />
-                </div>
-                <div className="text-center">
-                  <h3 className="text-2xl font-black uppercase tracking-tight italic mb-2">
-                    Love LocalEats?
-                  </h3>
-                  <p className="text-white/60 text-sm font-medium leading-relaxed px-4">
-                    Your support helps local merchants thrive. Rate us on the
-                    App Store!
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  {[1, 2, 3, 4, 5].map((i) => (
-                    <button
-                      key={i}
-                      className="text-orange-500 hover:scale-110 active:scale-[0.98] transition-transform"
-                      onClick={() => triggerHaptic(10)}
-                    >
-                      <Star className="w-6 h-6 fill-current" />
-                    </button>
-                  ))}
-                </div>
-                <button
-                  onClick={() => {
-                    triggerHaptic(50);
-                    window.open("https://apps.apple.com", "_blank");
-                    setShowRatePrompt(false);
-                  }}
-                  className="w-full py-4 bg-white text-black font-black uppercase tracking-widest rounded-2xl shadow-xl active:scale-[0.98] transition-all text-[10px]"
-                >
-                  Confirm & Rate
-                </button>
-              </div>
-              <div className="absolute -bottom-12 -left-12 size-48 bg-orange-600/20 rounded-full blur-3xl"></div>
-              <div className="absolute -top-12 -right-12 size-48 bg-orange-600/10 rounded-full blur-3xl"></div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        <motion.button
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.98 }}
-          onClick={onHome}
-          className="w-full max-w-sm py-5 bg-slate-900 dark:bg-orange-600 text-white font-black uppercase tracking-[0.2em] rounded-3xl shadow-xl active:scale-[0.98] transition-all mb-4 flex items-center justify-center gap-3"
-        >
-          <Home className="w-5 h-5" />
-          Back to Home
-        </motion.button>
-      </div>
-    </div>
-  );
-}
-
 function QRScannerModal({
   isOpen,
   onClose,
@@ -4760,13 +4490,30 @@ function QRScannerModal({
 }) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [manualCode, setManualCode] = useState("");
-  const scannerRef = useRef<Html5Qrcode | null>(null);
+  const acceptedScan=useRef(false);
+  const dialogRef=useRef<HTMLDivElement>(null);
+  const latestScan=useRef(onScanSuccess);latestScan.current=onScanSuccess;
+  const latestClose=useRef(onClose);latestClose.current=onClose;
+  const accept=(text:string)=>{
+    if(acceptedScan.current||!text.trim())return;
+    acceptedScan.current=true;latestScan.current(text.trim());
+  };
+  useLayoutEffect(()=>{
+    if(!isOpen)return;
+    const original=document.activeElement as HTMLElement|null;
+    acceptedScan.current=false;setManualCode("");
+    dialogRef.current?.focus();
+    return()=>{acceptedScan.current=true;if(original?.isConnected)original.focus();};
+  },[isOpen]);
   const scannerId = "qr-reader-element";
 
   useEffect(() => {
     if (!isOpen) return;
 
     let isMounted = true;
+    let currentScanner:Html5Qrcode|null=null;
+    let stopping=false;
+    const stopScanner=async()=>{if(stopping||!currentScanner?.isScanning)return;stopping=true;try{await currentScanner.stop();}catch{}finally{stopping=false;}};
     const startScanner = async () => {
       try {
         setErrorMsg(null);
@@ -4774,7 +4521,7 @@ function QRScannerModal({
         const { Html5Qrcode } = await import("html5-qrcode");
         if (!isMounted) return;
         const html5QrCode = new Html5Qrcode(scannerId);
-        scannerRef.current = html5QrCode;
+        currentScanner=html5QrCode;
 
         await html5QrCode.start(
           { facingMode: "environment" },
@@ -4783,10 +4530,7 @@ function QRScannerModal({
             qrbox: { width: 220, height: 220 },
           },
           (decodedText) => {
-            if (isMounted) {
-              onScanSuccess(decodedText);
-              html5QrCode.stop().catch(console.error);
-            }
+            if(isMounted&&!acceptedScan.current){accept(decodedText);void stopScanner();}
           },
           (errorMessage) => {
             // benign logs
@@ -4795,7 +4539,7 @@ function QRScannerModal({
         // Closing the modal while camera permission is pending must not
         // leave an active scanner behind.
         if (!isMounted && html5QrCode.isScanning) {
-          await html5QrCode.stop().catch(console.error);
+          await stopScanner();
         }
       } catch (err: any) {
         console.warn("QR start error:", err);
@@ -4813,9 +4557,7 @@ function QRScannerModal({
     return () => {
       isMounted = false;
       clearTimeout(timer);
-      if (scannerRef.current && scannerRef.current.isScanning) {
-        scannerRef.current.stop().catch(console.error);
-      }
+      void stopScanner();
     };
   }, [isOpen]);
 
@@ -4823,17 +4565,27 @@ function QRScannerModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="bg-white dark:bg-slate-900 rounded-[32px] w-full max-w-md overflow-hidden shadow-xl border border-slate-100 dark:border-slate-800 animate-in zoom-in-95 duration-200">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="menu-scanner-title" tabIndex={-1}
+        onKeyDown={event=>{
+          if(event.key==="Escape"){event.preventDefault();latestClose.current();return;}
+          if(event.key==="Tab"){
+            const nodes=Array.from(dialogRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]),input:not([disabled])')??[]);
+            const first=nodes[0],last=nodes[nodes.length-1];
+            if(event.shiftKey&&(document.activeElement===first||document.activeElement===dialogRef.current)){event.preventDefault();last?.focus();}
+            else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
+          }
+        }}
+        className="bg-white dark:bg-slate-900 rounded-[32px] w-full max-w-md overflow-hidden shadow-xl border border-slate-100 dark:border-slate-800 animate-in zoom-in-95 duration-200">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-center gap-2">
             <QrCode className="w-5 h-5 text-orange-500 animate-pulse" />
-            <h3 className="font-sans font-black text-sm uppercase tracking-wider text-slate-800 dark:text-slate-100">
+            <h3 id="menu-scanner-title" className="font-sans font-black text-sm uppercase tracking-wider text-slate-800 dark:text-slate-100">
               Scan a menu
             </h3>
           </div>
           <button
-            onClick={onClose}
+            type="button" aria-label="Close menu scanner" onClick={onClose}
             className="size-8 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 hover:text-slate-800 dark:hover:text-white transition-all cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -4861,14 +4613,14 @@ function QRScannerModal({
             
             {/* Animated Laser Scanning Line */}
             {!errorMsg && (
-              <div className="absolute left-0 right-0 h-0.5 bg-orange-500 shadow-[0_0_8px_#f97316] animate-[bounce_2s_infinite] top-0 z-10" />
+              <div className="absolute left-0 right-0 h-0.5 bg-orange-500 shadow-[0_0_8px_#f97316] motion-safe:animate-[bounce_2s_infinite] top-0 z-10" />
             )}
           </div>
 
           {/* Manual Input or Simulator */}
           <div className="w-full mt-6 space-y-4">
-            <div className="relative flex items-center">
-              <input
+            <form className="relative flex items-center" onSubmit={event=>{event.preventDefault();accept(manualCode);}}>
+              <input aria-label="Shop code or LocalEats menu link"
                 type="text"
                 value={manualCode}
                 onChange={(e) => setManualCode(e.target.value)}
@@ -4876,39 +4628,15 @@ function QRScannerModal({
                 className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
               <button
-                onClick={() => {
-                  if (manualCode.trim()) {
-                    onScanSuccess(manualCode.trim());
-                  }
-                }}
+                type="submit" disabled={!manualCode.trim()}
                 className="absolute right-2 px-3 py-1.5 bg-orange-500 hover:bg-orange-600 text-white rounded-lg text-[10px] font-black uppercase tracking-wider transition-all"
               >
                 Submit
               </button>
-            </div>
+            </form>
 
 
           </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function ShopCardSkeleton() {
-  return (
-    <div className="bg-white dark:bg-slate-900 rounded-[32px] overflow-hidden border border-slate-100/60 dark:border-slate-800/60 flex flex-col h-[380px] animate-pulse">
-      {/* Top Image Area */}
-      <div className="h-52 bg-slate-200 dark:bg-slate-800/80 relative" />
-      {/* Text Area */}
-      <div className="p-6 flex flex-col flex-grow justify-between">
-        <div className="space-y-3">
-          <div className="h-5 bg-slate-200 dark:bg-slate-800/80 rounded-lg w-2/3" />
-          <div className="h-3 bg-slate-100 dark:bg-slate-800/50 rounded w-1/2" />
-        </div>
-        <div className="flex justify-between items-center mt-4">
-          <div className="h-4 bg-slate-200 dark:bg-slate-800/80 rounded w-1/4" />
-          <div className="h-4 bg-slate-100 dark:bg-slate-800/50 rounded w-1/5" />
         </div>
       </div>
     </div>
@@ -5043,6 +4771,7 @@ function ProfileScreen({
   triggerHaptic: (pattern?: number | number[]) => void;
   isOnline: boolean;
 }) {
+  const profileScrollRef=useRememberedElementScroll("profile");
   const [showOptionalAddress,setShowOptionalAddress]=useState(false);
   const [fullName, setFullName] = useState(userProfile.fullName || "");
   const [phone, setPhone] = useState(formatSAPhone(userProfile.phone || ""));
@@ -5067,13 +4796,20 @@ function ProfileScreen({
   const isLocationDirty = latitude !== userProfile.latitude || longitude !== userProfile.longitude;
   const isDirty = isFullNameDirty || isPhoneDirty || isAddressDirty || isLocationDirty;
 
+  const incomingProfile=useRef(userProfile);
   useEffect(() => {
-    setFullName(userProfile.fullName || "");
-    setPhone(formatSAPhone(userProfile.phone || ""));
-    setAddress(userProfile.address || "");
+    const prior=incomingProfile.current;
+    incomingProfile.current=userProfile;
+    const currentDraft={fullName,phone,address,latitude,longitude};
+    const next=mergeProfileDraft(currentDraft,
+      {fullName:prior.fullName||"",phone:formatSAPhone(prior.phone||""),address:prior.address||"",latitude:prior.latitude,longitude:prior.longitude},
+      {fullName:userProfile.fullName||"",phone:formatSAPhone(userProfile.phone||""),address:userProfile.address||"",latitude:userProfile.latitude,longitude:userProfile.longitude});
+    setFullName(next.fullName);
+    setPhone(next.phone);
+    setAddress(next.address);
     setCity(userProfile.city || "Johannesburg");
-    setLatitude(userProfile.latitude);
-    setLongitude(userProfile.longitude);
+    setLatitude(next.latitude);
+    setLongitude(next.longitude);
   }, [userProfile.fullName, userProfile.phone, userProfile.address, userProfile.city, userProfile.latitude, userProfile.longitude]);
   const { t } = useTranslation();
 
@@ -5089,25 +4825,24 @@ function ProfileScreen({
     }
 
     if (!fullName.trim()) {
-      setNotification({ message: "Full Name cannot be empty.", type: "error" });
+      setFormErrors(prev=>({...prev,fullName:"Enter your full name."}));
+      fullNameRef.current?.focus();
       return;
     }
 
     if (phone.trim() && !validateSAPhone(phone)) {
-      setNotification({
-        message: "Invalid South African phone format. Please use a valid number like 071 234 5678 or +27 71 234 5678.",
-        type: "error",
-      });
+      setFormErrors(prev=>({...prev,phone:"Use a valid South African number, such as 071 234 5678."}));
+      phoneRef.current?.focus();
       return;
     }
 
+    if(!isDirty)return;
     setIsSaving(true);
     try {
       const updateData: Partial<UserProfile> = {
-        fullName: fullName.trim(),
-        ...(isPhoneDirty || phone.trim() ? {phone:phone.trim()} : {}),
+        ...(isFullNameDirty ? {fullName:fullName.trim()} : {}),
+        ...(isPhoneDirty ? {phone:phone.trim()} : {}),
         ...(isAddressDirty || isLocationDirty ? {address:address.trim(),latitude,longitude} : {}),
-        city: city.trim() || "Johannesburg",
       };
 
       const saveFunc = onUpdateProfile || onSave;
@@ -5124,9 +4859,8 @@ function ProfileScreen({
         setJustSaved(false);
       }, 3500);
     } catch (error: any) {
-      console.error("Error updating profile:", error);
       setNotification({
-        message: error?.message || "Failed to update profile. Please try again.",
+        message: error?.code==="PROFILE_API_TIMEOUT" ? "Save was not confirmed. Your edits are still here. Review before retrying." : "Profile save was not confirmed. Please try again.",
         type: "error",
       });
     } finally {
@@ -5151,7 +4885,7 @@ function ProfileScreen({
         <button type="button" aria-label="App settings" onClick={onSettings} className="grid size-11 shrink-0 place-items-center rounded-xl text-slate-600 dark:text-slate-300"><Settings aria-hidden="true" className="size-5"/></button>
       </div>
 
-      <main className="flex-1 overflow-y-auto px-5 pt-5 pb-32 space-y-6">
+      <main ref={profileScrollRef} className="flex-1 overflow-y-auto px-5 pt-5 pb-32 space-y-6">
         <div className="flex flex-col items-center gap-3">
           <LocalAvatarPicker uid={avatarUid} name={fullName}/>
           <div className="text-center">
@@ -5250,6 +4984,8 @@ function ProfileScreen({
               <input
                 ref={fullNameRef}
                 id="profile-full-name"
+                aria-invalid={!!formErrors.fullName}
+                aria-describedby={formErrors.fullName?"profile-full-name-error":undefined}
                 autoComplete="name"
                 type="text"
                 value={fullName}
@@ -5258,7 +4994,6 @@ function ProfileScreen({
                 disabled={isSaving}
                 className={`w-full pl-12 pr-24 py-4 bg-slate-50 dark:bg-slate-900 border ${formErrors.fullName ? 'border-red-500 focus:ring-red-500' : 'border-slate-100 dark:border-slate-800 focus:ring-primary/20'} rounded-2xl text-sm focus:outline-none focus:ring-2 transition-all disabled:opacity-50`}
               />
-              {formErrors.fullName && <p className="absolute -bottom-5 left-2 text-red-500 text-[10px] m-0">{formErrors.fullName}</p>}
               <div className="absolute right-3.5 top-1/2 -translate-y-1/2 flex items-center gap-1 pointer-events-none">
                 {isFullNameDirty ? (
                   <span className="text-[10px] font-black text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/80 border border-amber-300/60 px-2 py-0.5 rounded-md flex items-center gap-1">
@@ -5271,6 +5006,7 @@ function ProfileScreen({
                 ) : null}
               </div>
             </div>
+            {formErrors.fullName && <p id="profile-full-name-error" role="alert" className="text-xs text-red-700 dark:text-red-300">{formErrors.fullName}</p>}
             <p className="text-xs font-medium text-slate-600 dark:text-slate-300 ml-1">
               Visible to the merchant on active orders.
             </p>
@@ -5287,9 +5023,12 @@ function ProfileScreen({
               <input
                 type="tel"
                 id="profile-phone"
+                ref={phoneRef}
+                aria-invalid={!!formErrors.phone}
+                aria-describedby={formErrors.phone?"profile-phone-error":undefined}
                 autoComplete="tel"
                 value={phone}
-                onChange={(e) => setPhone(formatSAPhone(e.target.value))}
+                onChange={(e) => {setPhone(formatSAPhone(e.target.value));setFormErrors(prev=>({...prev,phone:undefined}));}}
                 placeholder="071 234 5678"
                 disabled={isSaving}
                 className="w-full pl-12 pr-28 py-4 bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all font-mono disabled:opacity-50"
@@ -5306,20 +5045,21 @@ function ProfileScreen({
                 ) : null}
               </div>
             </div>
+            {formErrors.phone && <p id="profile-phone-error" role="alert" className="text-xs text-red-700 dark:text-red-300">{formErrors.phone}</p>}
             <p className="text-xs font-medium text-slate-600 dark:text-slate-300 ml-1">
               Optional in your profile. Required when you place a pickup order.
             </p>
           </div>
 
           <button type="button" aria-expanded={showOptionalAddress} onClick={()=>setShowOptionalAddress(v=>!v)} className="flex min-h-12 w-full items-center justify-between rounded-2xl border border-slate-200 px-4 text-left text-sm font-semibold dark:border-slate-700">
-            Optional delivery details <ChevronDown className={`size-4 ${showOptionalAddress?"rotate-180":""}`} aria-hidden="true"/>
+            Optional saved address <ChevronDown className={`size-4 ${showOptionalAddress?"rotate-180":""}`} aria-hidden="true"/>
           </button>
           {showOptionalAddress && (<>
-          {/* Delivery Address & Pin */}
+          {/* Optional saved address & pin */}
           <div className="space-y-2">
             <div className="flex items-center justify-between ml-1">
-              <label className="text-xs font-bold text-primary uppercase tracking-widest">
-                Delivery Address & Pin (optional)
+              <label htmlFor="profile-address-search" className="text-xs font-bold text-primary uppercase tracking-widest">
+                Saved Address & Pin (optional)
               </label>
               {latitude && longitude ? (
                 <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800/40 flex items-center gap-1">
@@ -5334,6 +5074,7 @@ function ProfileScreen({
             <WidgetErrorBoundary fallbackName="Address Search">
               <Suspense fallback={<div className="h-12 w-full animate-pulse bg-slate-200 dark:bg-slate-800 rounded-xl"></div>}>
                 <AddressSearch
+                  inputId="profile-address-search"
                   initialAddress={address}
                   initialCoords={
                     latitude && longitude
@@ -5349,19 +5090,20 @@ function ProfileScreen({
               </Suspense>
             </WidgetErrorBoundary>
             <p className="text-xs font-medium text-slate-600 dark:text-slate-300 ml-1">
-              Not needed for pickup. Pickup eligibility uses your actual device location.
+              For future use only. Pickup uses your current device location, not this saved address.
             </p>
           </div>
 
           {/* City */}
           <div className="space-y-2">
-            <label className="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">
-              City (Current Service Zone)
+            <label htmlFor="profile-city" className="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">
+              City on your profile
             </label>
             <div className="relative w-full max-w-[100vw] overflow-x-hidden">
               <Navigation2 className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
               <input
                 type="text"
+                id="profile-city"
                 value={city}
                 readOnly
                 placeholder="Your city"
@@ -5394,9 +5136,9 @@ function ProfileScreen({
 
         {/* Buttons */}
         <div className="pt-8 space-y-4">
-          <button
+          {(isDirty||isSaving||justSaved)&&<button
             onClick={handleUpdateProfile}
-            disabled={isSaving}
+            disabled={isSaving||!isDirty}
             className={`w-full py-4 font-bold rounded-2xl shadow-xl transition-all text-sm flex items-center justify-center gap-2 cursor-pointer ${
               justSaved
                 ? "bg-emerald-600 text-white shadow-emerald-600/30 scale-[1.02]"
@@ -5423,10 +5165,10 @@ function ProfileScreen({
             ) : (
               <>
                 <CheckCircle2 className="w-5 h-5 text-emerald-400" />
-                <span>Save Profile</span>
+                <span>No unsaved changes</span>
               </>
             )}
-          </button>
+          </button>}
 
           <button
             onClick={onLogout}
@@ -5498,14 +5240,8 @@ const QuantityModal = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-end justify-center p-0 sm:p-4 sm:items-center bg-black/60 backdrop-blur-sm animate-in fade-in duration-300">
-      <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-t-[40px] sm:rounded-[40px] px-8 pb-8 pt-4 shadow-xl overflow-y-auto max-h-[90vh] animate-in slide-in-from-bottom-10 duration-500 relative">
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 w-12 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full sm:hidden" />
-        <div className="flex justify-between items-start mb-6 mt-4">
-          <div className="flex-1 pr-4">
-            <h3 className="text-2xl font-black text-slate-900 dark:text-white leading-tight">
-              {item.name}
-            </h3>
+    <BottomSheet isOpen={isOpen} onClose={onClose} title={item.name} maxHeight="max-h-[90dvh]" contentLayout="split">
+      <div data-quantity-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 sm:px-8 pt-3 pb-4">
             {item.description && (
               <p className="text-sm text-slate-500 mt-2 leading-relaxed">
                 {item.description}
@@ -5526,15 +5262,6 @@ const QuantityModal = ({
             <p className="text-orange-600 font-black text-lg mt-2">
               {item.displayPrice}
             </p>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-2 shrink-0 bg-slate-100 dark:bg-slate-800 rounded-full text-slate-400 hover:text-slate-600 transition-colors"
-          >
-            <X className="w-6 h-6" />
-          </button>
-        </div>
-
         <div className="flex flex-col gap-6 py-4">
           {item.customizations && item.customizations.length > 0 && (
             <div className="w-full bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl border border-slate-100 dark:border-slate-800">
@@ -5608,7 +5335,7 @@ const QuantityModal = ({
                 <Minus className="w-8 h-8" />
               </button>
               <span className="text-5xl font-black text-slate-900 dark:text-white min-w-[60px] text-center">
-                {quantity}
+                <QuantityValue value={quantity}/>
               </span>
               <button
                 type="button"
@@ -5630,12 +5357,13 @@ const QuantityModal = ({
           <div className="mt-4 p-4 bg-red-50 dark:bg-red-950/20 text-red-600 dark:text-red-400 rounded-2xl border border-red-100 dark:border-red-900/30 flex items-start gap-2.5">
             <span className="text-lg shrink-0">⚠️</span>
             <p className="text-xs font-bold leading-normal">
-              This shop hasn't updated its live heartbeat in over 4 days. To protect your funds, ordering is temporarily disabled until the merchant logs back in.
+              This shop is not accepting pickup orders right now. Browse the menu or check again later. No payment is taken.
             </p>
           </div>
         )}
 
-        <div className="mt-8 flex gap-4">
+      </div>
+        <div className="shrink-0 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 sm:px-8 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] flex gap-4">
           <button
             onClick={() => {
               if (shopAway) return;
@@ -5652,8 +5380,7 @@ const QuantityModal = ({
             <span>Add to Basket • R{totalPrice.toFixed(2)}</span>
           </button>
         </div>
-      </div>
-    </div>
+    </BottomSheet>
   );
 };
 
@@ -5661,65 +5388,28 @@ function RestaurantSchema({ shop }: { shop: Shop }) {
   return <script type="application/ld+json">{JSON.stringify(restaurantMetadata(shop))}</script>;
 }
 
-const ImageCarousel = ({ images }: { images: string[] }) => {
-  const [currentIndex, setCurrentIndex] = useState(0);
-
-  const next = () => setCurrentIndex((prev) => (prev + 1) % images.length);
-  const prev = () =>
-    setCurrentIndex((prev) => (prev - 1 + images.length) % images.length);
-
-  useEffect(() => {
-    const timer = setInterval(next, 5000);
-    return () => clearInterval(timer);
-  }, [images.length]);
-
-  return (
-    <div className="relative w-full h-full overflow-hidden group">
-      <AnimatePresence mode="wait">
-        <motion.img
-          key={currentIndex}
-          src={images[currentIndex]}
-          initial={{ opacity: 0, scale: 1.1 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.95 }}
-          transition={{ duration: 0.7, ease: [0.32, 0.72, 0, 1] }}
-          className="absolute inset-0 w-full h-full object-cover"
-        />
-      </AnimatePresence>
-
-      {/* Overlay Gradient */}
-      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20"></div>
-
-      {/* Navigation Buttons */}
-      {images.length > 1 && (
-        <>
-          <button
-            onClick={prev}
-            className="absolute left-4 top-1/2 -translate-y-1/2 p-2 bg-white/20 hover:bg-white/40 backdrop-blur-md rounded-2xl text-white opacity-0 group-hover:opacity-100 transition-all active:scale-[0.98]"
-          >
-            <ChevronLeft className="w-6 h-6" />
-          </button>
-          <button
-            onClick={next}
-            className="absolute right-4 top-1/2 -translate-y-1/2 p-2 bg-white/20 hover:bg-white/40 backdrop-blur-md rounded-2xl text-white opacity-0 group-hover:opacity-100 transition-all active:scale-[0.98]"
-          >
-            <ChevronRight className="w-6 h-6" />
-          </button>
-
-          {/* Dots */}
-          <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex gap-2">
-            {images.map((_, i) => (
-              <button
-                key={i}
-                onClick={() => setCurrentIndex(i)}
-                className={`h-1.5 rounded-full transition-all duration-300 ${i === currentIndex ? "w-8 bg-white" : "w-1.5 bg-white/40"}`}
-              />
-            ))}
-          </div>
-        </>
-      )}
-    </div>
-  );
+const ImageCarousel = ({images,name}:{images:string[];name:string}) => {
+  const [index,setIndex]=useState(0);
+  const [playing,setPlaying]=useState(false);
+  const reducedMotion=useReducedMotion();
+  const count=images.length;
+  const safeIndex=count?Math.min(index,count-1):0;
+  const change=(delta:number)=>{setPlaying(false);setIndex(i=>count?(i+delta+count)%count:0);};
+  useEffect(()=>{
+    if(!playing||reducedMotion||count<2)return;
+    const timer=setInterval(()=>setIndex(i=>(i+1)%count),5000);
+    return ()=>clearInterval(timer);
+  },[count,playing,reducedMotion]);
+  return <div role="group" aria-label="Shop photos" className="relative w-full h-full overflow-hidden">
+     <BlurUpImage key={images[safeIndex]??"missing"} src={images[safeIndex]} alt={name+" photo "+(safeIndex+1)} fallbackKind="shop" className="h-full w-full"/>
+     <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20"/>
+     {count>1&&<>
+       <button type="button" aria-label="Previous photo" onClick={()=>change(-1)} className="absolute left-3 top-1/2 -translate-y-1/2 min-h-11 min-w-11 rounded-full bg-black/60 text-white grid place-items-center"><ChevronLeft className="size-5"/></button>
+       <button type="button" aria-label="Next photo" onClick={()=>change(1)} className="absolute right-3 top-1/2 -translate-y-1/2 min-h-11 min-w-11 rounded-full bg-black/60 text-white grid place-items-center"><ChevronRight className="size-5"/></button>
+       {!reducedMotion&&<button type="button" onClick={()=>setPlaying(v=>!v)} className="absolute top-2 left-1/2 -translate-x-1/2 min-h-11 px-3 rounded-full bg-black/60 text-xs font-semibold text-white">{playing?"Pause slideshow":"Play slideshow"}</button>}
+       <span aria-live={playing?"off":"polite"} className="absolute bottom-2 right-3 bg-black/60 text-white rounded-full px-2 py-1 text-xs">{safeIndex+1} / {count}</span>
+     </>}
+  </div>;
 };
 
 function StoreInfoScreen({
@@ -5771,10 +5461,6 @@ function StoreInfoScreen({
     "menu",
   );
   const [searchQuery, setSearchQuery] = useState("");
-  const [showReviewForm, setShowReviewForm] = useState(false);
-  const [newRating, setNewRating] = useState(5);
-  const [newComment, setNewComment] = useState("");
-  const [isSubmittingReview, setIsSubmittingReview] = useState(false);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loadingReviews, setLoadingReviews] = useState(false);
   const reviewsRequested=useRef(false);
@@ -5794,6 +5480,7 @@ function StoreInfoScreen({
   const [priceSort, setPriceSort] = useState<"default" | "low-to-high" | "high-to-low">("default");
   const [copiedMenuLink, setCopiedMenuLink] = useState(false);
   const isScrollingRef = useRef(false);
+  const storeScrollRef=useRef<HTMLDivElement>(null);
 
 
   const handleShareMenu = async () => {
@@ -5871,7 +5558,7 @@ function StoreInfoScreen({
 
   // Group filteredMenu by category
   const groupedMenu = useMemo(() => {
-    const groups: { [key: string]: MenuItem[] } = {};
+    const groups: { [key: string]: MenuItem[] } = Object.create(null);
 
     filteredMenu.forEach((item) => {
       const cat = (item.category || "Main Course").trim();
@@ -5889,14 +5576,10 @@ function StoreInfoScreen({
     const categoriesWithItems = Object.keys(groupedMenu);
     if (!shop || categoriesWithItems.length === 0) return [];
 
-    // Fetch stored priority order
-    const saved = localStorage.getItem(`localeats_category_order_${shop.id}`);
-    let order: string[] = [];
-    if (saved) {
-      try {
-        order = JSON.parse(saved);
-      } catch (e) {}
-    }
+    // Optional ordering preference: denied storage or malformed data must
+    // not prevent a guest from viewing the current authoritative menu.
+    let categoryStorage:Storage|null=null;try{categoryStorage=window.localStorage;}catch{}
+    const order=readMenuCategoryOrder(categoryStorage,shop.id);
 
     // Sort matching categories according to the stored order, append others to the bottom sorted alphabetically
     const sorted = categoriesWithItems.sort((a, b) => {
@@ -5959,21 +5642,11 @@ function StoreInfoScreen({
     setSelectedMenuCategory(category);
     if ("vibrate" in navigator) navigator.vibrate(5);
 
-    if (category === "All") {
-      const topElement = document.getElementById("store-menu-search");
-      if (topElement) {
-        topElement.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
-    } else {
-      const element = document.getElementById(
-        `category-sec-${category.replace(/\s+/g, "-")}`,
-      );
-      if (element) {
-        const yOffset = -180; // Offset perfectly accommodates sticky top bar heights and padding
-        const y =
-          element.getBoundingClientRect().top + window.pageYOffset + yOffset;
-        window.scrollTo({ top: y, behavior: "smooth" });
-      }
+    const scroller=storeScrollRef.current;
+    const target=document.getElementById(category==="All"?"store-menu-search":`category-sec-${category.replace(/\s+/g,"-")}`);
+    if(scroller&&target){
+      const top=target.getBoundingClientRect().top-scroller.getBoundingClientRect().top+scroller.scrollTop-(category==="All"?0:72);
+      scroller.scrollTo({top:Math.max(0,top),behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
     }
 
     setTimeout(() => {
@@ -6004,12 +5677,11 @@ function StoreInfoScreen({
   useEffect(() => {
     if (activeTab !== "menu" || visibleCategories.length <= 2) return;
 
-    const handleWindowScroll = () => {
+    const scroller=storeScrollRef.current;
+    if(!scroller)return;
+    const handleStoreScroll = () => {
       if (isScrollingRef.current) return;
-      if (
-        window.innerHeight + window.scrollY >=
-        document.documentElement.scrollHeight - 30
-      ) {
+      if (scroller.clientHeight + scroller.scrollTop >= scroller.scrollHeight - 30) {
         const categoriesWithItems = visibleCategories.filter(
           (c) => c !== "All",
         );
@@ -6021,8 +5693,8 @@ function StoreInfoScreen({
       }
     };
 
-    window.addEventListener("scroll", handleWindowScroll);
-    return () => window.removeEventListener("scroll", handleWindowScroll);
+    scroller.addEventListener("scroll", handleStoreScroll,{passive:true});
+    return () => scroller.removeEventListener("scroll", handleStoreScroll);
   }, [activeTab, visibleCategories]);
 
   // Automatically update selected category highlighting on scroll
@@ -6036,8 +5708,8 @@ function StoreInfoScreen({
       .map((c) => `category-sec-${c.replace(/\s+/g, "-")}`);
 
     const observerOptions = {
-      root: null,
-      rootMargin: "-140px 0px -55% 0px",
+      root: storeScrollRef.current,
+      rootMargin: "-72px 0px -55% 0px",
       threshold: 0,
     };
 
@@ -6102,40 +5774,9 @@ function StoreInfoScreen({
     void fetchReviews();
   }, [activeTab,fetchReviews,isOnline]);
 
-  const handleSubmitReview = async () => {
-    if (!isOnline) {
-      showAlert(
-        "Offline Mode",
-        "Connectivity is down. We cannot post your review right now. Please try again when back online! 🍻",
-      );
-      return;
-    }
-    if (!session?.user?.id || !userProfile) {showAlert("Sign in required","Sign in to leave a review.");return;}
-    setIsSubmittingReview(true);
-    try {
-      await FirestoreService.addReview(String(shop.id), {
-        user_id: userProfile?.id || session?.user?.id,
-        username: userProfile.fullName || "Anonymous",
-        user_name: userProfile.fullName || "Anonymous",
-        rating: newRating,
-        comment: newComment,
-      });
-
-      setShowReviewForm(false);
-      setNewComment("");
-      setNewRating(5);
-      fetchReviews();
-      showAlert("Success", "Thank you for your review!");
-    } catch (error) {
-      console.error("Error submitting review:", error);
-      showAlert("Error", "Failed to submit review. Please try again.");
-    } finally {
-      setIsSubmittingReview(false);
-    }
-  };
-
   return (
-    <div className="bg-white dark:bg-slate-950 text-[#221610] dark:text-white antialiased min-h-screen flex flex-col relative shadow-xl overflow-x-hidden">
+    <div className="bg-white dark:bg-slate-950 text-[#221610] dark:text-white antialiased h-full min-h-0 flex flex-col relative shadow-xl overflow-hidden">
+      <div ref={storeScrollRef} data-store-scroll className="flex-1 min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain">
       <RestaurantSchema shop={shop} />
       {(outsidePickupArea || locationUnknown) && (
         <div role="status" className="mx-4 mt-4 le-context-message border border-slate-200 bg-slate-50 dark:bg-slate-900 dark:border-slate-700">
@@ -6161,7 +5802,7 @@ function StoreInfoScreen({
       {/* Immersive Header with Carousel */}
       <div className="relative h-36 sm:h-48 md:h-64 w-full group overflow-hidden shrink-0">
         {shop.images && shop.images.length > 0 ? (
-          <ImageCarousel images={shop.images} />
+          <ImageCarousel images={shop.images} name={shop.name} />
         ) : (
           <div className="w-full h-full relative">
             <BlurUpImage
@@ -6175,7 +5816,7 @@ function StoreInfoScreen({
         )}
 
         {/* Navigation Overlays */}
-        <div className="absolute top-0 left-0 right-0 p-4 flex items-center justify-between z-50">
+        <div className="absolute top-0 left-0 right-0 p-4 flex items-center justify-between z-50 pointer-events-none [&_button]:pointer-events-auto">
           <button
             onClick={onBack}
             aria-label="Back"
@@ -6187,7 +5828,9 @@ function StoreInfoScreen({
             <button
               onClick={onToggleFavorite}
               className="p-3 bg-black/30 backdrop-blur-md rounded-2xl text-white hover:bg-black/50 transition-all active:scale-[0.98] cursor-pointer"
-              title="Toggle Favorite"
+              aria-label="Favorite shop"
+              aria-pressed={isFavorite}
+              title="Favorite shop"
             >
               <Heart
                 className={`w-6 h-6 ${isFavorite ? "fill-red-500 text-red-500" : ""}`}
@@ -6229,7 +5872,7 @@ function StoreInfoScreen({
       <main className="flex-grow flex flex-col px-4 pb-32 max-w-screen-xl mx-auto w-full">
         {/* Immersive Action Tabs & Buttons */}
         <div className="bg-white/95 dark:bg-slate-950/95 border-b border-gray-100 dark:border-slate-800 -mx-4 px-4 pt-3">
-          <StoreMenuActions onDirections={() => window.open(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(shop.address)}`, "_blank")} onHelp={()=>setIsShopChatOpen(true)} onShare={handleShareMenu} copied={copiedMenuLink} />
+          <StoreMenuActions onDirections={() => {const url=storeDirectionsUrl(shop);if(url)window.open(url,"_blank","noopener,noreferrer");else showAlert("Directions unavailable","This shop does not have a verified map pin yet.");}} onHelp={()=>setIsShopChatOpen(true)} onShare={handleShareMenu} copied={copiedMenuLink} />
         </div>
 
         {/* Tab Navigation Buttons */}
@@ -6237,6 +5880,8 @@ function StoreInfoScreen({
           {(["menu", "reviews", "info"] as const).map((tab) => (
             <button
               key={tab}
+              type="button"
+              aria-pressed={activeTab === tab}
               onClick={() => setActiveTab(tab)}
               className={`relative min-h-11 px-4 sm:px-6 py-2 rounded-xl text-[10px] sm:text-xs font-black uppercase tracking-widest transition-all cursor-pointer whitespace-nowrap ${
                 activeTab === tab
@@ -6244,7 +5889,7 @@ function StoreInfoScreen({
                   : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
               }`}
             >
-              {tab}
+              {tab === "info" ? "Information" : tab}
               {activeTab === tab && (
                 <motion.div
                   layoutId="activeTabIndicator"
@@ -6323,6 +5968,7 @@ function StoreInfoScreen({
                     .filter((category) => category !== "All")
                     .map((category) => {
                       const itemsUnderCategory = groupedMenu[category] || [];
+                      const categoryCollapsed=!searchQuery.trim()&&!!collapsedCategories[category];
                       if (itemsUnderCategory.length === 0) return null;
 
                       return (
@@ -6331,7 +5977,7 @@ function StoreInfoScreen({
                           id={`category-sec-${category.replace(/\s+/g, "-")}`}
                           className="space-y-4 scroll-mt-44"
                         >
-                          <div
+                          <button type="button" aria-expanded={!categoryCollapsed} disabled={!!searchQuery.trim()}
                             onClick={() => {
                               setCollapsedCategories((prev) => ({
                                 ...prev,
@@ -6339,20 +5985,18 @@ function StoreInfoScreen({
                               }));
                               if ("vibrate" in navigator) navigator.vibrate(5);
                             }}
-                            className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80 pb-2 cursor-pointer select-none group/cat"
+                            className="w-full min-h-11 flex items-center justify-between text-left border-b border-slate-100 dark:border-slate-800/80 pb-2 cursor-pointer select-none group/cat"
                           >
-                            <h3 className="text-xs md:text-sm font-black uppercase tracking-wider text-slate-800 dark:text-slate-100 flex items-center gap-2 group-hover/cat:text-orange-600 transition-colors">
+                            <span className="text-xs md:text-sm font-black uppercase tracking-wider text-slate-800 dark:text-slate-100 flex items-center gap-2 group-hover/cat:text-orange-600 transition-colors">
                               <span className="text-sm md:text-base">
                                 {getCategoryEmoji(category)}
                               </span>
                               <span>{category}</span>
                               <span className="text-[10px] text-slate-400 font-bold normal-case ml-1 px-2 py-1 bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded">
-                                {collapsedCategories[category]
-                                  ? "Tap to expand"
-                                  : "Tap to collapse"}
+                                {searchQuery.trim()?"Matches shown":categoryCollapsed?"Tap to expand":"Tap to collapse"}
                               </span>
-                            </h3>
-                            <div className="flex items-center gap-2">
+                            </span>
+                            <span className="flex items-center gap-2">
                               <span className="text-[10px] font-mono font-bold text-slate-400 px-2 py-0.5 bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-full">
                                 {itemsUnderCategory.length}{" "}
                                 {itemsUnderCategory.length === 1
@@ -6360,12 +6004,12 @@ function StoreInfoScreen({
                                   : "items"}
                               </span>
                               <ChevronDown
-                                className={`w-4 h-4 text-slate-400 transition-transform duration-300 ${collapsedCategories[category] ? "" : "rotate-180"}`}
+                                className={`w-4 h-4 text-slate-400 transition-transform duration-300 ${categoryCollapsed ? "" : "rotate-180"}`}
                               />
-                            </div>
-                          </div>
+                            </span>
+                          </button>
 
-                          {!collapsedCategories[category] ? (
+                          {!categoryCollapsed ? (
                             <motion.div
                               initial="hidden"
                               animate="show"
@@ -6397,21 +6041,21 @@ function StoreInfoScreen({
                               ))}
                             </motion.div>
                           ) : (
-                            <div
+                            <button type="button"
                               onClick={() =>
                                 setCollapsedCategories((prev) => ({
                                   ...prev,
                                   [category]: false,
                                 }))
                               }
-                              className="py-4 text-center bg-slate-50/50 dark:bg-slate-900/30 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors cursor-pointer"
+                              className="w-full min-h-11 py-4 text-center bg-slate-50/50 dark:bg-slate-900/30 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors cursor-pointer"
                             >
                               📁 {itemsUnderCategory.length}{" "}
                               {itemsUnderCategory.length === 1
                                 ? "dish is"
                                 : "dishes are"}{" "}
                               collapsed. Click to expand.
-                            </div>
+                            </button>
                           )}
                         </div>
                       );
@@ -6430,7 +6074,7 @@ function StoreInfoScreen({
                   </div>
                 )}
               </div>
-              {(!session && !userProfile?.id && !localStorage.getItem("localeats_session") && !localStorage.getItem("remember_me_secure_token")) && (
+              {(!session && !userProfile?.id) && (
                 <div className="p-3 bg-orange-50 dark:bg-orange-950/20 rounded-3xl border border-orange-100 dark:border-orange-900/30 flex items-center justify-between shadow-sm">
                   <div className="flex items-center gap-4">
                     <div className="size-12 bg-white dark:bg-slate-900 rounded-2xl flex items-center justify-center text-orange-600 shadow-sm">
@@ -6545,66 +6189,10 @@ function StoreInfoScreen({
                 </div>
               )}
 
-              {/* Review Submission Form */}
-              {!tableMissing && !loadingReviews && session?.user?.id && (showReviewForm ? (
-                <div className="bg-slate-50 dark:bg-slate-800/50 p-5 rounded-3xl border border-orange-600/10 space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h4 className="font-bold text-sm">Write a Review</h4>
-                    <button
-                      onClick={() => setShowReviewForm(false)}
-                      className="text-slate-400 hover:text-slate-600"
-                    >
-                      <X className="w-5 h-5" />
-                    </button>
-                  </div>
-
-                  <div className="flex justify-center gap-2 py-2">
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <button
-                        key={star}
-                        onClick={() => setNewRating(star)}
-                        className={`transition-transform active:scale-[0.98] ${newRating >= star ? "text-orange-600" : "text-slate-300"}`}
-                      >
-                        <Star
-                          className={`w-8 h-8 ${newRating >= star ? "fill-current" : ""}`}
-                        />
-                      </button>
-                    ))}
-                  </div>
-
-                  <textarea
-                    value={newComment}
-                    onChange={(e) => setNewComment(e.target.value)}
-                    placeholder="Tell others about your experience..."
-                    className="w-full h-24 p-3 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-orange-600/20 transition-all resize-none"
-                  />
-
-                  <button
-                    onClick={handleSubmitReview}
-                    disabled={isSubmittingReview || !session?.user?.id}
-                    className="w-full h-12 bg-orange-600 text-white font-bold rounded-xl shadow-lg shadow-orange-600/20 active:scale-[0.98] transition-all disabled:opacity-50 cursor-pointer"
-                  >
-                    {isSubmittingReview ? "Submitting..." : "Post Review"}
-                  </button>
-                </div>
-              ) : (
-                <div className="flex items-center justify-between bg-orange-600/5 p-4 rounded-2xl border border-orange-600/10">
-                  <div>
-                    <p className="text-xs font-bold text-orange-600">
-                      Enjoyed your food?
-                    </p>
-                    <p className="text-[10px] text-slate-500">
-                      Share your thoughts with the community
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => setShowReviewForm(true)}
-                    className="px-4 py-2 bg-orange-600 text-white text-[10px] font-black uppercase tracking-widest rounded-lg shadow-md shadow-orange-600/10 active:scale-[0.98] transition-all cursor-pointer"
-                  >
-                    Write Review
-                  </button>
-                </div>
-              ))}
+              {/* Only the authorized post-collection pickup flow may offer a review. */}
+              {!tableMissing && !loadingReviews && session?.user?.id && (
+                <p className="text-sm text-slate-600 dark:text-slate-300">Reviews are available after collection when your pickup order offers a review.</p>
+              )}
 
               <div className="space-y-4">
                 {tableMissing ? (
@@ -6672,7 +6260,7 @@ function StoreInfoScreen({
                     <p className="text-xs text-slate-500 mt-1">
                       {selectedStarFilter !== null
                         ? "Try selecting a different rating filter"
-                        : "Be the first to review this store!"}
+                        : "No reviews have been returned yet."}
                     </p>
                   </div>
                 )}
@@ -6695,8 +6283,10 @@ function StoreInfoScreen({
                           Location
                         </h3>
                         <button
-                          onClick={() => {
-                            navigator.clipboard.writeText(shop.address);
+                          onClick={async() => {
+                            if(!(await copyStoreAddress(shop.address??"",navigator.clipboard))){
+                              showAlert("Copy address",shop.address?.trim()?"Copy this address manually: "+shop.address:"Address not listed.");return;
+                            }
                             setCopiedAddress(true);
                             if ("vibrate" in navigator) navigator.vibrate(5);
                             setTimeout(() => setCopiedAddress(false), 2000);
@@ -6740,7 +6330,7 @@ function StoreInfoScreen({
                         <div className="mt-3 space-y-3">
                           <div className="flex justify-between items-center text-sm border-b border-dashed border-slate-100 dark:border-slate-800 pb-2">
                             <span className="text-gray-500 dark:text-slate-400 font-medium">
-                              Monday - Sunday
+                              Listed hours
                             </span>
                             <span className="font-bold text-gray-900 dark:text-white">
                               {storeStatus.hours}
@@ -6792,6 +6382,7 @@ function StoreInfoScreen({
           )}
         </div>
       </main>
+      </div>
 
       <QuantityModal
         item={selectedItemForQuantity}
@@ -6859,6 +6450,8 @@ function ExploreScreen({
   triggerHaptic,
   isOnline,
   loadingShops = false,
+  fetchError,
+  onRetry,
   orders = [],
   addToCart,
 }: {
@@ -6874,6 +6467,8 @@ function ExploreScreen({
   triggerHaptic: (pattern?: number | number[]) => void;
   isOnline: boolean;
   loadingShops?: boolean;
+  fetchError?: string|null;
+  onRetry:()=>void;
   orders?: Order[];
   addToCart?: (
     item: any,
@@ -6883,8 +6478,16 @@ function ExploreScreen({
     selectedCustomizations?: any[]
   ) => void;
 }) {
+  const mapListScrollRef=useRememberedElementScroll("explore-list");
   const { t, language } = useTranslation();
+  const getMapShopStatus=(shop:Shop)=>mapShopStatus(shop,getShopStatus(shop));
   const [selectedShopId, setSelectedShopId] = useState<string | null>(null);
+  const reduceMapMotion=useReducedMotion();
+  const shopSheetCloseRef=useRef<HTMLButtonElement>(null);
+  const mapListButtonRef=useRef<HTMLButtonElement>(null);
+  const shopSheetOpenerRef=useRef<HTMLElement|null>(null);
+  const shopSheetOpenedRef=useRef(false);
+  const [focusRevision,setFocusRevision]=useState(0);
   const [searchQuery, setSearchQuery] = useState("");
   const [minRating, setMinRating] = useState(0);
   const [showOnlyOpen, setShowOnlyOpen] = useState(false);
@@ -6899,6 +6502,13 @@ function ExploreScreen({
   const [sortPriority, setSortPriority] = useState<
     "rating" | "distance" | "name"
   >("rating");
+  useEffect(()=>{
+    if(!userLocation){
+      if(maxDistance!==null){setMaxDistance(null);toast.info("Location unavailable. Radius filter cleared.");}
+      if(selectedCategory==="Nearby"){setSelectedCategory("All");toast.info("Check location to see nearby shops.");}
+      if(sortPriority==="distance")setSortPriority("rating");
+    }
+  },[userLocation,maxDistance,selectedCategory,sortPriority]);
 
   const categories = [
     "All",
@@ -6932,13 +6542,13 @@ function ExploreScreen({
       } else if (selectedCategory === "Favorites") {
         matchesCategory = favorites.includes(shop.id);
       } else if (selectedCategory === "Nearby") {
-        matchesCategory = true; // Handled in sort
+        matchesCategory = isWithinPickupArea(shop);
       } else {
         matchesCategory = shop.category === selectedCategory;
       }
 
       const matchesRating = shop.rating >= minRating;
-      const matchesOpen = !showOnlyOpen || getShopStatus(shop).isOpen;
+      const matchesOpen = !showOnlyOpen || getMapShopStatus(shop).isOpen;
 
       // Filter by max distance if user location is loaded
       let matchesDistance = true;
@@ -6958,14 +6568,14 @@ function ExploreScreen({
   }, [shops, searchQuery, selectedCategory, favorites, minRating, showOnlyOpen, maxDistance, userLocation, shopSearchIndex]);
 
   const sortedShops = [...filteredShops].sort((a, b) => {
-    const statusA = getShopStatus(a);
-    const statusB = getShopStatus(b);
+    const statusA = getMapShopStatus(a);
+    const statusB = getMapShopStatus(b);
     const outsideA=isOutsidePickupArea(a), outsideB=isOutsidePickupArea(b);
     if(outsideA!==outsideB) return outsideA ? 1 : -1;
     if (statusA.isOpen && !statusB.isOpen) return -1;
     if (!statusA.isOpen && statusB.isOpen) return 1;
 
-    if (sortPriority === "distance" && userLocation) {
+    if ((sortPriority === "distance"||selectedCategory==="Nearby") && userLocation) {
       const distA=typeof a.distance==="number" ? a.distance : Infinity;
       const distB=typeof b.distance==="number" ? b.distance : Infinity;
       return distA-distB;
@@ -6980,16 +6590,36 @@ function ExploreScreen({
   });
 
   const activeShop = shops.find((s) => s.id === selectedShopId);
+  useLayoutEffect(()=>{
+    if(activeShop){
+      if(!shopSheetOpenedRef.current)shopSheetOpenerRef.current=document.activeElement as HTMLElement|null;
+      shopSheetOpenedRef.current=true;
+      shopSheetCloseRef.current?.focus({preventScroll:true});
+      return;
+    }
+    if(!shopSheetOpenedRef.current)return;
+    shopSheetOpenedRef.current=false;
+    const previous=shopSheetOpenerRef.current;
+    shopSheetOpenerRef.current=null;
+    // The map layout and outgoing sheet settle after React commits; restore
+    // focus then, rather than focusing an about-to-be-unmounted opener.
+    const frame=requestAnimationFrame(()=>{
+      const usable=previous?.isConnected&&previous.matches("button,a[href],[role='button'],input")&&!previous.closest(".bottom-sheet");
+      if(usable)previous.focus({preventScroll:true});else mapListButtonRef.current?.focus({preventScroll:true});
+    });
+    return()=>cancelAnimationFrame(frame);
+  },[activeShop?.id]);
+  const activeShopPoint=activeShop?verifiedShopPoint(activeShop):null;
   const mapCenter: [number, number] =
-    activeShop && activeShop.latitude && activeShop.longitude
-      ? [activeShop.latitude, activeShop.longitude]
+    activeShopPoint
+      ? [activeShopPoint.lat, activeShopPoint.lng]
       : userLocation
         ? [userLocation.lat, userLocation.lng]
         : [-25.9964, 28.2268];
 
 
   return (
-    <div className="bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 h-screen flex flex-col font-sans relative shadow-xl overflow-hidden">
+    <div className="bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 h-full min-h-0 flex flex-col font-sans relative shadow-xl overflow-hidden">
       {/* List Layout Header Overlay - Only rendered in List mode for full map visibility */}
       {layoutMode === "list" && (
         <div className="absolute top-6 left-4 right-4 z-[1000] flex flex-col gap-3">
@@ -7107,7 +6737,8 @@ function ExploreScreen({
                         key={cat}
                         type="button" aria-pressed={selectedCategory === cat}
                         onClick={() => {
-                          setSelectedCategory(cat);
+                          if(cat==="Nearby"&&!userLocation){toast.info("Check location to find nearby shops.");onRequestLocation();return;}
+                            setSelectedCategory(cat);
                           triggerHaptic(10);
                         }}
                         className={`le-filter-chip px-5 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all border-2 ${
@@ -7262,7 +6893,7 @@ function ExploreScreen({
 
       {layoutMode === "list" ? (
         /* Gorgeous, Premium Responsive Shop List Layout */
-        <div className="flex-grow overflow-y-auto px-4 pb-28 pt-28 space-y-4">
+        <div ref={mapListScrollRef} className="flex-grow overflow-y-auto px-4 pb-28 pt-28 space-y-4">
           <div className="max-w-lg mx-auto flex flex-col gap-4">
             {/* Power User Quick Reorder & Favorites Shortcut Widget */}
             <Suspense fallback={null}>
@@ -7270,24 +6901,12 @@ function ExploreScreen({
                 orders={orders || []}
                 shops={shops}
                 favorites={favorites}
-                onQuickReorder={(item) => {
-                  const shop = shops.find((s) => s.id === item.shop_id);
-                  if (item.product_name && item.price && addToCart) {
-                    addToCart({
-                    id: item.product_name.toLowerCase().replace(/\s+/g, '-'),
-                    name: item.product_name,
-                    price: item.price,
-                    quantity: item.quantity || 1,
-                    shopId: item.shop_id || (shop ? shop.id : '1'),
-                    image: shop ? (shop.logo_url || shop.logo) : DEFAULT_SHOP_LOGO,
-                  });
-                  toast.success(`Reordered ${item.product_name}!`, {
-                    description: "Item added to cart for 1-tap checkout.",
-                  });
-                } else if (shop) {
+                onQuickReorder={item=>{
+                  const shop=shops.find(s=>s.id===item.shop_id);
+                  if(!shop){toast.info("This shop is unavailable. Browse current menus.");return;}
+                  toast.info("Review the current menu and price before adding again.");
                   onStoreInfo(shop.id);
-                }
-              }}
+                }}
               onSelectShop={(shop) => {
                 onStoreInfo(shop.id);
               }}
@@ -7297,9 +6916,10 @@ function ExploreScreen({
             />
             </Suspense>
 
+            {!isOnline&&<OfflineShopDirectory/>}
             <div className="flex justify-between items-center px-2">
               <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500">
-                Found {sortedShops.length} local spots
+                {loadingShops ? "Checking local spots…" : fetchError ? (sortedShops.length ? `Showing ${sortedShops.length} verified spots` : "Shops unavailable") : `Found ${sortedShops.length} local spots`}
               </span>
               <span className="text-[10px] font-black uppercase tracking-widest text-orange-600 dark:text-orange-400">
                 {sortPriority === "rating"
@@ -7310,11 +6930,10 @@ function ExploreScreen({
               </span>
             </div>
 
-            {loadingShops ? (
-              Array.from({ length: 4 }).map((_, idx) => (
-                <ShopCardSkeleton key={idx} />
-              ))
-            ) : sortedShops.length === 0 ? (
+            {fetchError&&<CatalogRecoveryActionCard message={fetchError} onRetry={onRetry}/>}
+            {loadingShops && sortedShops.length===0 ? (
+              <ScreenSkeleton label="Loading shops…" />
+            ) : fetchError && sortedShops.length===0 ? null : sortedShops.length === 0 ? (
               <div className="bg-slate-50 dark:bg-slate-900/40 rounded-[32px] p-12 text-center border border-slate-100 dark:border-slate-800 animate-in fade-in duration-300">
                 <SearchX className="w-12 h-12 text-slate-400 mx-auto mb-4" />
                 <h4 className="font-extrabold text-lg text-slate-900 dark:text-white uppercase tracking-tight mb-2">
@@ -7342,7 +6961,7 @@ function ExploreScreen({
             ) : (
               sortedShops.map((shop) => {
                 const isFollowing = favorites.includes(shop.id);
-                const status = getShopStatus(shop);
+                const status = getMapShopStatus(shop);
                 const outsidePickupArea = isOutsidePickupArea(shop);
                 const locationUnknown=shop.distance===undefined;
                 const browseOnly=outsidePickupArea || locationUnknown;
@@ -7407,7 +7026,7 @@ function ExploreScreen({
                           </span>
                         ) : (
                           <span className="bg-slate-600 text-white font-black text-[10px] whitespace-nowrap uppercase tracking-wider px-2 py-1 rounded-md shadow-sm">
-                            Closed
+                            {status.message==="Hours unavailable"?"Hours unavailable":"Closed"}
                           </span>
                         )}
                         <span className="bg-[#fff0ea] leading-tight text-orange-700 font-black text-[10px] whitespace-nowrap uppercase tracking-wider px-2 py-1 rounded-md shadow-sm">
@@ -7477,7 +7096,7 @@ function ExploreScreen({
         /* Mobile-Optimized Map View with Fullscreen Toggle & Custom Z-Index Overlay Management */
         <div className={`transition-all duration-300 ${
           isMapFullscreen 
-            ? "fixed inset-0 z-[1500] w-screen h-screen bg-slate-950 flex flex-col overflow-hidden" 
+            ? "fixed inset-0 z-[1500] w-full h-[100dvh] bg-slate-950 flex flex-col overflow-hidden"
             : "flex-grow relative z-10 overflow-hidden dark:[&_.leaflet-tile-container]:invert dark:[&_.leaflet-tile-container]:hue-rotate-[180deg] dark:[&_.leaflet-tile-container]:brightness-[0.75] dark:[&_.leaflet-tile-container]:contrast-[1.2]"
         }`}>
           {!isOnline && (
@@ -7522,19 +7141,18 @@ function ExploreScreen({
                 userLocation={userLocation}
                 activeFilter={legendFilter}
                 onSelectFilter={(f) => setLegendFilter(f)}
-                shopCount={filteredShops.filter(shop=>getShopStatus(shop).isOpen).length}
+                shopCount={filteredShops.filter(shop=>getMapShopStatus(shop).isOpen).length}
                 onFocusCustomer={() => {
                   if (!userLocation) {
                     onRequestLocation();
                   } else {
-                    toast.success("Centering on your location");
+                    setSelectedShopId(null);setFocusRevision(x=>x+1);
                   }
                 }}
-                onFocusShop={() => {
+                onFocusShop={filter => {
                   if (filteredShops.length > 0) {
-                    const s = filteredShops[0];
-                    setSelectedShopId(s.id);
-                    toast.info(`Focused on ${s.name}`);
+                    const s=filteredShops.find(shop=>verifiedShopPoint(shop)&&getMapShopStatus(shop).isOpen===(filter==="shop"));
+                    if(s){setSelectedShopId(s.id);setFocusRevision(x=>x+1);}
                   }
                 }}
 
@@ -7572,7 +7190,7 @@ function ExploreScreen({
           </div>
 
           <Suspense fallback={<div className="h-full w-full bg-slate-100 dark:bg-slate-900 animate-pulse" aria-label="Loading explore map" />}>
-            <ExploreMapCanvas mapCenter={mapCenter} isMapFullscreen={isMapFullscreen} userLocation={userLocation}
+            <ExploreMapCanvas mapCenter={mapCenter} focusRevision={focusRevision} isMapFullscreen={isMapFullscreen} userLocation={userLocation}
               maxDistance={maxDistance} activeProximityRiders={[]} legendFilter={legendFilter}
               filteredShops={filteredShops} favorites={favorites} setSelectedShopId={setSelectedShopId}
               triggerHaptic={triggerHaptic} />
@@ -7605,14 +7223,15 @@ function ExploreScreen({
                   triggerHaptic(10);
                 }}
                 className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md size-11 rounded-full shadow-xl text-slate-700 dark:text-slate-200 hover:text-orange-500 flex items-center justify-center transition-all cursor-pointer active:scale-[0.98] border border-slate-200/60 dark:border-slate-800/60"
-                title="Switch to List View"
+                ref={mapListButtonRef} title="Switch to List View"
               >
                 <List className="w-4.5 h-4.5 text-orange-600 dark:text-orange-400" />
               </button>
               <button
                 type="button"
                 onClick={() => {
-                  onRequestLocation();
+                  setSelectedShopId(null);
+                  if(userLocation)setFocusRevision(x=>x+1);else onRequestLocation();
                   triggerHaptic(10);
                 }}
                 className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md size-11 rounded-full shadow-xl text-slate-700 dark:text-slate-200 hover:text-orange-500 flex items-center justify-center transition-all cursor-pointer active:scale-[0.98] border border-slate-200/60 dark:border-slate-800/60"
@@ -7692,6 +7311,7 @@ function ExploreScreen({
                           key={cat}
                           type="button" aria-pressed={selectedCategory === cat}
                           onClick={() => {
+                            if(cat==="Nearby"&&!userLocation){toast.info("Check location to find nearby shops.");onRequestLocation();return;}
                             setSelectedCategory(cat);
                             triggerHaptic(10);
                           }}
@@ -7791,22 +7411,21 @@ function ExploreScreen({
       <AnimatePresence>
         {selectedShopId && activeShop && (
           <motion.div
-            initial={{ y: "100%" }}
+            role="region" aria-label={`Selected shop: ${activeShop.name}`}
+            onKeyDown={event=>{if(event.key==="Escape"){event.preventDefault();setSelectedShopId(null);}}}
+            initial={reduceMapMotion?false:{ y: "100%" }}
             animate={{ y: 0 }}
-            exit={{ y: "100%" }}
-            transition={{ type: "spring", damping: 25, stiffness: 200 }}
-            className="absolute bottom-0 left-0 right-0 z-[2000] bg-white dark:bg-slate-950 rounded-t-[32px] bottom-sheet p-6 pb-24"
+            exit={reduceMapMotion?undefined:{ y: "100%" }}
+            transition={reduceMapMotion?{duration:0}:{ type: "spring", damping: 25, stiffness: 200 }}
+            className="absolute bottom-0 left-0 right-0 z-[2000] bg-white dark:bg-slate-950 rounded-t-[32px] bottom-sheet p-6 pb-24 max-h-[85dvh] overflow-y-auto overscroll-contain"
           >
-            <div className="relative w-full max-w-[100vw] overflow-x-hidden">
-              <div
-                className="w-12 h-1.5 bg-gray-200 dark:bg-slate-700 rounded-full mx-auto mb-6 cursor-pointer"
-                onClick={() => setSelectedShopId(null)}
-              ></div>
-              <button
-                onClick={() => setSelectedShopId(null)}
-                className="absolute -top-2 -right-2 p-2 bg-gray-100 dark:bg-slate-800 rounded-full text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-white transition-colors cursor-pointer"
+            <div className="relative flex min-h-11 w-full items-start justify-center">
+              <span aria-hidden="true" className="mt-1.5 h-1.5 w-12 rounded-full bg-gray-200 dark:bg-slate-700"/>
+              <button ref={shopSheetCloseRef} type="button" aria-label="Close selected shop"
+                onClick={()=>setSelectedShopId(null)}
+                className="absolute right-0 top-0 grid min-h-[44px] min-w-[44px] place-items-center rounded-full bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-white focus-visible:outline-2 focus-visible:outline-orange-600"
               >
-                <X className="w-5 h-5" />
+                <X className="w-5 h-5" aria-hidden="true"/>
               </button>
             </div>
 
@@ -7835,43 +7454,32 @@ function ExploreScreen({
                   <div className="flex items-center mt-1">
                     <Star className="w-4 h-4 text-orange-500 fill-orange-500" />
                     <span className="text-sm font-bold ml-1 dark:text-white">
-                      {activeShop.rating}
+                      {shopRatingLabel(activeShop)}
                     </span>
-                    <span className="text-gray-400 dark:text-slate-500 text-xs ml-1">
-                      (120+ reviews)
-                    </span>
-                    {userLocation && (
+                    {typeof activeShop.distance==="number" && Number.isFinite(activeShop.distance) && (
                       <>
-                        <span className="text-gray-300 dark:text-slate-700 mx-2">
-                          •
-                        </span>
+                        <span className="text-gray-300 dark:text-slate-700 mx-2">•</span>
                         <span className="text-xs text-orange-600 dark:text-orange-400 font-extrabold uppercase tracking-wide">
-                          📍{" "}
-                          {calculateDistance(
-                            activeShop.latitude ||
-                              -25.9964 +
-                                (hashString(activeShop.id) % 10) * 0.005,
-                            activeShop.longitude ||
-                              28.2268 +
-                                (hashString(activeShop.id) % 10) * 0.005,
-                            userLocation.lat,
-                            userLocation.lng,
-                          ).toFixed(1)}{" "}
-                          km away
+                          📍 {activeShop.distance.toFixed(1)} km away
                         </span>
                       </>
                     )}
                   </div>
                 </div>
               </div>
-              <button
+              <button type="button" aria-pressed={favorites.includes(activeShop.id)}
+                aria-label={`${favorites.includes(activeShop.id)?"Remove":"Add"} ${activeShop.name} ${favorites.includes(activeShop.id)?"from":"to"} favourites`}
                 onClick={() => toggleFavorite(activeShop.id)}
-                className={`p-2 rounded-full transition-all active:scale-[0.98] cursor-pointer ${favorites.includes(activeShop.id) ? "bg-red-50 dark:bg-red-500/10 text-red-500" : "bg-gray-100 dark:bg-slate-800 text-gray-400 dark:text-slate-500"}`}
+                className={`min-h-[44px] min-w-[44px] shrink-0 grid place-items-center p-2 rounded-full transition-all active:scale-[0.98] cursor-pointer ${favorites.includes(activeShop.id) ? "bg-red-50 dark:bg-red-500/10 text-red-500" : "bg-gray-100 dark:bg-slate-800 text-gray-400 dark:text-slate-500"}`}
               >
                 <Heart
                   className={`w-5 h-5 ${favorites.includes(activeShop.id) ? "text-red-500 fill-current" : ""}`} />
               </button>
             </div>
+            <button type="button" onClick={()=>onStoreInfo(activeShop.id)} aria-label={`View menu at ${activeShop.name}`}
+              className="le-product-action flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-orange-50 text-orange-800 dark:bg-orange-950 dark:text-orange-200 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-orange-600">
+              <BookOpen className="size-4" aria-hidden="true"/>View menu
+            </button>
           </motion.div>
         )}
       </AnimatePresence>

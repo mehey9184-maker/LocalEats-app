@@ -1,10 +1,10 @@
 import {useEffect, useRef, useState} from "react";
 import {toast} from "sonner";
-import type {PickupOrder} from "../pickup/client";
+import type {PickupTrackingOrder} from "../pickup/client";
 import type {AppNotification} from "../types";
-import {pickupReminderDue, schedulePickupReminder, canAcknowledgeReadyPickup, type PickupReminderState} from "../services/pickupReminder";
+import {pickupReminderDue, pickupReminderNextCheck, schedulePickupReminder, canAcknowledgeReadyPickup, type PickupReminderState} from "../services/pickupReminder";
 
-type History = {userId: string; orders: PickupOrder[] | null; refreshing: boolean; error: boolean};
+type History = {userId: string; orders: PickupTrackingOrder[] | null; refreshing: boolean; error: boolean};
 
 export function usePickupReadyReminder(
   uid: string | null | undefined,
@@ -12,7 +12,7 @@ export function usePickupReadyReminder(
   notifications: AppNotification[],
   openTracking: (orderId: string) => void,
 ) {
-  const [, refreshAcknowledgement] = useState(0);
+  const [reminderRevision, refreshAcknowledgement] = useState(0);
   const memory = useRef(new Map<string, PickupReminderState>());
   const displayed = useRef(new Map<string, string | number>());
   const keyFor = (orderId: string) => `localeats-pickup-reminder:${uid}:${orderId}`;
@@ -71,13 +71,19 @@ export function usePickupReadyReminder(
     }
     if (document.visibilityState !== "visible" || !navigator.onLine) return;
     const now = Date.now();
+    let nextAt:number|undefined;
     for (const order of ready) {
       const key = keyFor(order.id);
       const times = notifications
         .filter(event => event.type === "order" && event.orderId === order.id && Number.isFinite(event.timestamp))
         .map(event => event.timestamp);
       const readyAt = times.length ? Math.max(...times) : undefined;
-      if (!pickupReminderDue(read(key), readyAt, now)) continue;
+      const state=read(key);
+      if (!pickupReminderDue(state, readyAt, now)) {
+        const due=pickupReminderNextCheck(state,readyAt,now);
+        if(due!==undefined&&(nextAt===undefined||due<nextAt))nextAt=due;
+        continue;
+      }
       save(key, {automaticShown: true});
       displayed.current.set(key, toast.info("Your pickup is still ready", {
         description: "Check your order for pickup details.",
@@ -86,7 +92,14 @@ export function usePickupReadyReminder(
         onAutoClose: () => displayed.current.delete(key),
       }));
     }
-  }, [uid, history, notifications, openTracking]);
+    const timer=nextAt===undefined?undefined:setTimeout(()=>refreshAcknowledgement(value=>value+1),Math.min(nextAt-now,60_000));
+    return ()=>{if(timer!==undefined)clearTimeout(timer);};
+  }, [uid, history, notifications, openTracking,reminderRevision]);
+  useEffect(()=>{
+    const wake=()=>refreshAcknowledgement(value=>value+1);
+    document.addEventListener("visibilitychange",wake);window.addEventListener("online",wake);
+    return()=>{document.removeEventListener("visibilitychange",wake);window.removeEventListener("online",wake);};
+  },[]);
 
   useEffect(() => () => {
     for (const id of displayed.current.values()) toast.dismiss(id);

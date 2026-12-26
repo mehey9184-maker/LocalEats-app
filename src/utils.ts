@@ -206,7 +206,7 @@ export const formatSAPhone = (val: string): string => {
     cleaned = '27' + cleaned.substring(1);
   }
   
-  if (cleaned.length > 11) cleaned = cleaned.substring(0, 11);
+  // Preserve excess digits so validation can reject the whole entered number.
   if (cleaned.length === 0) return '';
   if (cleaned.length <= 2) return '+' + cleaned;
   if (cleaned.length <= 4) return `+${cleaned.substring(0, 2)} ${cleaned.substring(2)}`;
@@ -379,30 +379,19 @@ export const pruneLargeKeys = (): void => {
 };
 
 /**
- * Triggers background web CacheStorage and indexedDB trash disposal.
+ * Retire only the historical LocalEats API cache. The verified static shell,
+ * previous releases, and every unrelated cache/IndexedDB belong to their
+ * owners and must survive normal startup.
  */
 export const cleanCacheStorage = async (): Promise<void> => {
   try {
     if ('caches' in window) {
-      const cacheNames = await caches.keys();
-      console.log(`[SelfCleaning] Scanning CacheStorage buckets to trim footprint:`, cacheNames);
-      for (const name of cacheNames) {
-        await caches.delete(name);
-        console.log(`[SelfCleaning] Cleared CacheStorage bucket: ${name}`);
+      for (const name of await caches.keys()) {
+        if (name.startsWith('localeats-api-')) await caches.delete(name);
       }
     }
-
-    if ('indexedDB' in window && window.indexedDB.databases) {
-      const dbs = await window.indexedDB.databases();
-      for (const db of dbs) {
-        if (db.name && (db.name.includes('mapbox') || db.name.includes('leaflet') || db.name.includes('supabase'))) {
-          window.indexedDB.deleteDatabase(db.name);
-          console.log(`[SelfCleaning] Pruned auxiliary system indexedDB: ${db.name}`);
-        }
-      }
-    }
-  } catch (e) {
-    console.warn('[SelfCleaning] CacheStorage/IndexedDb cleanup omitted or unsupported in current runtime environment', e);
+  } catch (error) {
+    console.warn('[SelfCleaning] Legacy API cache cleanup unavailable', error);
   }
 };
 

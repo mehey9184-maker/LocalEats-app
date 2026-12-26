@@ -4,6 +4,15 @@ import type { Shop, MenuItem } from "../types";
 export function explicitBoolean(value: string | null): boolean | null {
   return value === "true" ? true : value === "false" ? false : null;
 }
+/** Session choice is independent of browser persistence. Report only an
+ * actual unconfirmed write/removal, never a failed initial preference read. */
+export function persistCustomerPreference(key:string,value:boolean|null,readStorage:()=>Pick<Storage,"getItem"|"setItem"|"removeItem">=()=>window.localStorage):boolean {
+ try {
+  const storage=readStorage();
+  if(value===null)storage.removeItem(key);else storage.setItem(key,String(value));
+  return storage.getItem(key)===(value===null?null:String(value));
+ } catch {return false;}
+}
 export function resolveCustomerPreference(saved: string | null, fallback: boolean): boolean {
   return explicitBoolean(saved) ?? fallback;
 }

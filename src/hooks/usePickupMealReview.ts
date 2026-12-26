@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from "react";
 import {toast} from "sonner";
 import {capturePickupSession,customerPickupApi} from "../services/customerPickup";
-import {acceptMealReviewResult,mealReviewDue,pickupMealReviewsEnabled,verifyMealReviewPrompt,type MealReviewAction,type MealReviewPrompt} from "../services/pickupMealReview";
+import {acceptMealReviewResult,canReadMealReview,MEAL_REVIEW_READ_BACKOFF_MS,type MealReviewReadAttempt,mealReviewDue,pickupMealReviewsEnabled,verifyMealReviewPrompt,type MealReviewAction,type MealReviewPrompt} from "../services/pickupMealReview";
 import type {PickupOrder} from "../pickup/client";
 
 type History={userId:string;orders:PickupOrder[]|null;error:boolean;refreshing:boolean};
@@ -18,33 +18,49 @@ export function usePickupMealReview(uid:string|undefined,history:History|null,ho
  const enabled=pickupMealReviewsEnabled(),candidate=reviewCandidateKey(uid,history);
  const [state,setState]=useState<{uid:string;candidate:string;prompt:MealReviewPrompt|null}|null>(null);
  const [clock,setClock]=useState(Date.now),[visible,setVisible]=useState(()=>typeof document!=="undefined"&&document.visibilityState==="visible");
- const last=useRef<{key:string;at:number}|null>(null),mutation=useRef(false);
+ const [entry,setEntry]=useState(0);
+ const last=useRef<MealReviewReadAttempt|null>(null),mutation=useRef(false);
+ const previousVisit=useRef({home,online});
  const clear=()=>{setState(null);last.current=null;};
  useEffect(()=>{setState(null);last.current=null;},[uid]);
  const key=uid&&candidate?uid+":"+candidate:"";
  const prompt=state!==null&&state.uid===uid&&state.candidate===candidate?state.prompt:null;
  useEffect(()=>{
    if(!enabled)return;
-   const changed=()=>{setVisible(document.visibilityState==="visible");setClock(Date.now());};
+   const changed=()=>{
+     const now=Date.now(),shown=document.visibilityState==="visible";
+     setVisible(shown);setClock(now);
+     if(shown&&last.current&&now-last.current.at>=MEAL_REVIEW_READ_BACKOFF_MS)setEntry(n=>n+1);
+   };
    document.addEventListener("visibilitychange",changed);window.addEventListener("focus",changed);
    return()=>{document.removeEventListener("visibilitychange",changed);window.removeEventListener("focus",changed);};
  },[enabled]);
  useEffect(()=>{
+   const old=previousVisit.current;previousVisit.current={home,online};
+   if(enabled&&home&&online&&(!old.home||!old.online)&&last.current&&Date.now()-last.current.at>=MEAL_REVIEW_READ_BACKOFF_MS)setEntry(n=>n+1);
+ },[enabled,home,online]);
+ useEffect(()=>{
    if(!enabled||!home||!visible||!online||!uid||!key||history?.refreshing)return;
-   // Same account + same collected set: don't add a review request to the order poll.
-   if(state!==null&&state.uid===uid&&state.candidate===candidate)return;
-   if(last.current?.key===key&&Date.now()-last.current.at<5*60_000)return;
+   // A verified prompt (including Later) stays local. Null/completed can
+   // recheck only after a new entry token and backoff, not periodic history.
+   if(!canReadMealReview(last.current,key,entry,!!prompt))return;
    const ticket=capturePickupSession(),current=()=>ticket.uid===uid&&ticket.current();
    if(!current())return;
-   const controller=new AbortController();last.current={key,at:Date.now()};let active=true;
-   const timer=setTimeout(()=>controller.abort(),5000);
-   void customerPickupApi.mealReviewPrompt(controller.signal,()=>active&&current()).then(result=>{
-      if(!active||!current())return;const p=verifyMealReviewPrompt(result.prompt);
-      // Even a server result must match a local verified order for this account.
-      setState({uid,candidate,prompt:p&&candidate.split("|").includes(p.order_id)?p:null});setClock(Date.now());
-   }).catch(()=>{/* No new prompt or success claim on read failure. Reentry may retry after backoff. */}).finally(()=>clearTimeout(timer));
+   const controller=new AbortController();let active=true;
+   let timer:ReturnType<typeof setTimeout>|undefined;
+   // A canceled mount/effect has not started a read; don't consume budget
+   // until the surviving effect actually dispatches the operation.
+   queueMicrotask(()=>{
+    if(!active||!current())return;
+    last.current={key,at:Date.now(),entry};timer=setTimeout(()=>controller.abort(),5000);
+    void customerPickupApi.mealReviewPrompt(controller.signal,()=>active&&current()).then(result=>{
+       if(!active||!current())return;const p=verifyMealReviewPrompt(result.prompt);
+       // Even a server result must match a local verified order for this account.
+       setState({uid,candidate,prompt:p&&candidate.split("|").includes(p.order_id)?p:null});setClock(Date.now());
+    }).catch(()=>{/* No new prompt or success claim on read failure. Reentry may retry after backoff. */}).finally(()=>clearTimeout(timer));
+   });
    return()=>{active=false;controller.abort();clearTimeout(timer);};
- },[enabled,home,visible,online,uid,key,candidate,history?.refreshing,state?.uid,state?.candidate]);
+ },[enabled,home,visible,online,uid,key,candidate,history?.refreshing,state?.uid,state?.candidate,entry,prompt]);
  // The timer changes only local render state, never starts another API call.
  useEffect(()=>{
    if(!enabled||!home||!visible||!prompt||mealReviewDue(prompt,clock))return;
