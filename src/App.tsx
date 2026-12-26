@@ -4225,11 +4225,11 @@ function HomeScreen({
           className="mb-6 px-1 pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2 flex-wrap">
-              <span>{session ? `${greeting}, ${userProfile.fullName ? userProfile.fullName.split(" ")[0] : "there"}` : "Explore local kitchens."}</span>
+              <span>{session ? `${greeting}, ${userProfile.fullName ? userProfile.fullName.split(" ")[0] : "there"}` : "Local shops"}</span>
               {session && <span className="select-none" aria-hidden="true">👋</span>}
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1 font-medium">
-              {!pickupOrderingEnabled()?"Explore local menus. Ordering is paused.":userLocation?"Find a nearby kitchen and order for pickup.":"Explore local menus and check pickup availability."}
+              {!pickupOrderingEnabled()?"Ordering paused. Browse menus.":userLocation?"Find food near you.":"Browse menus while location is unavailable."}
             </p>
           </div>
           <div className="flex items-center shrink-0">
@@ -4318,7 +4318,7 @@ function HomeScreen({
             <div className="flex items-center gap-3 justify-between sm:justify-start">
               <div className="flex flex-col">
                 <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-0.5">
-                  Local Merchants
+                  Shops
                 </h3>
                 <div className="h-1 w-8 bg-orange-600 rounded-full"></div>
               </div>
@@ -5800,11 +5800,11 @@ function StoreInfoScreen({
       {(outsidePickupArea || locationUnknown) && (
         <div role="status" className="mx-4 mt-4 le-context-message border border-slate-200 bg-slate-50 dark:bg-slate-900 dark:border-slate-700">
           <p className="font-bold text-slate-900 dark:text-white">
-            {locationUnknown ? "Location needed to order" : "Outside your pickup area"}
+            {locationUnknown ? "Location needed for pickup" : "Outside your pickup area"}
           </p>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
             {locationUnknown
-              ? locationIssue || "Allow your real location to check pickup within 4 km. No ordering without a verified location."
+              ? locationIssue || "Enable location to check pickup within 4 km. You can still browse."
               : `This shop is ${shop.distance?.toFixed(1)} km away. Choose a shop within 4 km, or browse this menu for later.`}
           </p>
           {locationUnknown && <button type="button" disabled={locationChecking} onClick={onRequestLocation} className="mt-2 min-h-11 rounded-xl bg-[#c2410c] px-4 text-sm font-semibold text-white disabled:opacity-60">{locationChecking ? "Checking location…" : locationIssue ? "Check again" : "Check location"}</button>}
@@ -5870,7 +5870,7 @@ function StoreInfoScreen({
                 <span
                   className={`w-1.5 h-1.5 rounded-full bg-white ${storeStatus.isOpen ? "animate-pulse" : ""}`}
                 />
-                {storeStatus.text}
+                {storeStatus.isOpen ? "Shop open" : storeStatus.text}
               </span>
               <div className="flex items-center gap-1 bg-white/20 backdrop-blur-md px-2 py-0.5 rounded-md text-white text-[10px] font-bold">
                 <Clock className="w-3 h-3" />
@@ -6011,9 +6011,7 @@ function StoreInfoScreen({
                                 {getCategoryEmoji(category)}
                               </span>
                               <span>{category}</span>
-                              <span className="text-[10px] text-slate-400 font-bold normal-case ml-1 px-2 py-1 bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded">
-                                {searchQuery.trim()?"Matches shown":categoryCollapsed?"Tap to expand":"Tap to collapse"}
-                              </span>
+
                             </span>
                             <span className="flex items-center gap-2">
                               <span className="text-[10px] font-mono font-bold text-slate-400 px-2 py-0.5 bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-full">
@@ -6639,9 +6637,9 @@ function ExploreScreen({
 
   return (
     <div className="bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 h-full min-h-0 flex flex-col font-sans relative shadow-xl overflow-hidden">
-      {/* List Layout Header Overlay - Only rendered in List mode for full map visibility */}
+      {/* List filters participate in layout; map mode keeps the original overlay controls. */}
       {layoutMode === "list" && (
-        <div className="absolute top-6 left-4 right-4 z-[1000] flex flex-col gap-3">
+        <div data-map-list-filters className="relative z-20 shrink-0 max-h-[65%] overflow-y-auto px-4 pt-6 pb-2 flex flex-col gap-3 bg-white dark:bg-slate-950">
           <div className="max-w-lg md:mx-auto w-full">
             <div className="le-search-shell bg-white dark:bg-slate-900/95 flex items-center px-4 py-2 border border-slate-200 dark:border-slate-800">
               <Search className="w-5 h-5 text-orange-500 mr-3 shrink-0" />
@@ -6912,7 +6910,7 @@ function ExploreScreen({
 
       {layoutMode === "list" ? (
         /* Gorgeous, Premium Responsive Shop List Layout */
-        <div ref={mapListScrollRef} className="flex-grow overflow-y-auto px-4 pb-28 pt-28 space-y-4">
+        <div ref={mapListScrollRef} data-map-list-results className="flex-1 min-h-0 overflow-y-auto px-4 pb-28 pt-2 space-y-4">
           <div className="max-w-lg mx-auto flex flex-col gap-4">
             {/* Power User Quick Reorder & Favorites Shortcut Widget */}
             <Suspense fallback={null}>
@@ -6936,16 +6934,16 @@ function ExploreScreen({
             </Suspense>
 
             {!isOnline&&<OfflineShopDirectory/>}
-            <div className="flex justify-between items-center px-2">
-              <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500">
-                {loadingShops ? "Checking local spots…" : fetchError ? (sortedShops.length ? `Showing ${sortedShops.length} verified spots` : "Shops unavailable") : `Found ${sortedShops.length} local spots`}
+            <div data-map-result-summary className="flex flex-wrap justify-between items-center gap-x-2 gap-y-1 px-2">
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                {loadingShops ? "Checking local spots…" : fetchError ? (sortedShops.length ? `Showing ${sortedShops.length} verified spots` : "Shops unavailable") : `${sortedShops.length} ${sortedShops.length === 1 ? "shop" : "shops"}`}
               </span>
               <span className="text-[10px] font-black uppercase tracking-widest text-orange-600 dark:text-orange-400">
                 {sortPriority === "rating"
-                  ? "Highest Rating"
+                  ? "Rating"
                   : sortPriority === "distance"
-                    ? "Nearest First"
-                    : "Alphabetical"}
+                    ? userLocation ? "Nearest first" : "Location needed"
+                    : "A–Z"}
               </span>
             </div>
 
@@ -6955,8 +6953,8 @@ function ExploreScreen({
             ) : fetchError && sortedShops.length===0 ? null : sortedShops.length === 0 ? (
               <div className="bg-slate-50 dark:bg-slate-900/40 rounded-[32px] p-12 text-center border border-slate-100 dark:border-slate-800 animate-in fade-in duration-300">
                 <SearchX className="w-12 h-12 text-slate-400 mx-auto mb-4" />
-                <h4 className="font-extrabold text-lg text-slate-900 dark:text-white uppercase tracking-tight mb-2">
-                  No Restaurants Found
+                <h4 className="font-extrabold text-lg text-slate-900 dark:text-white tracking-tight mb-2">
+                  No shops found
                 </h4>
                 <p className="text-xs text-slate-500 max-w-xs mx-auto leading-relaxed">
                   We couldn't find any stores that match your search filters.
@@ -7176,6 +7174,7 @@ function ExploreScreen({
                 }}
 
               />
+              {!userLocation && !activeShopPoint && <p role="status" className="mt-2 w-fit rounded-lg bg-white/95 dark:bg-slate-900/95 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 shadow-sm">Showing launch area · Location not set</p>}
             </div>
 
             {/* Top-Right Custom UI Fullscreen Toggle & Navigation Controls */}
@@ -7227,7 +7226,7 @@ function ExploreScreen({
               className="bg-slate-900/95 dark:bg-slate-900/95 text-white backdrop-blur-xl px-4 py-3 rounded-full shadow-xl flex items-center gap-2 border border-slate-700/60 font-black text-xs active:scale-[0.98] transition-all cursor-pointer pointer-events-auto hover:bg-slate-800"
             >
               <Search className="w-4 h-4 text-orange-400 shrink-0" />
-              <span>Search & Filters</span>
+              <span>Search & filters</span>
               {(searchQuery || selectedCategory !== "All" || showOnlyOpen || maxDistance !== null) && (
                 <span className="w-2.5 h-2.5 rounded-full bg-orange-500 animate-pulse border border-white"></span>
               )}
