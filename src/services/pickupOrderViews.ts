@@ -47,5 +47,7 @@ export function formatPickupHistoryDate(value:unknown,now:Date=new Date(),locale
  if(month<1||month>12||day<1||day>daysInMonth[month-1])return "Date unavailable";
  const date=new Date(value);
  if(!Number.isFinite(date.getTime())||!Number.isFinite(now.getTime()))return "Date unavailable";
- return new Intl.DateTimeFormat(locale,{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",...(date.getFullYear()!==now.getFullYear()?{year:"numeric"}:{} )}).format(date);
+ const timeZone="Africa/Johannesburg";
+ const localYear=new Intl.DateTimeFormat("en-ZA",{timeZone,year:"numeric"});
+ return new Intl.DateTimeFormat(locale??"en-ZA",{timeZone,month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23",...(localYear.format(date)!==localYear.format(now)?{year:"numeric"}:{} )}).format(date);
 }

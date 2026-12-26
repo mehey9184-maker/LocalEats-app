@@ -9,7 +9,7 @@ type Props={
  nameRef:React.RefObject<HTMLInputElement|null>; phoneRef:React.RefObject<HTMLInputElement|null>;
  onName:(value:string)=>void; onPhone:(value:string)=>void; onPayment:(value:"cash"|"card_machine")=>void;
  onClose:()=>void; onReview:()=>void; onEdit:()=>void; onPlace:()=>void; onRetryQuote:()=>void; onStopQuote:()=>void; onRetryPrevious:()=>void;
- quote:PickupQuote|null; reviewNotes?:{id:string;notes:string}[]; error:string; enabled:boolean; canSubmit:boolean; unresolved:boolean; manualRecovery?:boolean; recovery?:ServerRecoveryState|null; recoveryChecking?:boolean; legacyManual?:boolean; staleLocalDraft?:boolean;
+ quote:PickupQuote|null; reviewNotes?:{id:string;notes:string}[]; error:string; enabled:boolean; canSubmit:boolean; unresolved:boolean; retrySummary?:{count:number;totalMinor:number;shopName?:string}|null; manualRecovery?:boolean; recovery?:ServerRecoveryState|null; recoveryChecking?:boolean; legacyManual?:boolean; staleLocalDraft?:boolean;
  onCheckRecovery?:()=>void; onResolveRecovery?:(action:"acknowledge"|"discard")=>void; onClearStaleDraft?:()=>void; onOpenOrders?:()=>void; shopMissing:boolean; online:boolean;
  confirmedPickup:{id:string;shopName:string;title:string}|null; onDone:()=>void;
 };
@@ -48,6 +48,7 @@ export function PickupCheckoutSheet(p:Props){
     <h2 ref={heading} tabIndex={-1} id={title} className="le-polish-heading font-display text-3xl font-bold outline-none">{success.title}</h2>
     <p className="mt-2 font-medium text-slate-700 dark:text-slate-200">{success.shopName}</p>
     <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Order #{success.id.slice(0,8)} · Await confirmation. Pay at pickup.</p>
+    {p.count>0&&<p role="status" className="mt-3 text-sm text-slate-700 dark:text-slate-200">{p.count} {p.count===1?"item remains":"items remain"} in your basket. Review before placing another order.</p>}
     <button onClick={p.onDone} disabled={p.busy} type="button" className={primary+" mt-7"}>{p.busy?"Confirming receipt…":p.recoveryOnly?"Back to Orders":"Back to Home"} <ArrowRight aria-hidden="true" className="size-4"/></button>
   </div>:<>
    <header className="sticky top-0 z-10 bg-white dark:bg-slate-900 le-polish-inset pt-4 pb-3 border-b border-slate-100 dark:border-slate-800">
@@ -60,9 +61,9 @@ export function PickupCheckoutSheet(p:Props){
    </header>
    <div className="le-polish-inset pt-5 pb-4 space-y-4" aria-busy={p.busy}>
      {!p.enabled&&<p role="status" className="text-sm text-orange-800 dark:text-orange-300">{p.recoveryOnly?"Order recovery is paused.":"Ordering paused. Browse your cart; no order or payment sent."}</p>}
-     {!p.recoveryOnly&&p.shopMissing&&<p role="alert" className="text-sm text-orange-800 dark:text-orange-300">Shop unavailable. Go back and refresh menu.</p>}
+     {!p.recoveryOnly&&!p.recovery?.key&&p.shopMissing&&<p role="alert" className="text-sm text-orange-800 dark:text-orange-300">Shop unavailable. Go back and refresh menu.</p>}
      {!p.online&&<p role="alert" className="text-sm text-orange-800 dark:text-orange-300">{p.recoveryOnly?"Offline. Reconnect to check previous submissions.":"Offline. Your basket stays here. Reconnect to check the price."}</p>}
-     {!p.recoveryOnly&&<>
+     {!p.recoveryOnly&&p.recovery?.phase!=="reserved"&&p.recovery?.phase!=="committed"&&<>
      <div className="flex items-start gap-3">
        <span className="size-10 rounded-xl bg-orange-50 dark:bg-orange-950/50 grid place-items-center text-orange-700 dark:text-orange-300 shrink-0"><MapPin aria-hidden="true" className="size-5"/></span>
        <div className="min-w-0"><h3 className="font-display font-bold">{p.shopName}</h3><p className="text-sm text-slate-600 dark:text-slate-300 break-words">{p.address || "Pickup at the shop"}</p></div>
@@ -88,7 +89,15 @@ export function PickupCheckoutSheet(p:Props){
      {p.recoveryChecking&&<p role="status" className="text-sm text-slate-600 dark:text-slate-300">Checking previous orders…</p>}
      {p.manualRecovery&&!p.recoveryChecking&&<p role="alert" className="text-sm text-orange-800 dark:text-orange-300">{p.legacyManual?"Previous order recovery could not be verified. Check Orders and contact support before ordering again.":"Previous order status is unavailable. Check again before ordering."}</p>}
      {p.recovery?.phase==="committed"&&<p role="status" className="text-sm font-semibold text-slate-900 dark:text-white">Previous pickup #{p.recovery.order_id?.slice(0,8)} was sent. Check Orders before placing another.</p>}
-     {p.recovery?.phase==="reserved"&&<p role="status" className="text-sm text-orange-800 dark:text-orange-300">A previous pickup request is reserved but not yet confirmed. Retry the exact request or discard it safely.</p>}
+     {p.recovery?.phase==="reserved"&&<section className="space-y-2" aria-label="Previous pickup request">
+       <h3 className="font-semibold">Previous request</h3>
+       <p role="status" className="text-sm text-orange-800 dark:text-orange-300">This pickup is reserved but not yet confirmed. Retry sends only the original request, not changes to your basket.</p>
+       {p.retrySummary&&<div className="rounded-xl bg-slate-50 dark:bg-slate-800 p-3 text-sm space-y-1">
+         <p className="font-medium">{p.retrySummary.shopName??"Original pickup shop"}</p>
+         <p className="flex justify-between gap-2"><span>{p.retrySummary.count} {p.retrySummary.count===1?"item":"items"} · Pay at shop</span><b>{money(p.retrySummary.totalMinor/100)}</b></p>
+       </div>}
+       <p className="text-xs text-slate-600 dark:text-slate-300">Discard the reserved request safely if you want to review a different basket.</p>
+     </section>}
      {p.staleLocalDraft&&<p role="status" className="text-sm text-slate-600 dark:text-slate-300">A saved draft is no longer reserved. Check Orders before clearing this draft and starting a new quote.</p>}
      {p.unresolved&&p.recovery?.phase==="reserved"&&<p role="alert" className="text-sm text-orange-800 dark:text-orange-300">Previous order unconfirmed. Check it before ordering again.</p>}
    </div>

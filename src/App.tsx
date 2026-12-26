@@ -2,7 +2,7 @@ import {PickupLocationProgress} from "./components/PickupLocationProgress";
 import {acquirePickupLocation} from "./services/pickupLocationAcquisition";
 import {pickupLocationFailure,pickupLocationQualityRecovery} from "./services/pickupLocationFailure";
 import {readCustomerAlertPreference,saveCustomerAlertPreference,customerAlertPreferenceKey,clearCustomerPushBinding} from "./services/customerAlertPreference";
-import {restorePickupCart,addPickupCartLine,changePickupCartLine} from "./services/pickupCartRules";
+import {restorePickupCart,attachCartUnits,addPickupCartLine,changePickupCartLine} from "./services/pickupCartRules";
 import {readMenuCategoryOrder,storeDirectionsUrl,copyStoreAddress} from "./services/storefrontTools";
 import {mergeProfileDraft} from "./services/profileDraft";
 import {removeStartupStorage, startupStorageKeys, withSessionDeadline} from "./services/startupSafety";
@@ -28,6 +28,7 @@ import {createNotificationInbox,notificationLedgerKey,unreadNotificationCount,la
 import {trackingPickups,pickupAttentionCount} from "./services/pickupOrderViews";
 import {readTrackingPickups} from "./services/pickupTrackingCompleteness";
 import {usePickupReadyReminder} from "./hooks/usePickupReadyReminder";
+import {createPickupStageObserver,acceptedPickupStatusAlerts} from "./services/pickupStageAlerts";
 import {compareShopUpdates, type ShopUpdateBaseline, readShopUpdatesPreference, saveShopUpdatesPreference, reserveShopUpdate, consumePickupAlert, isCustomerPushOpenMessage, syncCustomerAppBadge, closeReadPickupNotifications} from "./services/customerNotificationExperience";
 import {nearbyCatalogKey} from "./services/nearbyCatalogCache";
 import {shopRatingLabel,shopRatingFacts,restaurantMetadata} from "./services/catalogFacts";
@@ -646,7 +647,7 @@ export default function App() {
   const setCart=useCallback<Dispatch<SetStateAction<CartItem[]>>>((next)=>{
     setOwnedCart(previous=>{
       if(!cartScope||previous.owner!==cartScope)return previous;
-      return {owner:cartScope,items:typeof next==="function"?next(previous.items):next};
+      return {owner:cartScope,items:attachCartUnits(previous.items,typeof next==="function"?next(previous.items):next)};
     });
   },[cartScope]);
   useLayoutEffect(()=>{
@@ -658,7 +659,7 @@ export default function App() {
     setOwnedCart(previous=>{
       if(previous.owner===cartScope)return previous;
       const guestTransfer=previous.owner==="guest"&&cartScope.startsWith("account:")&&checkoutReturn.current.destination()==="checkout";
-      return {owner:cartScope,items:guestTransfer?previous.items:restored.items};
+      return {owner:cartScope,items:guestTransfer?previous.items:attachCartUnits([],restored.items)};
     });
   },[cartScope]);
 
@@ -956,19 +957,10 @@ export default function App() {
     audioHelper.play("alert");
   }, []);
 
-  // Initialize audio on first click quietly to satisfy browser autoplay policies
+  // Initialize the same audio context quietly on first gesture.
   useEffect(() => {
     const handleFirstInteraction = () => {
-      // Touch/click resumes the AudioContext quietly without playing audio
-      const AudioCtxClass = window.AudioContext || (window as any).webkitAudioContext;
-      if (AudioCtxClass) {
-        try {
-          const tempCtx = new AudioCtxClass();
-          if (tempCtx.state === "suspended") {
-            tempCtx.resume();
-          }
-        } catch { /* ignore */ }
-      }
+      audioHelper.unlock();
       window.removeEventListener("click", handleFirstInteraction);
     };
     window.addEventListener("click", handleFirstInteraction);
@@ -1994,6 +1986,7 @@ export default function App() {
     let inboxInFlight = false;
     let wakePending=false;
     let verifiedRows:PickupTrackingOrder[]|null=null;
+    const observeStages=historyUserId?createPickupStageObserver(historyUserId):null;
     let lastRefreshStarted=0;
     // Never repeat the same transient inbox error every 30 seconds while
     // the API is unavailable; the Orders screen still preserves its error state.
@@ -2043,6 +2036,14 @@ export default function App() {
         });
         verifiedRows=tracking.complete?tracking.orders:null;
         if (current()) {
+          if(verifiedRows&&observeStages&&document.visibilityState==="visible"&&navigator.onLine){
+            for(const update of observeStages(verifiedRows)){
+              if(readCustomerAlertPreference(historyUserId)==="disabled")continue;
+              const ready=update.stage==="ready";
+              try{audioHelper.play(ready?"ready":"confirmed");}catch{/* Visual alerts remain available. */}
+              toast.success(ready?"Your pickup is ready":"Your order has been accepted",{description:ready?"Collect at the shop.":"The kitchen is preparing your food."});
+            }
+          }
           setPickupHistory({
             userId: historyUserId,
             orders: ownedOrders.filter(order => order.delivery_type === "collection"),
@@ -2076,14 +2077,19 @@ export default function App() {
         const inbox = await readPickupWithDeadline(signal=>customerPickupApi.notifications(signal,current),{signal:controller.signal});
         if(!Array.isArray(inbox.notifications))throw new Error("Invalid notification inbox");
         readyInboxErrorShown = false;
-        if (current()) setNotificationFeed({uid:historyUserId,loading:false,error:false,items:notificationInbox.reconcile(historyUserId,(inbox.notifications ?? []).map((event: any) => ({
+        if (current()) setNotificationFeed({uid:historyUserId,loading:false,error:false,items:notificationInbox.reconcile(historyUserId,[...acceptedPickupStatusAlerts(historyUserId,verifiedRows??[]),...(inbox.notifications ?? []).map((event: any) => ({
           id: event.id, title: "Your pickup is ready",
           message: "Open your order for pickup details.",
           type: "order", read: false, timestamp: Date.parse(event.occurred_at), orderId: event.order_id,
-        })) as AppNotification[])});
+        })) as AppNotification[]])});
       } catch {
+        const statuses=verifiedRows;
         verifiedRows=null;
-        if(current())setNotificationFeed(previous=>previous?.uid===historyUserId?{...previous,loading:false,error:true}:{uid:historyUserId,items:[],loading:false,error:true});
+        if(current())setNotificationFeed(previous=>{
+          const retained=previous?.uid===historyUserId?previous.items:[];
+          const items=statuses?notificationInbox.reconcile(historyUserId,[...acceptedPickupStatusAlerts(historyUserId,statuses),...retained.filter(n=>n.data?.pickupStage!=="accepted")]):retained;
+          return {uid:historyUserId,items,loading:false,error:true};
+        });
         if (current() && !readyInboxErrorShown) {
           readyInboxErrorShown = true;
           setNotification({type:"error", message:"Ready notifications could not refresh. Retry; no state was inferred."});
@@ -3060,6 +3066,7 @@ export default function App() {
                       onConfirm={() => {setCurrentScreen(checkoutRecoveryOnly?"order-tracking":"home");setCheckoutRecoveryOnly(false);}}
                   onVerifiedPickupPlaced={(orderId: string) => {
                     // Only the authenticated, successful API submission calls this.
+                    refreshPickupHistory.current();
                     const uid = session?.user?.id;
                     if (uid && orderId && auth.currentUser?.uid === uid &&
                         typeof Notification !== "undefined" && Notification.permission !== "granted") {

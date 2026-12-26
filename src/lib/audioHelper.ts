@@ -35,6 +35,8 @@ class AudioHelper {
     return this.audioCtx;
   }
 
+  public unlock() { this.initContext(); }
+
   public toggleMute() {
     this.isMuted = !this.isMuted;
     return this.isMuted;

@@ -1,5 +1,6 @@
 import {pickupRecipientErrors} from "../services/pickupRecipient";
 import {pickupCartMatchesIntent} from "../services/pickupMapping";
+import {captureSubmittedUnits,readSubmittedUnits,saveSubmittedUnits,clearSubmittedUnits,removeSubmittedUnits,savedPickupRetrySummary} from "../services/pickupCartRules";
 import {pickupQuoteAmounts} from "../services/pickupSummary";
 import {quotePickupCart, capturePickupSession, pickupOrderingEnabled, submitPickupQuote, getPickupCreateRecovery, resolvePickupCreateRecovery} from "../services/customerPickup";
 import React, {useState, useEffect, useLayoutEffect, useRef, type Dispatch, type SetStateAction} from "react";
@@ -100,7 +101,10 @@ export function CheckoutScreen({
     quoteLock.current=true;setLoading("retry");
     try{
      const state=await getPickupCreateRecovery();
-     if(captured.current()&&mounted.current&&state.phase==="committed"&&state.order_id===confirmedPickup?.id)await resolvePickupCreateRecovery(state,"acknowledge");
+     if(captured.current()&&mounted.current&&state.phase==="committed"&&state.order_id===confirmedPickup?.id){
+       await resolvePickupCreateRecovery(state,"acknowledge");
+       if(state.key&&captured.uid)clearSubmittedUnits(captured.uid,state.key);
+     }
     }catch{/* confirmed order remains successful; ledger will require review next checkout */}
     finally{quoteLock.current=false;setLoading(false);completionRef.current=null;complete();}
   };
@@ -247,7 +251,8 @@ export function CheckoutScreen({
   const submitReviewedPickup = async (retry: boolean) => {
     if(recoveryOnly&&!retry)return;
     if (!pickupOrderingEnabled() || quoteLock.current) return;
-    if (manualRecovery || (!retry && (!canSubmitPickup || hasUnresolvedPickup))) return;
+    if (manualRecovery || (retry&&!hasUnresolvedPickup) || (!retry && (!canSubmitPickup || hasUnresolvedPickup))) return;
+    if(!retry&&!pickupCartMatchesIntent(cart,pickupQuote?.intent)){setPickupQuote(null);setPickupQuoteError("Your basket changed. Check the pickup price again before ordering.");return;}
 
     const capturedSession=capturePickupSession();
     const current=()=>mounted.current && capturedSession.uid===session?.user?.id && capturedSession.current();
@@ -263,6 +268,10 @@ export function CheckoutScreen({
         try{submittedIntent=JSON.parse(sessionStorage.getItem(`pickup-create:${session?.user?.id}`)??"null");}
         catch{submittedIntent=null;}
       }
+      const requestKey=(submittedIntent as {idempotency_key?:string}|null)?.idempotency_key;
+      const uid=capturedSession.uid;
+      const submittedUnits=uid&&requestKey?(retry?readSubmittedUnits(uid,requestKey):captureSubmittedUnits(cart,submittedIntent)):[];
+      if(!retry&&uid&&requestKey)saveSubmittedUnits(uid,requestKey,submittedUnits);
       const verifiedOrder = await submitPickupQuote(retry ? null : pickupQuote);
       if(!current())return;
       const shopName=shops.find(shop=>shop.id===verifiedOrder.shop_id)?.name || "the pickup shop";
@@ -274,7 +283,8 @@ export function CheckoutScreen({
         onVerifiedPickupPlaced?.(verifiedOrder.id);
       };
       setConfirmedPickup({id:verifiedOrder.id,shopName,title:"Order sent"});
-      setCart(latest=>current() && pickupCartMatchesIntent(latest,submittedIntent)?[]:latest);
+      setCart(latest=>!current()?latest:submittedUnits.length?removeSubmittedUnits(latest,submittedUnits):
+        latest.every(item=>!item.cartUnits)&&pickupCartMatchesIntent(latest,submittedIntent)?[]:latest);
     } catch (error) {
       setPaymentPolicy(null);
       setPickupQuoteError(error instanceof Error ? error.message : "Submission remains unconfirmed.");
@@ -286,12 +296,14 @@ export function CheckoutScreen({
   };
 
   const orderingEnabled = pickupOrderingEnabled();
-  const canSubmitPickup = orderingEnabled && !recoveryOnly && serverRecovery?.phase==="clear" && pickupQuote?.quote.can_submit === true && paymentMethods?.includes(paymentMethod) === true;
+  const canSubmitPickup = orderingEnabled && !recoveryOnly && serverRecovery?.phase==="clear" && pickupQuote?.quote.can_submit === true && pickupCartMatchesIntent(cart,pickupQuote.intent) && paymentMethods?.includes(paymentMethod) === true;
   const local=readLocalPickupRequest(session?.user?.id ?? "");
   let localKey:string|undefined;
-  try{localKey=JSON.parse(local.stored??"null")?.idempotency_key;}catch{}
+  let localPending:unknown;
+  try{localPending=JSON.parse(local.stored??"null");localKey=(localPending as {idempotency_key?:string})?.idempotency_key;}catch{}
   const localRecovery = pickupCreateRecoveryState(session?.user?.id);
-  const hasUnresolvedPickup = orderingEnabled&&!!serverRecovery?.key&&localKey===serverRecovery.key&&localRecovery==="retry";
+  const retrySummary=localKey===serverRecovery?.key?savedPickupRetrySummary(localPending):null;
+  const hasUnresolvedPickup = orderingEnabled&&!!serverRecovery?.key&&localKey===serverRecovery.key&&localRecovery==="retry"&&!!retrySummary;
   const legacyManual=!!local.marker&&serverRecovery?.phase==="clear";
   const manualRecovery = orderingEnabled&&(legacyManual||!serverRecovery);
   const staleLocalDraft=orderingEnabled&&serverRecovery?.phase==="clear"&&!local.marker&&!!localKey;
@@ -299,8 +311,15 @@ export function CheckoutScreen({
   const resolveServerRecovery=async(action:"acknowledge"|"discard")=>{
    if(!serverRecovery||quoteLock.current||!canResolveRecovery)return;
    quoteLock.current=true;setLoading("retry");setPickupQuoteError("");
+   const captured=capturePickupSession();
+   const key=serverRecovery.key;
    try{
+    if(action==="acknowledge"&&serverRecovery.phase==="committed"&&captured.uid&&key&&captured.current()){
+      const units=readSubmittedUnits(captured.uid,key);
+      if(units.length)setCart(latest=>captured.current()?removeSubmittedUnits(latest,units):latest);
+    }
     const state=await resolvePickupCreateRecovery(serverRecovery,action);
+    if(captured.uid&&key)clearSubmittedUnits(captured.uid,key);
     if(mounted.current){setServerRecovery(state);setPickupQuote(null);setPaymentPolicy(null);setCurrentStep(1);}
    }catch(error){if(mounted.current)setPickupQuoteError(error instanceof Error?error.message:"Order status could not be confirmed.");void refreshRecovery();}
    finally{quoteLock.current=false;setLoading(false);}
@@ -320,10 +339,11 @@ export function CheckoutScreen({
     onStopQuote={()=>activeQuote.current?.abort(new Error("Price check stopped. Your cart is saved."))}
     onRetryPrevious={()=>void submitReviewedPickup(true)} quote={pickupQuote?.quote??null} reviewNotes={pickupQuote?.intent.items.map(item=>({id:item.menu_item_id,notes:item.notes??""}))}
     error={pickupQuoteError} enabled={orderingEnabled} canSubmit={canSubmitPickup}
+    retrySummary={hasUnresolvedPickup&&retrySummary?{...retrySummary,shopName:shops.find(shop=>shop.id===retrySummary.shopId)?.name}:null}
     unresolved={hasUnresolvedPickup} manualRecovery={manualRecovery} recovery={orderingEnabled?serverRecovery:null} recoveryChecking={recoveryChecking} legacyManual={legacyManual} staleLocalDraft={staleLocalDraft}
     onCheckRecovery={()=>void refreshRecovery()} onResolveRecovery={action=>void resolveServerRecovery(action)}
     onOpenOrders={()=>setCurrentScreen("order-history")}
-    onClearStaleDraft={()=>{if(localKey&&session?.user?.id&&!local.marker&&serverRecovery?.phase==="clear"){clearLocalPickupRequest(session.user.id,localKey);setPickupQuote(null);setPickupQuoteError("");setCurrentStep(1);void refreshRecovery();}}}
+    onClearStaleDraft={()=>{if(localKey&&session?.user?.id&&!local.marker&&serverRecovery?.phase==="clear"){clearLocalPickupRequest(session.user.id,localKey);clearSubmittedUnits(session.user.id,localKey);setPickupQuote(null);setPickupQuoteError("");setCurrentStep(1);void refreshRecovery();}}}
     shopMissing={!primaryShop} online={isOnline}
     confirmedPickup={confirmedPickup} onDone={()=>void finishVerifiedPickup()}/>;
 

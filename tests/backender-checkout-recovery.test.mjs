@@ -36,5 +36,5 @@ test('retired legacy queues are not replayed by reconnect or manual refresh; rec
  assert.match(checkout,/capturePickupSession\(\)/);
  assert.match(checkout,/if\(!current\(\)\)return;\s*const shopName=shops.find/);
  assert.match(checkout,/completionRef.current=\(\)=>\{\s*if\(!current\(\)\)return;/);
- assert.match(checkout,/setCart\(latest=>current\(\) && pickupCartMatchesIntent/);
+ assert.match(checkout,/setCart\(latest=>!current\(\)\?latest:submittedUnits.length\?removeSubmittedUnits/);
 });

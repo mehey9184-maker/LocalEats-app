@@ -16,10 +16,12 @@ try{
   const page=await context.newPage();const errors=[];
   page.on("pageerror",error=>errors.push(error.message));
   await page.goto("http://127.0.0.1:"+server.httpServer.address().port+"/tests/backender-checkout-fixture.html");
-  for(const [button,text] of [["Different shop","1 × Braai"],["Changed quantity","2 × Kota"],["Changed notes","No spice"],["Unchanged cart","Cart cleared after matching confirmation"]]){
+  for(const [button,text] of [["Different shop","1 × Braai"],["Changed quantity","1 × Kota"],["Changed notes","No spice"],["Unchanged cart","Cart cleared after matching confirmation"]]){
    await page.getByRole("button",{name:button,exact:true}).click();
    const retry=page.getByRole("button",{name:"Retry previous order"});
    await retry.waitFor();
+   assert.match(await page.getByRole("dialog").innerText(),/1 item · Pay at shop/);
+   assert.match(await page.getByRole("dialog").innerText(),/R 25\.00/);
    await retry.click();
    await page.getByRole("heading",{name:"Order sent",exact:true}).waitFor();
    const dialog=page.getByRole("dialog");
@@ -31,6 +33,19 @@ try{
    assert.match(await page.getByRole("status").innerText(),/Order sent to Example Kota Kitchen/);
    assert.ok((await page.locator("section").first().innerText()).includes(text));
   }
+  await page.getByRole("button",{name:"Fresh two items",exact:true}).click();
+  await page.getByRole("button",{name:"Review order",exact:true}).click();
+  await page.getByRole("button",{name:/Place order/}).waitFor();
+  assert.match(await page.getByRole("dialog").innerText(),/2 × Kota/);
+  await page.getByRole("button",{name:/Place order/}).click();
+  await page.getByRole("heading",{name:"Order sent",exact:true}).waitFor();
+  await page.getByRole("button",{name:"Back to Home"}).click();
+  assert.match(await page.locator("section").first().innerText(),/Cart cleared/);
+  await page.getByRole("button",{name:"Example accepted alert",exact:false}).click();
+  await page.getByRole("heading",{name:"Your order has been accepted"}).waitFor();
+  await page.getByRole("button",{name:"Example ready alert",exact:false}).click();
+  await page.getByRole("heading",{name:"Your pickup is ready"}).waitFor();
+  await page.getByRole("button",{name:"Go back"}).click();
   await page.getByRole("button",{name:"Different shop",exact:true}).click();
   await page.getByRole("button",{name:"Retry previous order"}).click();
   await page.evaluate(()=>window.dispatchEvent(new Event("backender-example-account-change")));
@@ -39,7 +54,7 @@ try{
   assert.equal(await page.getByRole("status").count(),0);
   assert.match(await page.locator("section").first().innerText(),/1 × Braai/);
   assert.equal(external,0);assert.deepEqual(errors,[]);
-  console.log("PASS",width,"4 recovery scenarios + delayed account switch; zero external requests");
+  console.log("PASS",width,"4 recovery scenarios + fresh two-item order + distinct alerts + delayed account switch; zero external requests");
   await context.close();
  }
 }finally{await browser?.close();await server.close();}

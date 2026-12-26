@@ -75,7 +75,7 @@ export function usePickupReadyReminder(
     for (const order of ready) {
       const key = keyFor(order.id);
       const times = notifications
-        .filter(event => event.type === "order" && event.orderId === order.id && Number.isFinite(event.timestamp))
+        .filter(event => event.type === "order" && event.data?.pickupStage!=="accepted" && event.orderId === order.id && Number.isFinite(event.timestamp))
         .map(event => event.timestamp);
       const readyAt = times.length ? Math.max(...times) : undefined;
       const state=read(key);

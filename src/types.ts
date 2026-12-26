@@ -84,6 +84,8 @@ export type CartItem = {
   name: string;
   price: number;
   quantity: number;
+  /** Device-local opaque unit identities; never sent to the pickup API. */
+  cartUnits?: string[];
   image: string;
   specialInstructions?: string;
   selectedCustomizations?: { name: string, price: number }[];

@@ -13,6 +13,7 @@ interface NotificationItem {
   read?: boolean;
   type?: "order" | "promo" | "info" | "warning" | string;
   orderId?: string;
+  data?: {pickupStage?:string};
 }
 
 interface NotificationsScreenProps {
@@ -62,7 +63,7 @@ export function NotificationsScreen({
     if (!timestamp) return "Time unavailable";
     const date = new Date(timestamp);
     if (isNaN(date.getTime())) return String(timestamp);
-    return date.toLocaleString("en-ZA", { day:"numeric",month:"short",hour:"2-digit",minute:"2-digit" });
+    return date.toLocaleString("en-ZA", {timeZone:"Africa/Johannesburg",hourCycle:"h23",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit" });
   };
 
   const acknowledged = new Set(acknowledgedPickupIds);
@@ -123,7 +124,8 @@ export function NotificationsScreen({
             const pickup=!!n.orderId && n.type==="order";
             const order=pickup?pickupById.get(n.orderId!):undefined;
             const finished=!!order&&isFinishedPickup(order);
-            const title=finished?(order?.status==="collected"||order?.status==="completed"?"Pickup collected":"Pickup closed"):pickup&&(!order||order.status!=="ready_for_pickup")?"Pickup ready alert":n.title;
+            const accepted=n.data?.pickupStage==="accepted";
+            const title=accepted?"Your order has been accepted":finished?(order?.status==="collected"||order?.status==="completed"?"Pickup collected":"Pickup closed"):pickup&&(!order||order.status!=="ready_for_pickup")?"Pickup ready alert":n.title;
             return (
               <article key={n.id} className={`le-polish-card rounded-2xl border p-4 sm:p-4 bg-white dark:bg-slate-800 shadow-[0_2px_6px_rgba(15,23,42,0.07),0_9px_24px_rgba(15,23,42,0.055)] dark:shadow-[0_6px_18px_rgba(0,0,0,0.25)] ${n.read?"border-slate-200 dark:border-slate-700":"border-orange-200 dark:border-orange-900/50"}`}>
                 <div className="flex items-start gap-3">
@@ -133,8 +135,9 @@ export function NotificationsScreen({
                       <h3 className="font-display text-[16px] font-bold text-slate-900 dark:text-white break-words">{title}</h3>
                       {!n.read&&<span aria-label="Unread" className="size-2 shrink-0 rounded-full bg-orange-600"/>}
                     </div>
-                    {pickup?<p className="text-[13px] font-medium text-slate-600 dark:text-slate-300">Order #{n.orderId?.slice(0,8)}{n.timestamp!==undefined?" · "+formatTime(n.timestamp):""}</p>:
+                    {pickup?<p className="text-[13px] font-medium text-slate-600 dark:text-slate-300">Order #{n.orderId?.slice(0,8)}{accepted?" · Verified status":n.timestamp!==undefined?" · "+formatTime(n.timestamp):""}</p>:
                       <><p className="text-[14px] leading-relaxed text-slate-700 dark:text-slate-200 break-words">{n.message}</p>{n.timestamp!==undefined&&<p className="text-xs font-medium text-slate-600 dark:text-slate-300 mt-1">{formatTime(n.timestamp)}</p>}</>}
+                  {accepted&&<p className="text-sm text-slate-700 dark:text-slate-200">{n.message}</p>}
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center justify-end gap-2 mt-2">
@@ -147,7 +150,7 @@ export function NotificationsScreen({
                   <details className="group">
                     <summary aria-label="More notification actions" className="list-none cursor-pointer min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"><MoreHorizontal aria-hidden="true" className="size-5"/></summary>
                     <div className="mt-2 space-y-1">
-                      {pickup&&<p className="text-xs font-medium text-slate-600 dark:text-slate-300">{finished||order?.status!=="ready_for_pickup"?"Earlier alert. Check Orders.":n.message}</p>}
+                      {pickup&&<p className="text-xs font-medium text-slate-600 dark:text-slate-300">{accepted?n.message:finished||order?.status!=="ready_for_pickup"?"Earlier alert. Check Orders.":n.message}</p>}
                       <button type="button" onClick={()=>onDelete(n.id)} className="min-h-[44px] inline-flex items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-rose-700 dark:text-rose-300"><Trash2 aria-hidden="true" className="size-4"/>Delete alert</button>
                     </div>
                   </details>
