@@ -1,3 +1,5 @@
+import {PickupLocationProgress} from "./components/PickupLocationProgress";
+import {acquirePickupLocation} from "./services/pickupLocationAcquisition";
 import {pickupLocationFailure,pickupLocationQualityRecovery} from "./services/pickupLocationFailure";
 import {readCustomerAlertPreference,saveCustomerAlertPreference,customerAlertPreferenceKey,clearCustomerPushBinding} from "./services/customerAlertPreference";
 import {restorePickupCart,addPickupCartLine,changePickupCartLine} from "./services/pickupCartRules";
@@ -633,6 +635,9 @@ export default function App() {
   const [locationChecking, setLocationChecking] = useState(false);
   const locationRequestGeneration = useRef(0);
   const locationRequestInFlight = useRef(false);
+  const locationRequestCancel=useRef<(()=>void)|null>(null);
+  const [locationProgressOpen,setLocationProgressOpen]=useState(false);
+  const [locationAccuracy,setLocationAccuracy]=useState<number|null>(null);
   // A draft is visible only to its verified owner, never during auth restoration.
   const cartScope=isRestoringSession||(!customerAccountVerified&&!!auth.currentUser&&!auth.currentUser.isAnonymous)
     ? null : customerAccountVerified ? "account:"+session?.user?.id : "guest";
@@ -1255,12 +1260,13 @@ export default function App() {
     }
 
     locationRequestInFlight.current=true;
-    setLocationChecking(true);
-    try {navigator.geolocation.getCurrentPosition(
+    setLocationChecking(true);setLocationAccuracy(null);setLocationProgressOpen(silent!==true);
+    try {locationRequestCancel.current=acquirePickupLocation(navigator.geolocation,{
+      position:
       (position) => {
         if(generation!==locationRequestGeneration.current)return;
         locationRequestInFlight.current=false;
-        setLocationChecking(false);
+        setLocationChecking(false);setLocationProgressOpen(false);
         const fresh=readFreshPickupLocation(position);
         if(!fresh){
           setUserLocation(null);
@@ -1273,10 +1279,10 @@ export default function App() {
         setUserLocation(fresh);
         // Notification removed to keep it in the background as requested
       },
-      (error) => {
+      error:(error) => {
         if(generation!==locationRequestGeneration.current)return;
         locationRequestInFlight.current=false;
-        setLocationChecking(false);
+        setLocationChecking(false);setLocationProgressOpen(false);
         if (error?.message && error.message.includes("permissions policy")) {
           console.log("Geolocation disabled by iframe permissions policy.");
         } else {
@@ -1293,9 +1299,17 @@ export default function App() {
           type: "info",
         });
       },
-      { timeout: 25000, enableHighAccuracy: true, maximumAge: 0 },
-    );}catch{locationRequestInFlight.current=false;setLocationChecking(false);setUserLocation(null);setLocationIssue("Location is unavailable. Check device settings and try again.");}
+      progress:accuracy=>{if(generation===locationRequestGeneration.current)setLocationAccuracy(accuracy);},
+    });}catch{locationRequestInFlight.current=false;setLocationChecking(false);setLocationProgressOpen(false);setUserLocation(null);setLocationIssue("Location is unavailable. Check device settings and try again.");}
   }, []);
+
+  const cancelPickupLocationCheck=useCallback(()=>{
+    ++locationRequestGeneration.current;locationRequestCancel.current?.();locationRequestCancel.current=null;
+    locationRequestInFlight.current=false;setLocationChecking(false);setLocationProgressOpen(false);setUserLocation(null);
+    setLocationIssue("Location check stopped. You can still browse or check again.");
+  },[]);
+  useEffect(()=>()=>{++locationRequestGeneration.current;locationRequestCancel.current?.();locationRequestInFlight.current=false;},[]);
+  const explainPickupLocation=()=>showConfirm("Check pickup location","Allow your device location to check whether this shop is within 4 km. You can still browse without it.",()=>requestLocation(false),"Check location","Not now");
 
   useEffect(()=>{
     if(!userLocation)return;
@@ -2194,9 +2208,9 @@ export default function App() {
       if(!active||!permission)return;
       if(permission.state==="granted"){requestLocation(true);return;}
       // Revoked consent also invalidates previously verified client distance.
-      ++locationRequestGeneration.current;
+      ++locationRequestGeneration.current;locationRequestCancel.current?.();locationRequestCancel.current=null;
       locationRequestInFlight.current=false;
-      setLocationChecking(false);
+      setLocationChecking(false);setLocationProgressOpen(false);
       setUserLocation(null);
       setLocationIssue(permission.state==="denied"?"Location access denied. Allow location in settings, then check again.":null);
     };
@@ -2421,6 +2435,7 @@ export default function App() {
       <AnimatePresence mode="wait">
         <div className={`relative w-full max-w-[100vw] overflow-x-hidden ${fixedViewport?"h-full min-h-0 overflow-hidden":""} ${currentScreen==="home"?"le-home-polish":""}`}>
           <Toaster position="top-center" expand={true} richColors closeButton />
+          {locationProgressOpen&&locationChecking&&<PickupLocationProgress accuracy={locationAccuracy} onCancel={cancelPickupLocationCheck}/>}
           {postOrderPushPrompt !== null &&
             postOrderPushPrompt.uid === session?.user?.id && !orderAlertsDisabled &&
             typeof Notification !== "undefined" && Notification.permission !== "granted" && (
@@ -2696,7 +2711,7 @@ export default function App() {
                   favorites={favorites}
                   toggleFavorite={toggleFavorite}
                   userLocation={userLocation}
-                  onRequestLocation={requestLocation}
+                  onRequestLocation={explainPickupLocation}
                   orders={orders}
                   showAlert={showAlert}
                   appVersion={appVersion}
@@ -2798,7 +2813,7 @@ export default function App() {
                     setCurrentScreen("discover");
                   }}
                   userLocation={userLocation}
-                  onRequestLocation={requestLocation}
+                  onRequestLocation={explainPickupLocation}
                   onStoreInfo={(shopId) => {
                     setPreviousScreen("explore");
                     setSelectedStoreId(shopId);
@@ -2828,7 +2843,7 @@ export default function App() {
                   shop={selectedStore}
                   locationIssue={userLocation&&selectedStore.distance===undefined?"Your location is too close to the 4 km boundary to confirm pickup. Check again with precise location.":locationIssue}
                   locationChecking={locationChecking}
-                  onRequestLocation={() => showConfirm("Check pickup location", "Allow your device location to check whether this shop is within 4 km. You can still browse without it.", () => requestLocation(true), "Check location", "Not now")}
+                  onRequestLocation={explainPickupLocation}
                   isFavorite={favorites.includes(selectedStoreId || "")}
                   isOnline={isOnline}
                   onToggleFavorite={() => {

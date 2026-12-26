@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "4.4.2",
+      "date": "2026-12-26",
+      "changes": [
+        "A cancellable location check waits briefly for a better reading.",
+        "Fresh location uncertainty is considered before confirming the four-kilometre pickup boundary."
+      ]
+    },
+    {
       "version": "4.4.1",
       "date": "2026-12-26",
       "changes": [

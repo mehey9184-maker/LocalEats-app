@@ -4,7 +4,8 @@ import {PICKUP_ORDER_RADIUS_KM} from "./pickupMapping.ts";
 // Client-side quality guidance, not proof of physical presence or authorization.
 // Coordinates remain unchanged and the server independently enforces 4 km.
 export const PICKUP_LOCATION_MAX_AGE_MS=120_000;
-export const PICKUP_LOCATION_MAX_ACCURACY_METRES=200;
+export const PICKUP_LOCATION_PREFERRED_ACCURACY_METRES=200;
+export const PICKUP_LOCATION_MAX_ACCURACY_METRES=500;
 export type FreshPickupLocation={lat:number;lng:number;accuracy:number;observedAt:number};
 
 export function readFreshPickupLocation(position:GeolocationPosition,now=Date.now()):FreshPickupLocation|null{
