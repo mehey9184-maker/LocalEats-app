@@ -7,10 +7,10 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {formatPickupHistoryDate} from '../src/services/pickupOrderViews.ts';
 import {readFileSync} from 'node:fs';
 test('history shows previous calendar year across Dec/Jan and keeps current year compact',()=>{
- const now=new Date(2027,0,1,1,0);const older=new Date(2026,11,31,23,59).toISOString(),current=new Date(2027,0,1,0,5).toISOString();
+ const now=new Date('2027-01-01T01:00:00+02:00');const older='2026-12-31T23:59:00+02:00',current='2027-01-01T00:05:00+02:00';
  assert.match(formatPickupHistoryDate(older,now,'en-ZA'),/2026/);
  assert.doesNotMatch(formatPickupHistoryDate(current,now,'en-ZA'),/2027/);
- assert.match(formatPickupHistoryDate(older,new Date(2026,11,31,23,59),'en-ZA'),/Dec/);
+ assert.match(formatPickupHistoryDate(older,new Date('2026-12-31T23:59:00+02:00'),'en-ZA'),/Dec/);
  for(const input of [null,undefined,'','not-a-timestamp','1','2026-02-30T10:00:00Z'])assert.equal(formatPickupHistoryDate(input,now,'en-ZA'),'Date unavailable');
 });
 const artifact=await build({entryPoints:['src/components/ActiveOrderMiniTracker.tsx'],bundle:true,write:false,platform:'node',format:'cjs',packages:'external'});

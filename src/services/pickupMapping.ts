@@ -119,3 +119,20 @@ export function retryPickupDiscovery(point:{lat:number;lng:number}|null,locate:(
  if(!point){locate();return;}
  requireRealLocation(point);reload();
 }
+
+
+/** Server replies cannot omit or duplicate items or change their quantities. */
+export function assertPickupItemQuantities(expected:unknown,actual:unknown):void {
+ const read=(raw:unknown)=>{
+  if(!Array.isArray(raw)||!raw.length||raw.length>50)return null;
+  const map=new Map<string,number>();
+  for(const line of raw){
+   if(!line||typeof line.menu_item_id!=="string"||!line.menu_item_id||map.has(line.menu_item_id)||!Number.isSafeInteger(line.quantity)||line.quantity<1||line.quantity>MAX_PICKUP_ITEM_QUANTITY)return null;
+   map.set(line.menu_item_id,line.quantity);
+  }
+  return map;
+ };
+ const wanted=read(expected),returned=read(actual);
+ if(!wanted||!returned||wanted.size!==returned.size||[...wanted].some(([id,qty])=>returned.get(id)!==qty))
+  throw new Error("The service returned different items or quantities. Check your basket and the order status before continuing.");
+}

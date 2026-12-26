@@ -107,7 +107,7 @@ export async function closeReadPickupNotifications(events:AppNotification[],curr
   const registration=await navigator.serviceWorker.getRegistration(scope);
   if(!registration||registration.scope!==scope||!current())return;
   const tags=new Set<string>();
-  for(const event of events)if(event.type==='order'&&event.id&&event.orderId){
+  for(const event of events)if(event.type==='order'&&event.id&&event.orderId&&event.data?.pickupStage!=='accepted'){
    tags.add('localeats-pickup-'+event.id.slice(0,80));
    const tag=await orderTag(event.orderId);if(tag)tags.add(tag);
   }

@@ -59,7 +59,8 @@ function PickupReceiptBody({ order, readOrder }: { order: PickupOrder; readOrder
           <>
             <dt>Collected at</dt>
             <dd className="text-right font-semibold">
-              <time dateTime={receipt.collectedAt}>{new Date(receipt.collectedAt).toLocaleString(undefined, {
+              <time dateTime={receipt.collectedAt}>{new Date(receipt.collectedAt).toLocaleString("en-ZA", {
+                timeZone:"Africa/Johannesburg",
                 dateStyle: "medium", timeStyle: "short",
               })}</time>
             </dd>

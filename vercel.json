@@ -8,6 +8,7 @@
   ],
   "git": {
     "deploymentEnabled": {
+      "review/le-ux-clarity-accuracy-20261226": false,
       "review/customer-high-medium-motion-20261225": false,
       "review/customer-privacy-hardening-20261226": false,
       "integration/customer-original-ui-pickup": true,

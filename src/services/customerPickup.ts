@@ -4,7 +4,7 @@ import {pickupQuoteAmounts} from "./pickupSummary";
 import {auth} from "../lib/firebase";
 import {createPickupApi} from "../pickup/client";
 import {verifiedPickupPaymentMethods} from "./pickupPaymentPolicy";
-import {mapPickupShop, isUnlocatedPickupListing, pickupCartIntent, requireRealLocation, blockPickupSubmission, pickupDistanceKm} from "./pickupMapping";
+import {mapPickupShop, isUnlocatedPickupListing, pickupCartIntent, assertPickupItemQuantities, requireRealLocation, blockPickupSubmission, pickupDistanceKm} from "./pickupMapping";
 import {createNearbyCatalogReader, type NearbyCatalog} from "./nearbyCatalogCache";
 import {createApprovedShopReadCache} from "./approvedShopReadCache";
 import {createPublicMenuCache} from "./publicMenuCache";
@@ -101,6 +101,7 @@ export async function quotePickupCart(cart:CartItem[],location:{lat:number;lng:n
   if(!result.quote || !Number.isSafeInteger(result.quote.total_minor) || result.quote.total_minor<0)
     throw new Error("The service did not confirm an authoritative quote.");
   pickupQuoteAmounts(result.quote);
+  assertPickupItemQuantities(intent.items,result.quote.lines);
   const methods=verifiedPickupPaymentMethods(result.quote.payment_methods);
   return {intent,quote:{...result.quote,payment_methods:methods,can_submit:result.quote.can_submit===true&&methods.some(choice=>choice===intent.payment_method)}};
 }
@@ -182,6 +183,7 @@ export async function submitPickupQuote(review:Awaited<ReturnType<typeof quotePi
   if(!Number.isSafeInteger(persistedTotalMinor) || persistedTotalMinor!==consentTotalMinor ||
      result.order.payment_method!==consentPaymentMethod)
     throw new Error("The API returned an order that does not match the confirmed total or payment choice.");
+  assertPickupItemQuantities(pending.items,result.order.items);
   // Acknowledgment is a separate explicit customer action. On a lost response the
   // server row survives all tabs/devices, even if optional retry storage is lost.
   clearLocalPickupRequest(uid,requestKey);

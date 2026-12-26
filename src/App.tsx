@@ -2,7 +2,7 @@ import {PickupLocationProgress} from "./components/PickupLocationProgress";
 import {acquirePickupLocation} from "./services/pickupLocationAcquisition";
 import {pickupLocationFailure,pickupLocationQualityRecovery} from "./services/pickupLocationFailure";
 import {readCustomerAlertPreference,saveCustomerAlertPreference,customerAlertPreferenceKey,clearCustomerPushBinding} from "./services/customerAlertPreference";
-import {restorePickupCart,addPickupCartLine,changePickupCartLine} from "./services/pickupCartRules";
+import {restorePickupCart,attachCartUnits,addPickupCartLine,changePickupCartLine} from "./services/pickupCartRules";
 import {readMenuCategoryOrder,storeDirectionsUrl,copyStoreAddress} from "./services/storefrontTools";
 import {mergeProfileDraft} from "./services/profileDraft";
 import {removeStartupStorage, startupStorageKeys, withSessionDeadline} from "./services/startupSafety";
@@ -28,6 +28,7 @@ import {createNotificationInbox,notificationLedgerKey,unreadNotificationCount,la
 import {trackingPickups,pickupAttentionCount} from "./services/pickupOrderViews";
 import {readTrackingPickups} from "./services/pickupTrackingCompleteness";
 import {usePickupReadyReminder} from "./hooks/usePickupReadyReminder";
+import {createPickupStageObserver,acceptedPickupStatusAlerts} from "./services/pickupStageAlerts";
 import {compareShopUpdates, type ShopUpdateBaseline, readShopUpdatesPreference, saveShopUpdatesPreference, reserveShopUpdate, consumePickupAlert, isCustomerPushOpenMessage, syncCustomerAppBadge, closeReadPickupNotifications} from "./services/customerNotificationExperience";
 import {nearbyCatalogKey} from "./services/nearbyCatalogCache";
 import {shopRatingLabel,shopRatingFacts,restaurantMetadata} from "./services/catalogFacts";
@@ -646,7 +647,7 @@ export default function App() {
   const setCart=useCallback<Dispatch<SetStateAction<CartItem[]>>>((next)=>{
     setOwnedCart(previous=>{
       if(!cartScope||previous.owner!==cartScope)return previous;
-      return {owner:cartScope,items:typeof next==="function"?next(previous.items):next};
+      return {owner:cartScope,items:attachCartUnits(previous.items,typeof next==="function"?next(previous.items):next)};
     });
   },[cartScope]);
   useLayoutEffect(()=>{
@@ -658,7 +659,7 @@ export default function App() {
     setOwnedCart(previous=>{
       if(previous.owner===cartScope)return previous;
       const guestTransfer=previous.owner==="guest"&&cartScope.startsWith("account:")&&checkoutReturn.current.destination()==="checkout";
-      return {owner:cartScope,items:guestTransfer?previous.items:restored.items};
+      return {owner:cartScope,items:guestTransfer?previous.items:attachCartUnits([],restored.items)};
     });
   },[cartScope]);
 
@@ -956,19 +957,10 @@ export default function App() {
     audioHelper.play("alert");
   }, []);
 
-  // Initialize audio on first click quietly to satisfy browser autoplay policies
+  // Initialize the same audio context quietly on first gesture.
   useEffect(() => {
     const handleFirstInteraction = () => {
-      // Touch/click resumes the AudioContext quietly without playing audio
-      const AudioCtxClass = window.AudioContext || (window as any).webkitAudioContext;
-      if (AudioCtxClass) {
-        try {
-          const tempCtx = new AudioCtxClass();
-          if (tempCtx.state === "suspended") {
-            tempCtx.resume();
-          }
-        } catch { /* ignore */ }
-      }
+      audioHelper.unlock();
       window.removeEventListener("click", handleFirstInteraction);
     };
     window.addEventListener("click", handleFirstInteraction);
@@ -1994,6 +1986,7 @@ export default function App() {
     let inboxInFlight = false;
     let wakePending=false;
     let verifiedRows:PickupTrackingOrder[]|null=null;
+    const observeStages=historyUserId?createPickupStageObserver(historyUserId):null;
     let lastRefreshStarted=0;
     // Never repeat the same transient inbox error every 30 seconds while
     // the API is unavailable; the Orders screen still preserves its error state.
@@ -2043,6 +2036,14 @@ export default function App() {
         });
         verifiedRows=tracking.complete?tracking.orders:null;
         if (current()) {
+          if(verifiedRows&&observeStages&&document.visibilityState==="visible"&&navigator.onLine){
+            for(const update of observeStages(verifiedRows)){
+              if(readCustomerAlertPreference(historyUserId)==="disabled")continue;
+              const ready=update.stage==="ready";
+              try{audioHelper.play(ready?"ready":"confirmed");}catch{/* Visual alerts remain available. */}
+              toast.success(ready?"Your pickup is ready":"Your order has been accepted",{description:ready?"Collect at the shop.":"The kitchen is preparing your food."});
+            }
+          }
           setPickupHistory({
             userId: historyUserId,
             orders: ownedOrders.filter(order => order.delivery_type === "collection"),
@@ -2076,14 +2077,19 @@ export default function App() {
         const inbox = await readPickupWithDeadline(signal=>customerPickupApi.notifications(signal,current),{signal:controller.signal});
         if(!Array.isArray(inbox.notifications))throw new Error("Invalid notification inbox");
         readyInboxErrorShown = false;
-        if (current()) setNotificationFeed({uid:historyUserId,loading:false,error:false,items:notificationInbox.reconcile(historyUserId,(inbox.notifications ?? []).map((event: any) => ({
+        if (current()) setNotificationFeed({uid:historyUserId,loading:false,error:false,items:notificationInbox.reconcile(historyUserId,[...acceptedPickupStatusAlerts(historyUserId,verifiedRows??[]),...(inbox.notifications ?? []).map((event: any) => ({
           id: event.id, title: "Your pickup is ready",
           message: "Open your order for pickup details.",
           type: "order", read: false, timestamp: Date.parse(event.occurred_at), orderId: event.order_id,
-        })) as AppNotification[])});
+        })) as AppNotification[]])});
       } catch {
+        const statuses=verifiedRows;
         verifiedRows=null;
-        if(current())setNotificationFeed(previous=>previous?.uid===historyUserId?{...previous,loading:false,error:true}:{uid:historyUserId,items:[],loading:false,error:true});
+        if(current())setNotificationFeed(previous=>{
+          const retained=previous?.uid===historyUserId?previous.items:[];
+          const items=statuses?notificationInbox.reconcile(historyUserId,[...acceptedPickupStatusAlerts(historyUserId,statuses),...retained.filter(n=>n.data?.pickupStage!=="accepted")]):retained;
+          return {uid:historyUserId,items,loading:false,error:true};
+        });
         if (current() && !readyInboxErrorShown) {
           readyInboxErrorShown = true;
           setNotification({type:"error", message:"Ready notifications could not refresh. Retry; no state was inferred."});
@@ -3060,6 +3066,7 @@ export default function App() {
                       onConfirm={() => {setCurrentScreen(checkoutRecoveryOnly?"order-tracking":"home");setCheckoutRecoveryOnly(false);}}
                   onVerifiedPickupPlaced={(orderId: string) => {
                     // Only the authenticated, successful API submission calls this.
+                    refreshPickupHistory.current();
                     const uid = session?.user?.id;
                     if (uid && orderId && auth.currentUser?.uid === uid &&
                         typeof Notification !== "undefined" && Notification.permission !== "granted") {
@@ -4225,11 +4232,11 @@ function HomeScreen({
           className="mb-6 px-1 pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2 flex-wrap">
-              <span>{session ? `${greeting}, ${userProfile.fullName ? userProfile.fullName.split(" ")[0] : "there"}` : "Explore local kitchens."}</span>
+              <span>{session ? `${greeting}, ${userProfile.fullName ? userProfile.fullName.split(" ")[0] : "there"}` : "Local shops"}</span>
               {session && <span className="select-none" aria-hidden="true">👋</span>}
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1 font-medium">
-              {!pickupOrderingEnabled()?"Explore local menus. Ordering is paused.":userLocation?"Find a nearby kitchen and order for pickup.":"Explore local menus and check pickup availability."}
+              {!pickupOrderingEnabled()?"Ordering paused. Browse menus.":userLocation?"Find food near you.":"Browse menus while location is unavailable."}
             </p>
           </div>
           <div className="flex items-center shrink-0">
@@ -4318,7 +4325,7 @@ function HomeScreen({
             <div className="flex items-center gap-3 justify-between sm:justify-start">
               <div className="flex flex-col">
                 <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-0.5">
-                  Local Merchants
+                  Shops
                 </h3>
                 <div className="h-1 w-8 bg-orange-600 rounded-full"></div>
               </div>
@@ -5870,7 +5877,7 @@ function StoreInfoScreen({
                 <span
                   className={`w-1.5 h-1.5 rounded-full bg-white ${storeStatus.isOpen ? "animate-pulse" : ""}`}
                 />
-                {storeStatus.text}
+                {storeStatus.isOpen ? "Shop open" : storeStatus.text}
               </span>
               <div className="flex items-center gap-1 bg-white/20 backdrop-blur-md px-2 py-0.5 rounded-md text-white text-[10px] font-bold">
                 <Clock className="w-3 h-3" />
@@ -6011,9 +6018,7 @@ function StoreInfoScreen({
                                 {getCategoryEmoji(category)}
                               </span>
                               <span>{category}</span>
-                              <span className="text-[10px] text-slate-400 font-bold normal-case ml-1 px-2 py-1 bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded">
-                                {searchQuery.trim()?"Matches shown":categoryCollapsed?"Tap to expand":"Tap to collapse"}
-                              </span>
+
                             </span>
                             <span className="flex items-center gap-2">
                               <span className="text-[10px] font-mono font-bold text-slate-400 px-2 py-0.5 bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-full">
@@ -6639,9 +6644,9 @@ function ExploreScreen({
 
   return (
     <div className="bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 h-full min-h-0 flex flex-col font-sans relative shadow-xl overflow-hidden">
-      {/* List Layout Header Overlay - Only rendered in List mode for full map visibility */}
+      {/* List filters participate in layout; map mode keeps the original overlay controls. */}
       {layoutMode === "list" && (
-        <div className="absolute top-6 left-4 right-4 z-[1000] flex flex-col gap-3">
+        <div data-map-list-filters className="relative z-20 shrink-0 max-h-[65%] overflow-y-auto px-4 pt-6 pb-2 flex flex-col gap-3 bg-white dark:bg-slate-950">
           <div className="max-w-lg md:mx-auto w-full">
             <div className="le-search-shell bg-white dark:bg-slate-900/95 flex items-center px-4 py-2 border border-slate-200 dark:border-slate-800">
               <Search className="w-5 h-5 text-orange-500 mr-3 shrink-0" />
@@ -6912,7 +6917,7 @@ function ExploreScreen({
 
       {layoutMode === "list" ? (
         /* Gorgeous, Premium Responsive Shop List Layout */
-        <div ref={mapListScrollRef} className="flex-grow overflow-y-auto px-4 pb-28 pt-28 space-y-4">
+        <div ref={mapListScrollRef} data-map-list-results className="flex-1 min-h-0 overflow-y-auto px-4 pb-28 pt-2 space-y-4">
           <div className="max-w-lg mx-auto flex flex-col gap-4">
             {/* Power User Quick Reorder & Favorites Shortcut Widget */}
             <Suspense fallback={null}>
@@ -6936,16 +6941,16 @@ function ExploreScreen({
             </Suspense>
 
             {!isOnline&&<OfflineShopDirectory/>}
-            <div className="flex justify-between items-center px-2">
-              <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500">
-                {loadingShops ? "Checking local spots…" : fetchError ? (sortedShops.length ? `Showing ${sortedShops.length} verified spots` : "Shops unavailable") : `Found ${sortedShops.length} local spots`}
+            <div data-map-result-summary className="flex flex-wrap justify-between items-center gap-x-2 gap-y-1 px-2">
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                {loadingShops ? "Checking local spots…" : fetchError ? (sortedShops.length ? `Showing ${sortedShops.length} verified spots` : "Shops unavailable") : `${sortedShops.length} ${sortedShops.length === 1 ? "shop" : "shops"}`}
               </span>
               <span className="text-[10px] font-black uppercase tracking-widest text-orange-600 dark:text-orange-400">
                 {sortPriority === "rating"
-                  ? "Highest Rating"
+                  ? "Rating"
                   : sortPriority === "distance"
-                    ? "Nearest First"
-                    : "Alphabetical"}
+                    ? userLocation ? "Nearest first" : "Location needed"
+                    : "A–Z"}
               </span>
             </div>
 
@@ -6955,8 +6960,8 @@ function ExploreScreen({
             ) : fetchError && sortedShops.length===0 ? null : sortedShops.length === 0 ? (
               <div className="bg-slate-50 dark:bg-slate-900/40 rounded-[32px] p-12 text-center border border-slate-100 dark:border-slate-800 animate-in fade-in duration-300">
                 <SearchX className="w-12 h-12 text-slate-400 mx-auto mb-4" />
-                <h4 className="font-extrabold text-lg text-slate-900 dark:text-white uppercase tracking-tight mb-2">
-                  No Restaurants Found
+                <h4 className="font-extrabold text-lg text-slate-900 dark:text-white tracking-tight mb-2">
+                  No shops found
                 </h4>
                 <p className="text-xs text-slate-500 max-w-xs mx-auto leading-relaxed">
                   We couldn't find any stores that match your search filters.
@@ -7176,6 +7181,7 @@ function ExploreScreen({
                 }}
 
               />
+              {!userLocation && !activeShopPoint && <p role="status" className="mt-2 w-fit rounded-lg bg-white/95 dark:bg-slate-900/95 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 shadow-sm">Showing launch area · Location not set</p>}
             </div>
 
             {/* Top-Right Custom UI Fullscreen Toggle & Navigation Controls */}
@@ -7227,7 +7233,7 @@ function ExploreScreen({
               className="bg-slate-900/95 dark:bg-slate-900/95 text-white backdrop-blur-xl px-4 py-3 rounded-full shadow-xl flex items-center gap-2 border border-slate-700/60 font-black text-xs active:scale-[0.98] transition-all cursor-pointer pointer-events-auto hover:bg-slate-800"
             >
               <Search className="w-4 h-4 text-orange-400 shrink-0" />
-              <span>Search & Filters</span>
+              <span>Search & filters</span>
               {(searchQuery || selectedCategory !== "All" || showOnlyOpen || maxDistance !== null) && (
                 <span className="w-2.5 h-2.5 rounded-full bg-orange-500 animate-pulse border border-white"></span>
               )}

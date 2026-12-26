@@ -23,7 +23,7 @@ interface Props {
 const stages=[{status:'pending',label:'Pending',icon:Clock},{status:'preparing',label:'Preparing',icon:ChefHat},
  {status:'ready_for_pickup',label:'Ready',icon:PackageCheck},{status:'collected',label:'Collected',icon:Check}];
 const descriptions:Record<string,string>={pending:'Waiting for the shop to accept.',
- preparing:'The kitchen is preparing your food.',ready_for_pickup:'Collect at the shop.'};
+ preparing:'The kitchen is preparing your food. Wait until it is ready.',ready_for_pickup:'Collect at the shop.'};
 const cardShadow="le-polish-card shadow-[0_2px_6px_rgba(15,23,42,0.075),0_9px_24px_rgba(15,23,42,0.065)] dark:shadow-[0_6px_18px_rgba(0,0,0,0.25)]";
 const actionFeedback='focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600';
 
@@ -102,7 +102,7 @@ export function PickupTrackingScreen(props:Props){
       <h3 className={`inline-flex items-center gap-2 font-display text-[16px] font-bold ${order.status==='ready_for_pickup'?'text-emerald-900 dark:text-emerald-200':'text-orange-900 dark:text-orange-200'}`}>{order.status==='ready_for_pickup'?<PackageCheck className={"size-4"+(!acknowledged&&!error&&props.attentionMotion!==false?" le-ready-attention":"")} aria-hidden="true"/>:<Clock className="size-4" aria-hidden="true"/>}{order.status==='ready_for_pickup'?'Ready for pickup':stages[index]?.label||'Status unavailable'}</h3>
       <p className="text-[13px] font-medium text-slate-700 dark:text-slate-200 pl-6">{paymentLabel}</p>
      </div>
-     {order.status!=='ready_for_pickup'&&order.status!=='preparing'&&<p className="text-[14px] font-medium text-slate-600 dark:text-slate-300">{descriptions[order.status]||'Refresh for current status.'}</p>}
+     <p className="text-[14px] font-medium text-slate-600 dark:text-slate-300">{descriptions[order.status]||'Refresh for current status.'}</p>
      {order.status==='ready_for_pickup' && (directions || props.onReadyReminder) && (
        <div className="space-y-2.5">
         <div className="flex flex-wrap gap-2">
@@ -119,7 +119,7 @@ export function PickupTrackingScreen(props:Props){
        <summary className={`list-none cursor-pointer flex min-h-[44px] items-center justify-between gap-2 text-[14px] font-semibold text-slate-700 dark:text-slate-200 rounded-lg ${actionFeedback}`}>Details<ChevronDown aria-hidden="true" className="size-4 shrink-0 motion-safe:transition-transform group-open:rotate-180"/></summary>
        <div className="space-y-3 pb-2 pt-1">
         {index>=0&&<ol aria-label="Pickup progress" className="grid grid-cols-4 gap-1">{stages.map((stage,n)=>{const Icon=stage.icon;return <li key={stage.status} aria-current={n===index?'step':undefined} className={`text-center text-[11px] font-bold ${n<=index?'text-orange-700 dark:text-orange-300':'text-slate-500'}`}><span className={`w-9 h-9 mx-auto mb-2 rounded-full flex items-center justify-center ${n<=index?'bg-orange-100 dark:bg-orange-950':'bg-slate-100 dark:bg-slate-700'}`}><Icon className="w-4 h-4"/></span>{stage.label}</li>;})}</ol>}
-        {(order.status==='ready_for_pickup'||order.status==='preparing')&&<p className="text-[14px] text-slate-700 dark:text-slate-200">{descriptions[order.status]}</p>}
+        
         {Array.isArray(order.items)&&<p className="text-[14px] [overflow-wrap:anywhere] rounded-xl bg-slate-50 dark:bg-slate-900 p-3">{order.items.map(item=>`${item.quantity} × ${item.name}`).join(', ')}</p>}
         <p className="text-xs text-slate-600 dark:text-slate-300">Collect when ready. The shop confirms payment and collection.</p>
         {order.status==='ready_for_pickup'&&props.onReadyReminder&&<button type="button" disabled={error||refreshing} onClick={()=>props.onReadyReminder?.(order.id,'snooze')}
