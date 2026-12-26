@@ -197,9 +197,9 @@ export function SettingsScreen({
           </button>
           <div>
             <h1 className="le-customer-page-title text-slate-900 dark:text-white flex items-center gap-2">
-              App Settings
+              {signedIn ? "App Settings" : "Profile & settings"}
             </h1>
-            <p className="text-xs font-medium text-slate-600 dark:text-slate-300">Preferences and controls</p>
+            <p className="text-xs font-medium text-slate-600 dark:text-slate-300">Manage your preferences</p>
           </div>
         </div>
       </div>
