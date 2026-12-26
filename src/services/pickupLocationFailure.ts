@@ -18,6 +18,6 @@ export function pickupLocationFailure(code:unknown):{issue:string;notification:s
 /** No coordinates are displayed or substituted; only accuracy guidance. */
 export function pickupLocationQualityRecovery(position:GeolocationPosition):string{
  const accuracy=position?.coords?.accuracy;
- const detail=Number.isFinite(accuracy)&&accuracy>200?` Current accuracy is about ${Math.ceil(accuracy)} m; 200 m or better is needed.`:"";
+ const detail=Number.isFinite(accuracy)&&accuracy>500?` Current accuracy is about ${Math.ceil(accuracy)} m; 500 m or better is needed, and we must be sure you are within 4 km.`:"";
  return "Location is not accurate or recent enough."+detail+" On your phone, allow precise location in device and browser settings. Move outside or near a window, then check again. You can still browse.";
 }

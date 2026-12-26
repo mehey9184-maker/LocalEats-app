@@ -30,7 +30,7 @@ test('location quality rejects expired, future, missing, out-of-range and imprec
   {...base,timestamp:now-PICKUP_LOCATION_MAX_AGE_MS},
   {...base,timestamp:now+1},
   {...base,timestamp:undefined},
-  {...base,coords:{...base.coords,accuracy:500}},
+  {...base,coords:{...base.coords,accuracy:501}},
   {...base,coords:{...base.coords,accuracy:undefined}},
   {...base,coords:{...base.coords,accuracy:-1}},
   {...base,coords:{...base.coords,latitude:120}},

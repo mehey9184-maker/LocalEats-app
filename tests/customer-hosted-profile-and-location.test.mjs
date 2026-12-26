@@ -87,8 +87,12 @@ test("production profile write-off has no hidden SPA fetch, Firestore mirror or 
 
 test("location timeout requires genuine device/browser position; no competing five-second override",()=>{
   const app=readFileSync("src/App.tsx","utf8");
-  assert.match(app,/getCurrentPosition\(/);
-  assert.match(app,/timeout: 25000/);
+  const acquisition=readFileSync("src/services/pickupLocationAcquisition.ts","utf8");
+  assert.match(app,/acquirePickupLocation\(navigator.geolocation/);
+  assert.match(acquisition,/geo.getCurrentPosition\(/);
+  assert.match(acquisition,/enableHighAccuracy:true,maximumAge:0/);
+  assert.match(acquisition,/deadlineMs:20_000,refineMs:8_000/);
+  assert.match(acquisition,/geo.clearWatch\(/);
   assert.doesNotMatch(app,/timeout: 5000, enableHighAccuracy: false, maximumAge: 300000/);
   assert.match(app,/pickupLocationFailure\(error.code\)/);
   assert.match(readFileSync("src/services/pickupLocationFailure.ts","utf8"),/Location timed out\. Enable location, then check again/);

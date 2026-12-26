@@ -55,6 +55,10 @@ try {
   await waitForCard();
   assert.equal(await page.evaluate(()=>window.__fixtureLocationChecks),0,'Do not invoke GPS for denied first-time browsing');
   await page.getByRole('button',{name:'Check again',exact:true}).click();
+  await page.getByText('Check pickup location',{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>window.__fixtureLocationChecks),0,'Consent explanation precedes device permission');
+  await page.getByRole('button',{name:'Check location',exact:true}).last().click();
+  await page.waitForFunction(()=>window.__fixtureLocationChecks===1);
   assert.equal(await page.evaluate(()=>window.__fixtureLocationChecks),1);
   await waitForCard();
   assert.equal(await page.getByText('Shops unavailable',{exact:true}).count(),0);

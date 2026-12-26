@@ -25,8 +25,17 @@ try{
    navigator.geolocation.getCurrentPosition=(ok,fail)=>{
     window.__gpsCalls++;
     if(mode==='denied')return fail({code:1,PERMISSION_DENIED:1,TIMEOUT:3,message:'Denied in isolated fixture'});
-    ok({coords:{latitude:mode==='far'?-26.10:-26.011,longitude:28.18,accuracy:mode==='imprecise'?500:20},timestamp:mode==='stale'?Date.now()-180000:Date.now()});
+    ok({coords:{latitude:mode==='far'?-26.10:-26.011,longitude:28.18,accuracy:mode==='imprecise'?501:mode==='moderate'?292:20},timestamp:mode==='stale'?Date.now()-180000:Date.now()});
    };
+   // Never call a real location provider in the isolated browser. The
+   // bounded helper's timing, refinement and cleanup are tested separately.
+   navigator.geolocation.watchPosition=(ok,fail)=>{
+    window.__lateGPS=()=>ok({coords:{latitude:-26.011,longitude:28.18,accuracy:50},timestamp:Date.now()});
+    if(mode==="moderate")window.__finishModerate=()=>fail({code:2,message:"No refined fixture fix"});
+    else fail({code:2,message:"No refined fixture fix"});
+    return 42;
+   };
+   navigator.geolocation.clearWatch=()=>{};
   });
   const shop={id:'fixture-shop',name:'Example Kitchen',location:'Example street',lat:-26.01,lng:28.18,category:'Kota',is_active:true,menu_revision:1};
   const menu=[{id:'fixture-food',shop_id:shop.id,name:'Example Kota',price:25,is_available:true,category:'Kota'},{id:'fixture-food-2',shop_id:shop.id,name:'Example sold out',price:30,is_available:false,category:'Kota'}];
@@ -84,6 +93,23 @@ try{
    await recovery.waitFor();
    await page.getByText('Check pickup location',{exact:true}).waitFor({state:'hidden'});
   }
+  // A 292 m fix is useful well inside the boundary. The progress popup
+  // can be cancelled, and a late provider callback cannot unlock the item.
+  await page.evaluate(()=>window.__gpsMode('moderate'));
+  await recovery.click();await page.getByText('Check pickup location',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Check location',exact:true}).last().click();
+  const locationProgress=page.getByRole('dialog',{name:'Finding your pickup location'});
+  await locationProgress.waitFor();await page.getByText(/292 m accuracy/).waitFor();
+  await page.screenshot({path:shots+'/locating-'+width+'.png',fullPage:false});
+  await locationProgress.getByRole('button',{name:'Cancel and keep browsing'}).click();
+  await page.evaluate(()=>window.__lateGPS());await recovery.waitFor();
+  assert.equal(await page.getByRole('button',{name:'Add',exact:true}).count(),0);
+  await recovery.click();await page.getByText('Check pickup location',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Check location',exact:true}).last().click();
+  await locationProgress.waitFor();await page.getByText(/292 m accuracy/).waitFor();
+  await page.evaluate(()=>window.__finishModerate());
+  await page.getByRole('button',{name:'Add',exact:true}).waitFor();
+  await page.evaluate(()=>window.__gpsMode('denied',true));await recovery.waitFor();
   await page.evaluate(()=>window.__gpsMode('far'));
   await recovery.click();await page.getByText('Check pickup location',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Check location',exact:true}).last().click();

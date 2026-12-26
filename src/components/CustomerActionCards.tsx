@@ -30,12 +30,12 @@ function ActionCard({title,description,icon:Icon,tone,tag,primary,secondary,comp
   </div>
  </section>;
 }
-export function isLocationRecoveryMessage(value:string|null|undefined){return !!value&&/^Location (access denied|timed out|is unavailable|is not accurate|expired)/i.test(value);}
+export function isLocationRecoveryMessage(value:string|null|undefined){return !!value&&/^Location (access denied|timed out|is unavailable|is not accurate|expired|check stopped)/i.test(value);}
 export function LocationActionCard({onCheck,issue,checking=false}:{onCheck:()=>void;issue?:string|null;checking?:boolean}){
  const denied=!!issue&&/^Location access denied/i.test(issue);
  const timedOut=!!issue&&/^Location timed out/i.test(issue);
  const unavailable=!!issue&&/^Location is unavailable/i.test(issue);
- const qualityIssue=!!issue&&/^Location (is not accurate|expired)/i.test(issue);
+ const qualityIssue=!!issue&&/^Location (is not accurate|expired|check stopped)/i.test(issue);
  return <ActionCard title={denied?"Location blocked":timedOut?"Location timed out":unavailable?"Location unavailable":qualityIssue?"Check your location":"Location needed to order"} description={checking?"Finding an accurate location. Keep this page open.":denied?"Allow location for LocalEats in your browser and device settings, then check again. You can still browse.":timedOut?"Turn on device location, move near a window or outside, then retry. Browsing still works.":unavailable?issue:qualityIssue?issue:"Pickup within 4 km. Browse anytime."} icon={MapPin} tone="required" primary={{label:checking?"Checking location…":denied||timedOut||unavailable||qualityIssue?"Check again":"Check location",run:onCheck,disabled:checking}}/>;
 }
 export function OrderAlertActionCard({activeCount,permission,onEnable,onDismiss,registrationBusy=false}:{activeCount:number;permission:string;onEnable:()=>void;onDismiss:()=>void;registrationBusy?:boolean}){
