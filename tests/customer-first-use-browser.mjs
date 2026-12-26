@@ -80,8 +80,20 @@ try {
   await page.waitForFunction(()=>document.documentElement.classList.contains('dark'));
   assert.equal(await page.evaluate(()=>localStorage.getItem('dark_mode')),'true');
   await page.screenshot({path:shots+'/home-'+width+'.png',fullPage:true});
+  await page.locator('#nav-tab-explore').click();
+  await page.getByRole('button',{name:'Switch to List View'}).click();
+  await page.locator('[data-map-result-summary]').waitFor();
+  const mapLayout=await page.evaluate(()=>{
+   const filters=document.querySelector('[data-map-list-filters]').getBoundingClientRect();
+   const results=document.querySelector('[data-map-list-results]').getBoundingClientRect();
+   const summary=document.querySelector('[data-map-result-summary]').getBoundingClientRect();
+   return {filtersBottom:filters.bottom,resultsTop:results.top,summaryTop:summary.top,summaryRight:summary.right,viewport:innerWidth};
+  });
+  assert.ok(mapLayout.filtersBottom<=mapLayout.resultsTop+1&&mapLayout.summaryTop>=mapLayout.filtersBottom-1&&mapLayout.summaryRight<=mapLayout.viewport+1,JSON.stringify(mapLayout));
+  await page.screenshot({path:shots+'/map-list-'+width+'.png',fullPage:false});
   await page.locator('#nav-tab-profile').click();
   await page.getByText('Browsing as guest',{exact:true}).waitFor();
+  await page.getByRole('heading',{name:'Profile & settings',exact:true}).waitFor();
   assert.equal(await page.getByText('Abandoned Example',{exact:true}).count(),0);
   assert.equal(await page.getByText('Log Out',{exact:true}).count(),0);
   const dark=page.getByRole('switch',{name:'Dark Mode'});
