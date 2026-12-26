@@ -3,6 +3,7 @@ import {readPickupWithDeadline} from "./pickupRead";
 import {pickupQuoteAmounts} from "./pickupSummary";
 import {auth} from "../lib/firebase";
 import {createPickupApi} from "../pickup/client";
+import {verifiedPickupPaymentMethods} from "./pickupPaymentPolicy";
 import {mapPickupShop, isUnlocatedPickupListing, pickupCartIntent, requireRealLocation, blockPickupSubmission, pickupDistanceKm} from "./pickupMapping";
 import {createNearbyCatalogReader, type NearbyCatalog} from "./nearbyCatalogCache";
 import {createApprovedShopReadCache} from "./approvedShopReadCache";
@@ -100,7 +101,8 @@ export async function quotePickupCart(cart:CartItem[],location:{lat:number;lng:n
   if(!result.quote || !Number.isSafeInteger(result.quote.total_minor) || result.quote.total_minor<0)
     throw new Error("The service did not confirm an authoritative quote.");
   pickupQuoteAmounts(result.quote);
-  return {intent,quote:result.quote};
+  const methods=verifiedPickupPaymentMethods(result.quote.payment_methods);
+  return {intent,quote:{...result.quote,payment_methods:methods,can_submit:result.quote.can_submit===true&&methods.some(choice=>choice===intent.payment_method)}};
 }
 export {blockPickupSubmission};
 
@@ -131,7 +133,7 @@ export async function resolvePickupCreateRecovery(state:ServerRecoveryState,acti
 }
 export async function submitPickupQuote(review:Awaited<ReturnType<typeof quotePickupCart>>|null) {
  if(!pickupOrderingEnabled())blockPickupSubmission();
- if(review && review.quote.can_submit !== true)throw new Error("Pickup ordering is not available for this quote.");
+ if(review && (review.quote.can_submit !== true || !verifiedPickupPaymentMethods(review.quote.payment_methods).some(choice=>choice===review.intent.payment_method)))throw new Error("Pickup ordering is not available for this quote.");
  const {uid,current}=capturePickupSession();
  if(!uid||!current())throw new Error("Sign in before submitting an order.");
  const key=`pickup-create:${uid}`;

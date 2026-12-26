@@ -25,7 +25,7 @@ globalThis.testRecoveryResolve=async({revision,key,action,order_id})=>{
 };
 const durable=new Map();globalThis.localStorage={getItem:k=>durable.get(k)??null,setItem:(k,v)=>durable.set(k,v),removeItem:k=>durable.delete(k)};
 const store=new Map();globalThis.sessionStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
-const review={intent:{idempotency_key:'12345678-1234-4123-8123-123456789abc',shop_id:'fixture-shop',payment_method:'cash'},quote:{can_submit:true,total_minor:2500,pricing_fingerprint:'a'.repeat(64)}};
+const review={intent:{idempotency_key:'12345678-1234-4123-8123-123456789abc',shop_id:'fixture-shop',payment_method:'cash'},quote:{can_submit:true,payment_methods:["cash","card_machine"],total_minor:2500,pricing_fingerprint:'a'.repeat(64)}};
 test('default-off activation cannot send or fabricate an order',async()=>{
  store.clear();durable.clear();ledger.clear();globalThis.testRecoveryState=null;globalThis.testPickupUid='fixture-customer';let calls=0;globalThis.testPickupCreate=()=>{calls++;};const api=await service('false');await assert.rejects(()=>api.submitPickupQuote(review),/not enabled/);assert.equal(calls,0);assert.equal(store.size,0);
 });

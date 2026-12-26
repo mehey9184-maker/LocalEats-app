@@ -12,8 +12,11 @@ test("first-customer checkout offers only pickup and physical pay-at-shop choice
   assert.match(checkout,/return <PickupCheckoutSheet/);
   assert.match(sheet,/Pickup details/);
   assert.match(sheet,/Pay at the shop/);
-  assert.match(sheet,/p.onPayment\("cash"\)/);
-  assert.match(sheet,/p.onPayment\("card_machine"\)/);
+  assert.match(sheet,/methodPolicy.map\(method=>/);
+  assert.match(sheet,/p.onPayment\(method\)/);
+  const policy=readFileSync(new URL("../src/services/pickupPaymentPolicy.ts",import.meta.url),"utf8");
+  assert.match(policy,/\["cash","card_machine"\] as const/);
+  assert.match(sheet,/verifiedPickupPaymentMethods\(p.paymentMethods\)/);
   assert.doesNotMatch(checkout+sheet,/Pay & Swipe Card on Arrival|Bicycle Courier|setDeliveryType|100% Free|cardCvv/);
   assert.match(sheet,/Total to pay at shop/);
 });

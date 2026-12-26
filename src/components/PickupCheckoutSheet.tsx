@@ -2,9 +2,10 @@ import type {ServerRecoveryState} from "../services/pickupCreateRecovery";
 import React,{useEffect,useId,useRef,useState} from "react";
 import {ArrowLeft,ArrowRight,CheckCircle2,Loader2,MapPin,X} from "lucide-react";
 import type {PickupQuote} from "../pickup/client";
+import {verifiedPickupPaymentMethods,type PickupPaymentMethod} from "../services/pickupPaymentPolicy";
 type Props={
  recoveryOnly?:boolean; stage:"details"|"review"; busy:boolean; quoteChecking?:boolean; progress:string; shopName:string; address?:string; count:number; estimate:number;
- name:string; phone:string; payment:"cash"|"card_machine"; cashDisabled:boolean; errors:Record<string,string>;
+ name:string; phone:string; payment:"cash"|"card_machine"; cashDisabled:boolean; paymentMethods?:PickupPaymentMethod[]|null; errors:Record<string,string>;
  nameRef:React.RefObject<HTMLInputElement|null>; phoneRef:React.RefObject<HTMLInputElement|null>;
  onName:(value:string)=>void; onPhone:(value:string)=>void; onPayment:(value:"cash"|"card_machine")=>void;
  onClose:()=>void; onReview:()=>void; onEdit:()=>void; onPlace:()=>void; onRetryQuote:()=>void; onStopQuote:()=>void; onRetryPrevious:()=>void;
@@ -24,6 +25,14 @@ export function PickupCheckoutSheet(p:Props){
  useEffect(()=>setConfirmDiscard(false),[p.recovery?.revision,p.recovery?.key]);
  const discard=()=>{if(confirmDiscard)p.onResolveRecovery?.("discard");else setConfirmDiscard(true);};
  const success=p.confirmedPickup;
+ const methodPolicy=verifiedPickupPaymentMethods(p.paymentMethods);
+ const policyKnown=p.paymentMethods!=null;
+ const selectedAvailable=methodPolicy.includes(p.payment);
+ const paymentChoices=<fieldset className="space-y-2"><legend className="font-semibold text-sm mb-2">Pay at the shop</legend>
+  {methodPolicy.length>0?<div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">{methodPolicy.map(method=>
+   <label key={method} className={"flex min-h-12 items-center gap-2 rounded-xl border px-3 text-sm font-medium "+(p.payment===method?"border-orange-600 bg-orange-50 dark:bg-orange-950/30":"border-slate-200 dark:border-slate-700")}><input type="radio" name="pickup-sheet-payment" checked={p.payment===method} disabled={p.busy} onChange={()=>p.onPayment(method)} className="size-5 accent-orange-600"/>{method==="cash"?"Cash":"Physical card machine"}</label>)}</div>:null}
+  {!policyKnown?<p className="text-xs text-slate-600 dark:text-slate-300">Payment availability is checked when you review your order.</p>:methodPolicy.length===0?<p role="alert" className="text-sm text-orange-800 dark:text-orange-300">This shop has not confirmed its payment methods. Check again later.</p>:!selectedAvailable?<p role="alert" className="text-sm text-orange-800 dark:text-orange-300">Choose an available payment method, then check the price again.</p>:<p className="text-xs text-slate-600 dark:text-slate-300">Payment availability is checked again before your order is sent.</p>}
+ </fieldset>;
  const step = success ? 4 : p.stage === "review" ? 3 : 2;
  const progressBar=<div className="le-polish-progress mt-3" role="progressbar" aria-label="Order progress" aria-valuemin={0} aria-valuemax={4} aria-valuenow={step} aria-valuetext={step===4?"Order sent":`Step ${step} of 4`}>
    <div className="flex gap-1.5" aria-hidden="true">{[1,2,3,4].map(n=><span key={n} className={"le-progress-segment "+(n<=step?"le-step-filled":"")}/>)}</div>
@@ -64,16 +73,13 @@ export function PickupCheckoutSheet(p:Props){
         <label className="block text-sm font-semibold">Pickup name<input ref={p.nameRef} value={p.name} onChange={e=>p.onName(e.target.value)} aria-invalid={!!p.errors.name} aria-describedby={p.errors.name?"pickup-name-error":undefined} className={field+" mt-1"+(p.errors.name?" field-attention":"")} autoComplete="name"/>{p.errors.name&&<span id="pickup-name-error" role="alert" className="text-xs text-red-700 dark:text-red-300">{p.errors.name}</span>}</label>
         <label className="block text-sm font-semibold">Mobile number<input ref={p.phoneRef} type="tel" value={p.phone} onChange={e=>p.onPhone(e.target.value)} aria-invalid={!!p.errors.phone} aria-describedby={p.errors.phone?"pickup-phone-error":undefined} className={field+" mt-1"+(p.errors.phone?" field-attention":"")} autoComplete="tel" inputMode="tel"/>{p.errors.phone&&<span id="pickup-phone-error" role="alert" className="text-xs text-red-700 dark:text-red-300">{p.errors.phone}</span>}</label>
        </div>
-       <fieldset className="space-y-2"><legend className="font-semibold text-sm mb-2">Pay at the shop</legend>
-       <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
-        <label className={"flex min-h-12 items-center gap-2 rounded-xl border px-3 text-sm font-medium "+(p.payment==="cash"?"border-orange-600 bg-orange-50 dark:bg-orange-950/30":"border-slate-200 dark:border-slate-700")}><input type="radio" name="pickup-sheet-payment" checked={p.payment==="cash"} disabled={p.cashDisabled} onChange={()=>p.onPayment("cash")} className="size-5 accent-orange-600"/>Cash</label>
-        <label className={"flex min-h-12 items-center gap-2 rounded-xl border px-3 text-sm font-medium "+(p.payment==="card_machine"?"border-orange-600 bg-orange-50 dark:bg-orange-950/30":"border-slate-200 dark:border-slate-700")}><input type="radio" name="pickup-sheet-payment" checked={p.payment==="card_machine"} onChange={()=>p.onPayment("card_machine")} className="size-5 accent-orange-600"/>Physical card machine</label>
-       </div><p className="text-xs text-slate-600 dark:text-slate-300">Payment availability is checked when you review your order.</p></fieldset>
+       {paymentChoices}
      </>:<>
-       <div className="flex justify-between items-center gap-2 text-sm"><span className="text-slate-600 dark:text-slate-300">{p.name} · {p.phone} · {p.payment==="cash"?"Cash":"Physical card machine"} at shop</span><button type="button" disabled={p.busy} onClick={p.onEdit} className="font-semibold text-orange-700 dark:text-orange-300 hover:underline min-h-11">Edit</button></div>
+       <div className="flex justify-between items-center gap-2 text-sm"><span className="text-slate-600 dark:text-slate-300">{p.name} · {p.phone}</span><button type="button" disabled={p.busy} onClick={p.onEdit} className="font-semibold text-orange-700 dark:text-orange-300 hover:underline min-h-11">Edit</button></div>
+       {paymentChoices}
        {p.quote&&<section className="space-y-2"><h3 className="font-semibold">Your meal</h3><ul className="divide-y divide-slate-200 dark:divide-slate-700">{p.quote.lines.map(line=><li key={line.menu_item_id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 py-2 text-sm"><span className="min-w-0 [overflow-wrap:anywhere]">{line.quantity} × {line.name}{p.reviewNotes?.find(note=>note.id===line.menu_item_id)?.notes&&<span className="block text-xs text-slate-600 dark:text-slate-300">Your instructions: {p.reviewNotes.find(note=>note.id===line.menu_item_id)?.notes}</span>}</span><span className="font-semibold text-right tabular-nums [overflow-wrap:anywhere]">{money(line.line_minor/100)}</span></li>)}</ul><div className="flex justify-between gap-2 text-sm text-slate-600 dark:text-slate-300"><span>Pickup &amp; service fees</span><span>{money((p.quote.service_fee_minor+(p.quote.delivery_fee_minor??0))/100)}</span></div>{(p.quote.discount_minor??0)>0&&<p className="flex justify-between gap-2 text-sm text-slate-600 dark:text-slate-300"><span>Discount</span><span>−{money((p.quote.discount_minor??0)/100)}</span></p>}<p className="pt-2 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2 font-bold"><span>Total to pay at shop</span><span className="text-xl tabular-nums">{money(p.quote.total_minor/100)}</span></p></section>}
        {!p.quote&&p.busy&&<div className="py-5 text-center text-sm"><Loader2 aria-hidden="true" className="size-7 mx-auto mb-2 animate-spin motion-reduce:animate-none text-orange-600"/><p role="status">{p.progress}</p>{p.quoteChecking&&<button type="button" className={secondary} onClick={p.onStopQuote}>Stop checking price</button>}</div>}
-       {p.quote&&p.enabled&&!p.canSubmit&&<p role="alert" className="text-sm text-orange-800 dark:text-orange-300">Pickup unavailable. Retry later or choose another shop.</p>}
+       {p.quote&&p.enabled&&!p.canSubmit&&selectedAvailable&&<p role="alert" className="text-sm text-orange-800 dark:text-orange-300">Pickup unavailable. Retry later or choose another shop.</p>}
        {p.canSubmit&&<p className="text-sm text-slate-600 dark:text-slate-300">Wait for confirmation. Pay at pickup.</p>}
      </>}
      </>}
@@ -93,7 +99,8 @@ export function PickupCheckoutSheet(p:Props){
      p.staleLocalDraft?<button type="button" disabled={p.busy} className={primary} onClick={p.onClearStaleDraft}>Clear saved draft</button>:
      p.unresolved&&p.enabled?<button type="button" disabled={p.busy||!p.online} className={primary} onClick={p.onRetryPrevious}>{p.busy?p.progress:"Retry previous order"}</button>:p.recoveryOnly?<button type="button" className={primary} onClick={p.onClose} disabled={p.busy}>Back to Orders</button>:p.stage==="details"?
     <button type="button" disabled={p.busy||p.shopMissing||!p.count||!p.online} onClick={p.onReview} className={primary}>{p.enabled?"Review order":"Check pickup price"} <ArrowRight className="size-4" aria-hidden="true"/></button>:
-    <button type="button" disabled={p.busy||!p.online||(!!p.quote&&!p.canSubmit)} onClick={p.quote?p.onPlace:p.onRetryQuote} className={primary}>{p.busy?<><Loader2 aria-hidden="true" className="size-5 animate-spin motion-reduce:animate-none"/>{p.progress}</>:p.quote?p.canSubmit?"Place order · "+money(p.quote.total_minor/100):p.enabled?"Ordering unavailable":"Price checked · ordering paused":"Check pickup price"}</button>}
+    <button type="button" disabled={p.busy||!p.online||(!!p.quote&&!p.canSubmit)} onClick={p.quote?p.onPlace:p.onRetryQuote} className={primary}>{p.busy?<><Loader2 aria-hidden="true" className="size-5 animate-spin motion-reduce:animate-none"/>{p.progress}</>:p.quote?p.canSubmit?"Place order · "+money(p.quote.total_minor/100):p.enabled?selectedAvailable?"Ordering unavailable":"Choose payment method":"Price checked · ordering paused":"Check pickup price"}</button>}
+    {!p.recoveryOnly&&p.stage==="review"&&p.quote&&!p.canSubmit&&!p.busy&&p.online&&!p.unresolved&&!p.manualRecovery&&(!p.recovery||p.recovery.phase==="clear")&&<button type="button" onClick={p.onRetryQuote} className={secondary+" w-full"}>Check payment methods again</button>}
     {confirmDiscard&&<p role="alert" className="text-sm text-orange-800 dark:text-orange-300">Discard applies only if the request has not been sent. If it was sent, check Orders instead.</p>}
     {p.recovery?.phase==="committed"&&p.onOpenOrders&&<button type="button" disabled={p.busy} className={secondary+" w-full"} onClick={p.onOpenOrders}>View Orders</button>}
     {p.recovery?.phase==="reserved"&&p.unresolved&&<button type="button" disabled={p.busy||!p.online} className={secondary+" w-full"} onClick={discard}>{confirmDiscard?"Confirm discard":"Discard reserved request"}</button>}

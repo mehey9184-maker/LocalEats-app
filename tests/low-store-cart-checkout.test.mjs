@@ -39,3 +39,16 @@ test("only a running quote displays the stop price check action",()=>{
  assert.doesNotMatch(recovering,/Stop checking price/);
  assert.match(read("src/screens/CheckoutScreen.tsx"),/quoteChecking=\{checkoutWork === "quote"\}/);
 });
+test("checkout only offers verified shop payment options, never silently selects card",()=>{
+ const details=options=>renderToStaticMarkup(React.createElement(PickupCheckoutSheet,{...props,stage:"details",busy:false,paymentMethods:options}));
+ assert.doesNotMatch(details(null),/name="pickup-sheet-payment"/);
+ assert.doesNotMatch(details([]),/name="pickup-sheet-payment"/);
+ assert.match(details(["cash"]),/>Cash</);
+ assert.doesNotMatch(details(["cash"]),/Physical card machine/);
+ const cardOnly=details(["card_machine"]);
+ assert.match(cardOnly,/Physical card machine/);assert.doesNotMatch(cardOnly,/>Cash</);
+ assert.doesNotMatch(cardOnly,/checked=""/);
+ const review=renderToStaticMarkup(React.createElement(PickupCheckoutSheet,{...props,busy:false,paymentMethods:["card_machine"],quote:{lines:[],total_minor:2500,can_submit:false,payment_methods:["card_machine"]}}));
+ assert.match(review,/Choose an available payment method/);
+ assert.doesNotMatch(review,/Place order/);
+});

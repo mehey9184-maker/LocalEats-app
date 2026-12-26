@@ -17,7 +17,8 @@ export class PickupApiError extends Error {
  status:number; code:string; contractRejection:boolean;
  constructor(status:number,code:string,message:string,contractRejection=false) {super(message);this.status=status;this.code=code;this.contractRejection=contractRejection;}
 }
-export type PickupQuote={can_submit?:boolean;lines:{menu_item_id:string;name:string;quantity:number;unit_minor:number;line_minor:number}[];total_minor:number;service_fee_minor:number;delivery_fee_minor?:number;discount_minor?:number;tip_minor?:number;subtotal_minor:number;pricing_fingerprint:string};
+import type {PickupPaymentMethod} from "../services/pickupPaymentPolicy";
+export type PickupQuote={can_submit?:boolean;payment_methods?:PickupPaymentMethod[];lines:{menu_item_id:string;name:string;quantity:number;unit_minor:number;line_minor:number}[];total_minor:number;service_fee_minor:number;delivery_fee_minor?:number;discount_minor?:number;tip_minor?:number;subtotal_minor:number;pricing_fingerprint:string};
 type ApiResponse=PickupOrderDetail & {success?:boolean;code?:string;error?:string;replayed?:boolean;orders?:PickupOrder[];
  shops?:{id:string;name:string;location:string;distance_km?:number;lat?:number;lng?:number;latitude?:number;longitude?:number;is_active?:boolean}[];
  menu_items?:{id:string;name:string;price:number;is_available:boolean}[];quote?:PickupQuote;

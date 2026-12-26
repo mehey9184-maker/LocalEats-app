@@ -68,6 +68,9 @@ export function CheckoutScreen({
     checkoutWork === "retry" ? "Retrying pickup submission…" : "";
   const [pickupQuote,setPickupQuote]=useState<Awaited<ReturnType<typeof quotePickupCart>>|null>(null);
   const [pickupQuoteError,setPickupQuoteError]=useState("");
+  // Only display a last verified policy for this account and shop. A fresh quote
+  // and a server check are still required for every new order.
+  const [paymentPolicy,setPaymentPolicy]=useState<{shopId:string;uid:string;methods:("cash"|"card_machine")[]}|null>(null);
   const [serverRecovery,setServerRecovery]=useState<ServerRecoveryState|null>(null);
   const [recoveryChecking,setRecoveryChecking]=useState(false);
   const recoveryRevision=useRef(0);
@@ -178,6 +181,8 @@ export function CheckoutScreen({
 
   const primaryShopId = cart.length > 0 ? cart[0].shopId : shops[0]?.id || "";
   const primaryShop = shops.find((s) => s.id === primaryShopId);
+  const paymentMethods=isOnline&&paymentPolicy?.shopId===primaryShopId&&paymentPolicy.uid===session?.user?.id?paymentPolicy.methods:null;
+  useLayoutEffect(()=>{setPaymentPolicy(null);},[primaryShopId,session?.user?.id,isOnline]);
 
   // Local prices are only estimates. A verified quote supplies the authoritative total.
   const subtotal = cart.reduce((sum, item) => {
@@ -223,8 +228,10 @@ export function CheckoutScreen({
       ]);
       if (quoteRevision.current !== revision) return;
       setPickupQuote(result);
+      setPaymentPolicy({shopId:primaryShopId,uid:session.user.id,methods:result.quote.payment_methods??[]});
       } catch (error) {
       if (quoteRevision.current === revision) {
+        setPaymentPolicy(null);
         setPickupQuoteError(error instanceof Error ? error.message : "Quote unavailable. No order was created.");
       }
     } finally {
@@ -267,6 +274,7 @@ export function CheckoutScreen({
       setConfirmedPickup({id:verifiedOrder.id,shopName,title:"Order sent"});
       setCart(latest=>current() && pickupCartMatchesIntent(latest,submittedIntent)?[]:latest);
     } catch (error) {
+      setPaymentPolicy(null);
       setPickupQuoteError(error instanceof Error ? error.message : "Submission remains unconfirmed.");
       void refreshRecovery();
     } finally {
@@ -276,7 +284,7 @@ export function CheckoutScreen({
   };
 
   const orderingEnabled = pickupOrderingEnabled();
-  const canSubmitPickup = orderingEnabled && !recoveryOnly && serverRecovery?.phase==="clear" && pickupQuote?.quote.can_submit === true;
+  const canSubmitPickup = orderingEnabled && !recoveryOnly && serverRecovery?.phase==="clear" && pickupQuote?.quote.can_submit === true && paymentMethods?.includes(paymentMethod) === true;
   const local=readLocalPickupRequest(session?.user?.id ?? "");
   let localKey:string|undefined;
   try{localKey=JSON.parse(local.stored??"null")?.idempotency_key;}catch{}
@@ -291,7 +299,7 @@ export function CheckoutScreen({
    quoteLock.current=true;setLoading("retry");setPickupQuoteError("");
    try{
     const state=await resolvePickupCreateRecovery(serverRecovery,action);
-    if(mounted.current){setServerRecovery(state);setPickupQuote(null);setCurrentStep(1);}
+    if(mounted.current){setServerRecovery(state);setPickupQuote(null);setPaymentPolicy(null);setCurrentStep(1);}
    }catch(error){if(mounted.current)setPickupQuoteError(error instanceof Error?error.message:"Order status could not be confirmed.");void refreshRecovery();}
    finally{quoteLock.current=false;setLoading(false);}
   };
@@ -300,7 +308,7 @@ export function CheckoutScreen({
     stage={currentStep===3?"review":"details"} busy={loading} quoteChecking={checkoutWork === "quote"} progress={checkoutProgress}
     shopName={primaryShop?.name||"Pickup shop"} address={primaryShop?.address}
     count={cart.reduce((sum,item)=>sum+item.quantity,0)} estimate={Number.isFinite(estimatedTotalAmount)?estimatedTotalAmount:0}
-    name={customerName} phone={customerPhone} payment={paymentMethod} cashDisabled={false}
+    name={customerName} phone={customerPhone} payment={paymentMethod} cashDisabled={false} paymentMethods={paymentMethods}
     errors={formErrors} nameRef={nameInputRef} phoneRef={phoneInputRef}
     onName={value=>{setCustomerName(value);setFormErrors(v=>({...v,name:""}));}}
     onPhone={value=>{setCustomerPhone(value);setFormErrors(v=>({...v,phone:""}));}}
