@@ -1,3 +1,4 @@
+import {pickupCheckoutErrorMessage} from "../services/pickupLocationFailure";
 import {pickupRecipientErrors} from "../services/pickupRecipient";
 import {pickupCartMatchesIntent} from "../services/pickupMapping";
 import {captureSubmittedUnits,readSubmittedUnits,saveSubmittedUnits,clearSubmittedUnits,removeSubmittedUnits,savedPickupRetrySummary} from "../services/pickupCartRules";
@@ -27,6 +28,7 @@ export function CheckoutScreen({
   showAlert,
   showConfirm,
   userLocation,
+  checkoutLocationIssue=null,
   runWithProcessing,
   setPreviousScreen,
   setCurrentScreen,
@@ -53,6 +55,7 @@ export function CheckoutScreen({
     cancelText?: string,
   ) => void;
   userLocation: { lat: number; lng: number } | null;
+  checkoutLocationIssue?:string|null;
   runWithProcessing: (
     action: () => Promise<any>,
     successCallback?: () => void,
@@ -213,7 +216,7 @@ export function CheckoutScreen({
       activeQuote.current?.abort();
     };
   }, [cart, customerName, customerPhone, paymentMethod,
-    userLocation?.lat, userLocation?.lng, session?.user?.id, primaryShop?.id]);
+    userLocation?.lat, userLocation?.lng, checkoutLocationIssue, session?.user?.id, primaryShop?.id]);
 
   const reviewPickupQuote = async () => {
     if(recoveryOnly)return;
@@ -229,6 +232,7 @@ export function CheckoutScreen({
     setPickupQuoteError("");
     try {
       if (!isOnline) throw new Error("Reconnect to check the pickup price. Your cart is saved.");
+      if (!userLocation&&checkoutLocationIssue) throw new Error(checkoutLocationIssue);
       if (!primaryShop) throw new Error("Reload shops to verify this cart’s pickup shop before reviewing a quote.");
       if (!session?.user?.id) throw new Error("Please sign in with your existing account to review a quote.");
       // The abort also releases checkout while an auth token is still being restored.
@@ -245,7 +249,7 @@ export function CheckoutScreen({
       } catch (error) {
       if (quoteRevision.current === revision) {
         setPaymentPolicy(null);
-        setPickupQuoteError(error instanceof Error ? error.message : "Quote unavailable. No order was created.");
+        setPickupQuoteError(pickupCheckoutErrorMessage(error,"Quote unavailable. No order was created."));
       }
     } finally {
       clearTimeout(timeout);
@@ -306,7 +310,7 @@ export function CheckoutScreen({
     } catch (error) {
       if(current()){
         setPaymentPolicy(null);
-        setPickupQuoteError(error instanceof Error ? error.message : "Submission remains unconfirmed.");
+        setPickupQuoteError(pickupCheckoutErrorMessage(error,"Submission remains unconfirmed."));
         if(isPickupPriceConflict(error)){
           setPickupQuoteError("");setLoading("price-change");
           const state=await refreshRecovery();
@@ -422,7 +426,7 @@ export function CheckoutScreen({
     onRetryQuote={()=>void reviewPickupQuote()}
     onStopQuote={()=>activeQuote.current?.abort(new Error("Price check stopped. Your cart is saved."))}
     onRetryPrevious={()=>void submitReviewedPickup(true)} quote={pickupQuote?.quote??null} reviewNotes={pickupQuote?.intent.items.map(item=>({id:item.menu_item_id,notes:item.notes??""}))}
-    error={pickupQuoteError} enabled={orderingEnabled} canSubmit={canSubmitPickup}
+    locationIssue={!userLocation?checkoutLocationIssue:null} error={pickupQuoteError} enabled={orderingEnabled} canSubmit={canSubmitPickup}
     priceConflict={activePriceConflict} onReviewUpdatedPrice={()=>void reviewUpdatedPrice()} updatedReview={updatedReview}
     retrySummary={hasUnresolvedPickup&&retrySummary?{...retrySummary,shopName:shops.find(shop=>shop.id===retrySummary.shopId)?.name}:null}
     unresolved={hasUnresolvedPickup} manualRecovery={manualRecovery} recovery={orderingEnabled?serverRecovery:null} recoveryChecking={recoveryChecking} legacyManual={legacyManual} staleLocalDraft={staleLocalDraft}
