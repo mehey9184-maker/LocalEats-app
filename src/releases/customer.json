@@ -1,6 +1,13 @@
 {
   "releases": [
     {
+      "version": "4.4.4",
+      "date": "2026-12-26",
+      "changes": [
+        "If a pickup price changes, compare the previous and updated totals and review the order again safely."
+      ]
+    },
+    {
       "version": "4.4.3",
       "date": "2026-12-26",
       "changes": [
