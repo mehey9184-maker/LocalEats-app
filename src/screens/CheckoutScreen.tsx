@@ -1,6 +1,9 @@
+import {pickupCheckoutErrorMessage} from "../services/pickupLocationFailure";
 import {pickupRecipientErrors} from "../services/pickupRecipient";
 import {pickupCartMatchesIntent} from "../services/pickupMapping";
 import {captureSubmittedUnits,readSubmittedUnits,saveSubmittedUnits,clearSubmittedUnits,removeSubmittedUnits,savedPickupRetrySummary} from "../services/pickupCartRules";
+import {isPickupPriceConflict,pickupPriceConflictRequest,resolvePickupPriceConflict,type PickupPriceConflictRequest} from "../services/pickupPriceConflict";
+import {readPickupWithDeadline} from "../services/pickupRead";
 import {pickupQuoteAmounts} from "../services/pickupSummary";
 import {quotePickupCart, capturePickupSession, pickupOrderingEnabled, submitPickupQuote, getPickupCreateRecovery, resolvePickupCreateRecovery} from "../services/customerPickup";
 import React, {useState, useEffect, useLayoutEffect, useRef, type Dispatch, type SetStateAction} from "react";
@@ -25,6 +28,7 @@ export function CheckoutScreen({
   showAlert,
   showConfirm,
   userLocation,
+  checkoutLocationIssue=null,
   runWithProcessing,
   setPreviousScreen,
   setCurrentScreen,
@@ -51,6 +55,7 @@ export function CheckoutScreen({
     cancelText?: string,
   ) => void;
   userLocation: { lat: number; lng: number } | null;
+  checkoutLocationIssue?:string|null;
   runWithProcessing: (
     action: () => Promise<any>,
     successCallback?: () => void,
@@ -62,13 +67,15 @@ export function CheckoutScreen({
   isOnline: boolean;
   triggerHaptic: (pattern?: number | number[]) => void;
 }) {
-  const [checkoutWork, setLoading] = useState<boolean | "quote" | "submit" | "retry">(false);
+  const [checkoutWork, setLoading] = useState<boolean | "quote" | "submit" | "retry" | "price-change">(false);
   const loading = Boolean(checkoutWork);
   const checkoutProgress = checkoutWork === "quote" ? "Checking pickup price…" :
     checkoutWork === "submit" ? "Placing pickup order…" :
-    checkoutWork === "retry" ? "Retrying pickup submission…" : "";
+    checkoutWork === "retry" ? "Retrying pickup submission…" : checkoutWork === "price-change" ? "Checking previous request and price…" : "";
   const [pickupQuote,setPickupQuote]=useState<Awaited<ReturnType<typeof quotePickupCart>>|null>(null);
   const [pickupQuoteError,setPickupQuoteError]=useState("");
+  const [priceConflict,setPriceConflict]=useState<(PickupPriceConflictRequest&{currentTotalMinor:number})|null>(null);
+  const [updatedReview,setUpdatedReview]=useState(false);
   // Only display a last verified policy for this account and shop. A fresh quote
   // and a server check are still required for every new order.
   const [paymentPolicy,setPaymentPolicy]=useState<{shopId:string;uid:string;methods:("cash"|"card_machine")[]}|null>(null);
@@ -77,13 +84,15 @@ export function CheckoutScreen({
   const recoveryRevision=useRef(0);
   const refreshRecovery=async(signal?:AbortSignal)=>{
    const revision=++recoveryRevision.current;
-   if(!pickupOrderingEnabled()||!session?.user?.id)return;
+   if(!pickupOrderingEnabled()||!session?.user?.id)return null;
    setRecoveryChecking(true);
    try{
     const state=await getPickupCreateRecovery(signal);
-    if(mounted.current&&revision===recoveryRevision.current)setServerRecovery(state);
+    if(mounted.current&&revision===recoveryRevision.current){setServerRecovery(state);return state;}
+    return null;
    }catch{
     if(mounted.current&&revision===recoveryRevision.current)setServerRecovery(null);
+    return null;
    }finally{if(mounted.current&&revision===recoveryRevision.current)setRecoveryChecking(false);}
   };
   const [confirmedPickup,setConfirmedPickup]=useState<{id:string;shopName:string;title:string}|null>(null);
@@ -201,12 +210,13 @@ export function CheckoutScreen({
   useLayoutEffect(() => {
     setPickupQuote(null);
     setPickupQuoteError("");
+    setUpdatedReview(false);
     return () => {
       quoteRevision.current += 1;
       activeQuote.current?.abort();
     };
   }, [cart, customerName, customerPhone, paymentMethod,
-    userLocation?.lat, userLocation?.lng, session?.user?.id, primaryShop?.id]);
+    userLocation?.lat, userLocation?.lng, checkoutLocationIssue, session?.user?.id, primaryShop?.id]);
 
   const reviewPickupQuote = async () => {
     if(recoveryOnly)return;
@@ -222,6 +232,7 @@ export function CheckoutScreen({
     setPickupQuoteError("");
     try {
       if (!isOnline) throw new Error("Reconnect to check the pickup price. Your cart is saved.");
+      if (!userLocation&&checkoutLocationIssue) throw new Error(checkoutLocationIssue);
       if (!primaryShop) throw new Error("Reload shops to verify this cart’s pickup shop before reviewing a quote.");
       if (!session?.user?.id) throw new Error("Please sign in with your existing account to review a quote.");
       // The abort also releases checkout while an auth token is still being restored.
@@ -238,7 +249,7 @@ export function CheckoutScreen({
       } catch (error) {
       if (quoteRevision.current === revision) {
         setPaymentPolicy(null);
-        setPickupQuoteError(error instanceof Error ? error.message : "Quote unavailable. No order was created.");
+        setPickupQuoteError(pickupCheckoutErrorMessage(error,"Quote unavailable. No order was created."));
       }
     } finally {
       clearTimeout(timeout);
@@ -246,6 +257,17 @@ export function CheckoutScreen({
       quoteLock.current = false;
       setLoading(false);
     }
+  };
+
+  const readConflictQuote=async(method:"cash"|"card_machine")=>{
+    const revision=quoteRevision.current;
+    const controller=new AbortController();activeQuote.current=controller;
+    try{
+      if(!isOnline||!primaryShop||!cart.length)throw Error("The current pickup price is unavailable. Your basket is saved.");
+      const result=await readPickupWithDeadline(signal=>quotePickupCart(cart,userLocation,customerName,customerPhone,method,signal),{signal:controller.signal,timeoutMs:15000});
+      if(quoteRevision.current!==revision||!mounted.current)throw Error("Your basket changed. Check its price again.");
+      return result;
+    }finally{if(activeQuote.current===controller)activeQuote.current=null;}
   };
 
   const submitReviewedPickup = async (retry: boolean) => {
@@ -259,7 +281,7 @@ export function CheckoutScreen({
     if(!current())return;
     quoteLock.current = true;
     setLoading(retry ? "retry" : "submit");
-    setPickupQuoteError("");
+    setPickupQuoteError("");setPriceConflict(null);
     try {
       // Snapshot the original request before submitPickupQuote removes its recovery key.
       // The server remains responsible for proving persistence and account/order identity.
@@ -286,9 +308,31 @@ export function CheckoutScreen({
       setCart(latest=>!current()?latest:submittedUnits.length?removeSubmittedUnits(latest,submittedUnits):
         latest.every(item=>!item.cartUnits)&&pickupCartMatchesIntent(latest,submittedIntent)?[]:latest);
     } catch (error) {
-      setPaymentPolicy(null);
-      setPickupQuoteError(error instanceof Error ? error.message : "Submission remains unconfirmed.");
-      void refreshRecovery();
+      if(current()){
+        setPaymentPolicy(null);
+        setPickupQuoteError(pickupCheckoutErrorMessage(error,"Submission remains unconfirmed."));
+        if(isPickupPriceConflict(error)){
+          setPickupQuoteError("");setLoading("price-change");
+          const state=await refreshRecovery();
+          let pending:unknown;
+          try{pending=JSON.parse(readLocalPickupRequest(capturedSession.uid!).stored??"null");}catch{}
+          const conflict=pickupPriceConflictRequest(error,pending,cart,state);
+          // Only compare the exact original basket; a changed/unavailable
+          // basket or uncertain ledger keeps the existing recovery screen.
+          if(conflict&&!recoveryOnly&&current()){
+            try{
+              const updated=await readConflictQuote(conflict.paymentMethod);
+              if(current()){
+                setPaymentMethod(conflict.paymentMethod);
+                setPriceConflict({...conflict,currentTotalMinor:updated.quote.total_minor});
+                setPickupQuoteError("");
+              }
+            }catch{
+              if(current())setPickupQuoteError("Pricing changed, but the latest total could not be checked. Your original request is kept.");
+            }
+          }else if(current())setPickupQuoteError("Pricing changed. Check your original request before reviewing a new price.");
+        }else void refreshRecovery();
+      }
     } finally {
       quoteLock.current = false;
       setLoading(false);
@@ -308,6 +352,50 @@ export function CheckoutScreen({
   const manualRecovery = orderingEnabled&&(legacyManual||!serverRecovery);
   const staleLocalDraft=orderingEnabled&&serverRecovery?.phase==="clear"&&!local.marker&&!!localKey;
   const canResolveRecovery=orderingEnabled&&!!serverRecovery?.key;
+  const activePriceConflict=priceConflict&&!recoveryOnly&&!recoveryChecking&&hasUnresolvedPickup&&
+    serverRecovery?.phase==="reserved"&&serverRecovery.key===priceConflict.key&&serverRecovery.revision===priceConflict.revision&&
+    paymentMethod===priceConflict.paymentMethod&&pickupCartMatchesIntent(cart,localPending)?priceConflict:null;
+
+  const reviewUpdatedPrice=async()=>{
+    if(!activePriceConflict||quoteLock.current||!isOnline)return;
+    const conflict=activePriceConflict,captured=capturePickupSession(),revision=quoteRevision.current;
+    const accountCurrent=()=>mounted.current&&captured.uid===session?.user?.id&&captured.current();
+    const current=()=>accountCurrent()&&quoteRevision.current===revision;
+    if(!current())return;
+    quoteLock.current=true;setLoading("price-change");setPickupQuoteError("");
+    // A stale, in-flight recovery read may not overwrite this guarded action.
+    recoveryRevision.current++;setRecoveryChecking(false);
+    try{
+      // The user's click explicitly authorizes retiring only this verified,
+      // still-uncommitted reservation. The server rechecks it under lock.
+      const result=await resolvePickupPriceConflict(conflict,{current,read:()=>getPickupCreateRecovery(),discard:state=>resolvePickupCreateRecovery(state,"discard")});
+      if(!current()){
+        if(accountCurrent()){setPriceConflict(null);void refreshRecovery();}
+        return;
+      }
+      recoveryRevision.current++;setRecoveryChecking(false);
+      if(result.state)setServerRecovery(result.state);
+      setPriceConflict(null);
+      if(result.kind!=="cleared"){
+        setPickupQuoteError("The previous request changed. Check its confirmed status before ordering again.");return;
+      }
+      // No submitted units are removed: this was an uncommitted request.
+      if(captured.uid)clearSubmittedUnits(captured.uid,conflict.key);
+      setPickupQuote(null);setPaymentPolicy(null);setCurrentStep(3);
+      const updated=await readConflictQuote(conflict.paymentMethod);
+      if(!current())return;
+      setPickupQuote(updated);
+      setPaymentPolicy({shopId:primaryShopId,uid:captured.uid!,methods:updated.quote.payment_methods??[]});
+      setUpdatedReview(true);
+    }catch(error){
+      if(accountCurrent()){
+        setPriceConflict(null);
+        setPickupQuoteError(error instanceof Error?error.message:"Previous request could not be verified. Check Orders before continuing.");
+        void refreshRecovery();
+      }
+    }finally{quoteLock.current=false;setLoading(false);}
+  };
+
   const resolveServerRecovery=async(action:"acknowledge"|"discard")=>{
    if(!serverRecovery||quoteLock.current||!canResolveRecovery)return;
    quoteLock.current=true;setLoading("retry");setPickupQuoteError("");
@@ -320,7 +408,7 @@ export function CheckoutScreen({
     }
     const state=await resolvePickupCreateRecovery(serverRecovery,action);
     if(captured.uid&&key)clearSubmittedUnits(captured.uid,key);
-    if(mounted.current){setServerRecovery(state);setPickupQuote(null);setPaymentPolicy(null);setCurrentStep(1);}
+    if(mounted.current){setServerRecovery(state);setPriceConflict(null);setPickupQuote(null);setPaymentPolicy(null);setCurrentStep(1);}
    }catch(error){if(mounted.current)setPickupQuoteError(error instanceof Error?error.message:"Order status could not be confirmed.");void refreshRecovery();}
    finally{quoteLock.current=false;setLoading(false);}
   };
@@ -338,7 +426,8 @@ export function CheckoutScreen({
     onRetryQuote={()=>void reviewPickupQuote()}
     onStopQuote={()=>activeQuote.current?.abort(new Error("Price check stopped. Your cart is saved."))}
     onRetryPrevious={()=>void submitReviewedPickup(true)} quote={pickupQuote?.quote??null} reviewNotes={pickupQuote?.intent.items.map(item=>({id:item.menu_item_id,notes:item.notes??""}))}
-    error={pickupQuoteError} enabled={orderingEnabled} canSubmit={canSubmitPickup}
+    locationIssue={!userLocation?checkoutLocationIssue:null} error={pickupQuoteError} enabled={orderingEnabled} canSubmit={canSubmitPickup}
+    priceConflict={activePriceConflict} onReviewUpdatedPrice={()=>void reviewUpdatedPrice()} updatedReview={updatedReview}
     retrySummary={hasUnresolvedPickup&&retrySummary?{...retrySummary,shopName:shops.find(shop=>shop.id===retrySummary.shopId)?.name}:null}
     unresolved={hasUnresolvedPickup} manualRecovery={manualRecovery} recovery={orderingEnabled?serverRecovery:null} recoveryChecking={recoveryChecking} legacyManual={legacyManual} staleLocalDraft={staleLocalDraft}
     onCheckRecovery={()=>void refreshRecovery()} onResolveRecovery={action=>void resolveServerRecovery(action)}

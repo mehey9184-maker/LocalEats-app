@@ -34,3 +34,20 @@ export function applyPickupLocationUncertainty(shops:Shop[],location:FreshPickup
   return shop;
  });
 }
+
+/** Explain the existing checkout gate; do not derive permissions or authorize
+ * pickup here. The shop distance is already uncertainty-qualified. */
+export function pickupCheckoutLocationIssue({location,locationIssue,catalogCurrent,shop,now=Date.now()}:{
+ location:FreshPickupLocation|null;locationIssue:string|null;catalogCurrent:boolean;shop:Pick<Shop,"distance">|undefined;now?:number;
+}):string|null{
+ const saved=" Close checkout to check your location. Your basket is saved.";
+ if(!location)return (locationIssue||"Check your location before reviewing this pickup.")+saved;
+ if(pickupLocationExpiryDelay(location,now)===0)return "Location expired."+saved;
+ if(!catalogCurrent)return "We are verifying pickup availability for your location."+saved;
+ if(!shop)return null; // The verified catalog, not GPS, determines shop availability.
+ if(typeof shop.distance!=="number"||!Number.isFinite(shop.distance)||shop.distance<0)
+  return "We can’t confirm this shop is within 4 km."+saved;
+ if(shop.distance>PICKUP_ORDER_RADIUS_KM)
+  return "This shop is more than 4 km away. Move closer or choose a nearby shop. Your basket is saved.";
+ return null;
+}

@@ -34,7 +34,7 @@ import {nearbyCatalogKey} from "./services/nearbyCatalogCache";
 import {shopRatingLabel,shopRatingFacts,restaurantMetadata} from "./services/catalogFacts";
 import {normalizedRecentSearchTerms,readRecentSearchTerms,writeRecentSearchTerms} from "./services/recentSearchTerms";
 import {verifiedShopPoint,mapShopStatus} from "./services/mapShopFacts";
-import {readFreshPickupLocation,pickupLocationExpiryDelay,applyPickupLocationUncertainty,type FreshPickupLocation} from "./services/pickupLocationQuality";
+import {readFreshPickupLocation,pickupLocationExpiryDelay,applyPickupLocationUncertainty,pickupCheckoutLocationIssue,type FreshPickupLocation} from "./services/pickupLocationQuality";
 import {readPickupWithDeadline} from './services/pickupRead';
 import {shouldPollCustomerHistory,ACTIVE_HISTORY_MS} from "./services/historyPollingPolicy";
 /**
@@ -927,6 +927,7 @@ export default function App() {
   const selectedStore = visibleShops.find(shop => shop.id === selectedStoreId);
   const checkoutLocation=userLocation&&pickupLocationExpiryDelay(userLocation)>0&&visibleShops.some(shop=>shop.id===cart[0]?.shopId&&isWithinPickupArea(shop))
     ? {lat:userLocation.lat,lng:userLocation.lng} : null;
+  const checkoutLocationIssue=pickupCheckoutLocationIssue({location:userLocation,locationIssue,catalogCurrent:currentCatalogKey===displayedCatalogKeyRef.current,shop:visibleShops.find(shop=>shop.id===cart[0]?.shopId)});
   const [notificationFeed,setNotificationFeed] = useState<{uid:string;items:AppNotification[];loading:boolean;error:boolean} | null>(null);
   const notifications = useMemo(()=>notificationFeed?.uid === session?.user?.id ? notificationFeed?.items ?? [] : [],[notificationFeed,session?.user?.id]);
   const [notificationInbox] = useState(()=>createNotificationInbox({
@@ -3083,6 +3084,7 @@ export default function App() {
                       showAlert={showAlert}
                       showConfirm={showConfirm}
                       userLocation={checkoutLocation}
+                      checkoutLocationIssue={checkoutRecoveryOnly?null:checkoutLocationIssue}
                       runWithProcessing={runWithProcessing}
                       setPreviousScreen={setPreviousScreen}
                       setCurrentScreen={setCurrentScreen}
