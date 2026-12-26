@@ -1,4 +1,4 @@
-import {pickupLocationFailure} from "./services/pickupLocationFailure";
+import {pickupLocationFailure,pickupLocationQualityRecovery} from "./services/pickupLocationFailure";
 import {readCustomerAlertPreference,saveCustomerAlertPreference,customerAlertPreferenceKey,clearCustomerPushBinding} from "./services/customerAlertPreference";
 import {restorePickupCart,addPickupCartLine,changePickupCartLine} from "./services/pickupCartRules";
 import {readMenuCategoryOrder,storeDirectionsUrl,copyStoreAddress} from "./services/storefrontTools";
@@ -251,6 +251,7 @@ import {
   DEFAULT_MENU_IMAGE,
   DEFAULT_SHOP_LOGO,
   formatSAPhone,
+  editSAPhone,
   validateSAPhone,
   toDBPhone,
   safeLocalStorageGet,
@@ -1263,7 +1264,7 @@ export default function App() {
         const fresh=readFreshPickupLocation(position);
         if(!fresh){
           setUserLocation(null);
-          setLocationIssue("Location is not accurate or recent enough. Turn on precise location, then check again.");
+          setLocationIssue(pickupLocationQualityRecovery(position));
           return;
         }
         setLocationIssue(null);
@@ -4775,6 +4776,7 @@ function ProfileScreen({
   const [showOptionalAddress,setShowOptionalAddress]=useState(false);
   const [fullName, setFullName] = useState(userProfile.fullName || "");
   const [phone, setPhone] = useState(formatSAPhone(userProfile.phone || ""));
+  const [phoneEditError,setPhoneEditError]=useState<string|null>(null);
   const [address, setAddress] = useState(userProfile.address || "");
   const [city, setCity] = useState(userProfile.city || "Johannesburg");
   const [latitude, setLatitude] = useState<number | undefined>(
@@ -4830,6 +4832,7 @@ function ProfileScreen({
       return;
     }
 
+    if(phoneEditError){phoneRef.current?.focus();return;}
     if (phone.trim() && !validateSAPhone(phone)) {
       setFormErrors(prev=>({...prev,phone:"Use a valid South African number, such as 071 234 5678."}));
       phoneRef.current?.focus();
@@ -5016,7 +5019,7 @@ function ProfileScreen({
           <div className="space-y-2">
             <label htmlFor="profile-phone" className="text-sm font-semibold text-slate-800 dark:text-slate-200 ml-1 flex items-center justify-between">
               <span>Phone number</span>
-              <span className="text-xs font-medium text-slate-600 dark:text-slate-300">SA format (+27 / 07X)</span>
+              <span className="text-xs font-medium text-slate-600 dark:text-slate-300">0XXXXXXXXX or +27</span>
             </label>
             <div className="relative group">
               <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 group-focus-within:text-primary transition-colors" />
@@ -5027,8 +5030,9 @@ function ProfileScreen({
                 aria-invalid={!!formErrors.phone}
                 aria-describedby={formErrors.phone?"profile-phone-error":undefined}
                 autoComplete="tel"
+                inputMode="tel"
                 value={phone}
-                onChange={(e) => {setPhone(formatSAPhone(e.target.value));setFormErrors(prev=>({...prev,phone:undefined}));}}
+                onChange={(e) => {const edit=editSAPhone(phone,e.target.value);setPhone(edit.value);setPhoneEditError(edit.error);setFormErrors(prev=>({...prev,phone:edit.error??undefined}));}}
                 placeholder="071 234 5678"
                 disabled={isSaving}
                 className="w-full pl-12 pr-28 py-4 bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all font-mono disabled:opacity-50"
@@ -5047,7 +5051,7 @@ function ProfileScreen({
             </div>
             {formErrors.phone && <p id="profile-phone-error" role="alert" className="text-xs text-red-700 dark:text-red-300">{formErrors.phone}</p>}
             <p className="text-xs font-medium text-slate-600 dark:text-slate-300 ml-1">
-              Optional in your profile. Required when you place a pickup order.
+              10 digits starting with 0, or +27 followed by 9 digits. Optional until you order.
             </p>
           </div>
 

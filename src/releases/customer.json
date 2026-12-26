@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "4.4.1",
+      "date": "2026-12-26",
+      "changes": [
+        "Phone entry keeps the leading zero and rejects incorrect prefixes or extra digits.",
+        "Clearer location accuracy guidance and recovery steps when pickup location cannot be verified."
+      ]
+    },
+    {
       "version": "4.4.0",
       "date": "2026-12-25",
       "changes": [

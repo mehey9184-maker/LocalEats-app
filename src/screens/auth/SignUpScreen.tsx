@@ -3,7 +3,7 @@ import {motion, useReducedMotion} from "motion/react";
 import { ArrowRight, Check, Info, Mail, Smartphone, UserRound } from "lucide-react";
 import { SignupFlowHeader } from "../../components/SignupFlowHeader";
 import { supabase, APP_URL } from "../../lib/supabase";
-import { formatSAPhone, validateSAPhone } from "../../utils";
+import { formatSAPhone, validateSAPhone, editSAPhone } from "../../utils";
 
 export interface SignUpScreenProps {
  initialDetails?: {fullName:string;email:string;phone:string};
@@ -23,6 +23,7 @@ export function SignUpScreen({ onNext, onLogin, onBack, setNotification,initialD
  const [fullName,setFullName]=useState(initialDetails?.fullName??"");
  const [email,setEmail]=useState(initialDetails?.email??"");
  const [phone,setPhone]=useState(formatSAPhone(initialDetails?.phone??""));
+ const [phoneEditError,setPhoneEditError]=useState<string|null>(null);
  const [errors,setErrors]=useState<SignupErrors>({});
  const [googleBusy,setGoogleBusy]=useState(false);
  const reduceMotion=useReducedMotion();
@@ -34,7 +35,7 @@ export function SignUpScreen({ onNext, onLogin, onBack, setNotification,initialD
   const next:SignupErrors={};
   if(fullName.trim().length<2)next.fullName="Enter your full name";
   if(!validEmail(email))next.email="Enter a valid email address";
-  if(!validateSAPhone(phone))next.phone="Enter a valid South African phone number";
+  if(phoneEditError||!validateSAPhone(phone))next.phone=phoneEditError||"Enter a valid South African phone number";
   setErrors(next);
   if(Object.keys(next).length){
    (next.fullName?nameRef:next.email?emailRef:phoneRef).current?.focus();
@@ -97,9 +98,9 @@ export function SignUpScreen({ onNext, onLogin, onBack, setNotification,initialD
       <label htmlFor="signup-phone" className="text-xs font-extrabold text-slate-800 dark:text-slate-100">Phone number</label>
       <div className={fieldClass(Boolean(errors.phone))}>
        <Smartphone className="h-5 w-5 shrink-0 text-slate-500" aria-hidden="true" />
-       <input id="signup-phone" ref={phoneRef} value={phone} onChange={e=>{setPhone(formatSAPhone(e.target.value));setErrors(v=>({...v,phone:undefined}));}}
+       <input id="signup-phone" ref={phoneRef} value={phone} onChange={e=>{const edit=editSAPhone(phone,e.target.value);setPhone(edit.value);setPhoneEditError(edit.error);setErrors(v=>({...v,phone:edit.error??undefined}));}}
         onBlur={()=>{if(phone&&!validateSAPhone(phone))setErrors(v=>({...v,phone:"Enter a valid South African phone number"}));}}
-        placeholder="+27 71 234 5678" autoComplete="tel" inputMode="tel" type="tel"
+        placeholder="071 234 5678" autoComplete="tel" inputMode="tel" type="tel"
         aria-invalid={Boolean(errors.phone)} aria-describedby={errors.phone?"signup-phone-error":"signup-phone-help"}
         className="h-full min-w-0 flex-1 bg-transparent text-base text-slate-900 outline-none placeholder:text-slate-400 dark:text-white" />
        {validateSAPhone(phone)&&!errors.phone&&<Check className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />}

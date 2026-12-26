@@ -194,82 +194,37 @@ export const getShopStatus = (shop: {
   return { isOpen: true, message: 'Open Now' };
 };
 
-/**
- * Formats phone strings into South African standard display representations (+27 XX XXX XXXX).
- * Restricts maximum numeric sequence length cleanly.
- */
+/** Preserve the local leading zero or an explicitly entered +27 prefix. */
+const phoneDigits=(value:string)=>value.trim().replace(/[ ()-]/g,"");
+const saPhoneDraft=(value:string):boolean=>{
+ const digits=phoneDigits(value);
+ return value.length<=24 && /^(?:0[0-9]{0,9}|\+?27[0-9]{0,9}|\+?2|\+|)$/.test(digits);
+};
 export const formatSAPhone = (val: string): string => {
-  if (!val) return '';
-  
-  let cleaned = val.replace(/\D/g, '');
-  if (cleaned.startsWith('0')) {
-    cleaned = '27' + cleaned.substring(1);
-  }
-  
-  // Preserve excess digits so validation can reject the whole entered number.
-  if (cleaned.length === 0) return '';
-  if (cleaned.length <= 2) return '+' + cleaned;
-  if (cleaned.length <= 4) return `+${cleaned.substring(0, 2)} ${cleaned.substring(2)}`;
-  if (cleaned.length <= 7) return `+${cleaned.substring(0, 2)} ${cleaned.substring(2, 4)} ${cleaned.substring(4)}`;
-  
-  return `+${cleaned.substring(0, 2)} ${cleaned.substring(2, 4)} ${cleaned.substring(4, 7)} ${cleaned.substring(7)}`;
+ if(!val)return "";
+ if(!saPhoneDraft(val))return val; // Existing invalid values remain visibly invalid.
+ const digits=phoneDigits(val);
+ const international=digits.startsWith("+27")||digits.startsWith("27");
+ if(international){
+   const national=digits.replace(/^\+?27/,"");
+   return ["+27",national.slice(0,2),national.slice(2,5),national.slice(5)].filter(Boolean).join(" ");
+ }
+ return [digits.slice(0,3),digits.slice(3,6),digits.slice(6)].filter(Boolean).join(" ");
 };
-
-/**
- * Validates whether a dial string adheres strictly to South African cellular format (+27 XXXXXXXXX).
- */
-export const validateSAPhone = (phone: string): boolean => {
-  const cleaned = phone.replace(/\D/g, '');
-  return /^27[0-9]{9}$/.test(cleaned);
+export const editSAPhone = (previous:string,value:string):{value:string;error:string|null}=>{
+ if(saPhoneDraft(value))return {value:formatSAPhone(value),error:null};
+ const error="Use 10 digits starting with 0, or +27 followed by 9 digits. The invalid entry was not applied.";
+ // An invalid legacy record can always be corrected or removed; never turn
+ // an overlong paste into somebody else's valid 10-digit telephone.
+ if(!saPhoneDraft(previous)&&value.length<previous.length)return {value,error:"Correct the existing number or clear the field."};
+ return {value:previous,error};
 };
-
-/**
- * Sanitizes and formats phone numbers for database columns with SA phone check constraints (valid_sa_phone).
- * Converts "+27 71 234 5678" or "0712345678" into unspaced E.164 "+27712345678" or fallback "+27700000000".
- */
-export const toDBPhone = (val?: string | null): string | null => {
-  if (!val || typeof val !== 'string') return null;
-  const trimmed = val.trim();
-  if (!trimmed) return null;
-
-  const cleaned = trimmed.replace(/\D/g, '');
-
-  // Standard 10-digit SA phone starting with 0 (e.g. 0712345678)
-  if (/^0[0-9]{9}$/.test(cleaned)) {
-    return '+27' + cleaned.substring(1);
-  }
-
-  // 11-digit SA phone starting with 27 (e.g. 27712345678)
-  if (/^27[0-9]{9}$/.test(cleaned)) {
-    return '+' + cleaned;
-  }
-
-  // 9 digits without leading 0 or 27 (e.g. 712345678)
-  if (/^[0-9]{9}$/.test(cleaned)) {
-    return '+27' + cleaned;
-  }
-
-  // User typed +27 with leading 0 (e.g. +270712345678 -> 270712345678)
-  if (cleaned.startsWith('270') && cleaned.length >= 12) {
-    const fixed = cleaned.substring(0, 2) + cleaned.substring(3, 12);
-    if (/^27[0-9]{9}$/.test(fixed)) {
-      return '+' + fixed;
-    }
-  }
-
-  // Any other numeric string starting with 0 and at least 10 digits
-  if (cleaned.startsWith('0') && cleaned.length >= 10) {
-    const sliced = cleaned.substring(0, 10);
-    return '+27' + sliced.substring(1);
-  }
-
-  // Any other numeric string starting with 27 and at least 11 digits
-  if (cleaned.startsWith('27') && cleaned.length >= 11) {
-    return '+' + cleaned.substring(0, 11);
-  }
-
-  // Fallback for unparseable phone: return null so PostgreSQL constraint 'phone IS NULL OR ...' passes cleanly
-  return null;
+export const validateSAPhone = (phone:string):boolean =>
+ phone.length<=24 && /^(?:0[0-9]{9}|\+?27[0-9]{9})$/.test(phoneDigits(phone));
+export const toDBPhone = (val?:string|null):string|null=>{
+ if(typeof val!=="string"||!validateSAPhone(val))return null;
+ const digits=phoneDigits(val);
+ return digits.startsWith("0")?"+27"+digits.slice(1):digits.startsWith("+")?digits:"+"+digits;
 };
 
 /**
