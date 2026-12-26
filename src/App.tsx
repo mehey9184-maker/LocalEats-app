@@ -5800,11 +5800,11 @@ function StoreInfoScreen({
       {(outsidePickupArea || locationUnknown) && (
         <div role="status" className="mx-4 mt-4 le-context-message border border-slate-200 bg-slate-50 dark:bg-slate-900 dark:border-slate-700">
           <p className="font-bold text-slate-900 dark:text-white">
-            {locationUnknown ? "Location needed for pickup" : "Outside your pickup area"}
+            {locationUnknown ? "Location needed to order" : "Outside your pickup area"}
           </p>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
             {locationUnknown
-              ? locationIssue || "Enable location to check pickup within 4 km. You can still browse."
+              ? locationIssue || "Allow your real location to check pickup within 4 km. No ordering without a verified location."
               : `This shop is ${shop.distance?.toFixed(1)} km away. Choose a shop within 4 km, or browse this menu for later.`}
           </p>
           {locationUnknown && <button type="button" disabled={locationChecking} onClick={onRequestLocation} className="mt-2 min-h-11 rounded-xl bg-[#c2410c] px-4 text-sm font-semibold text-white disabled:opacity-60">{locationChecking ? "Checking location…" : locationIssue ? "Check again" : "Check location"}</button>}

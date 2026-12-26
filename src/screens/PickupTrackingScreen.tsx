@@ -22,8 +22,8 @@ interface Props {
 }
 const stages=[{status:'pending',label:'Pending',icon:Clock},{status:'preparing',label:'Preparing',icon:ChefHat},
  {status:'ready_for_pickup',label:'Ready',icon:PackageCheck},{status:'collected',label:'Collected',icon:Check}];
-const descriptions:Record<string,string>={pending:'Wait for the shop to confirm your order.',
- preparing:'Your food is being prepared. Wait until it is ready.',ready_for_pickup:'Collect at the shop.'};
+const descriptions:Record<string,string>={pending:'Waiting for the shop to accept.',
+ preparing:'The kitchen is preparing your food. Wait until it is ready.',ready_for_pickup:'Collect at the shop.'};
 const cardShadow="le-polish-card shadow-[0_2px_6px_rgba(15,23,42,0.075),0_9px_24px_rgba(15,23,42,0.065)] dark:shadow-[0_6px_18px_rgba(0,0,0,0.25)]";
 const actionFeedback='focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600';
 

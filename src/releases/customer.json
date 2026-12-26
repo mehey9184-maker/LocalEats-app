@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "4.4.3",
+      "date": "2026-12-26",
+      "changes": [
+        "Clearer shop, location and menu information.",
+        "Pickup price review shows the subtotal, confirmed service fee and total.",
+        "Order guidance is easier to see; map list filters remain separate from results."
+      ]
+    },
+    {
       "version": "4.4.2",
       "date": "2026-12-26",
       "changes": [
