@@ -20,7 +20,7 @@ function ActionCard({title,description,icon:Icon,tone,tag,primary,secondary,comp
       <h3 className="min-w-0 [overflow-wrap:anywhere] font-display font-bold text-base leading-[1.25] tracking-[-0.015em] text-slate-900 dark:text-white">{title}</h3>
       {tag&&<span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[12px] font-semibold text-slate-700 dark:text-slate-300">{tag}</span>}
      </div>
-     <p className="mt-1 [overflow-wrap:anywhere] text-[13px] font-medium leading-[1.4] text-slate-700 dark:text-slate-300">{description}</p>
+     <p role="status" aria-live="polite" className="mt-1 [overflow-wrap:anywhere] text-[13px] font-medium leading-[1.4] text-slate-700 dark:text-slate-300">{description}</p>
     </div>
    </div>
    <div className="le-context-actions flex flex-wrap gap-2 justify-end sm:shrink-0">
@@ -36,7 +36,7 @@ export function LocationActionCard({onCheck,issue,checking=false}:{onCheck:()=>v
  const timedOut=!!issue&&/^Location timed out/i.test(issue);
  const unavailable=!!issue&&/^Location is unavailable/i.test(issue);
  const qualityIssue=!!issue&&/^Location (is not accurate|expired)/i.test(issue);
- return <ActionCard title={denied?"Location blocked":timedOut?"Location timed out":unavailable?"Location unavailable":qualityIssue?"Check your location":"Location needed to order"} description={denied?"Allow location in settings. You can still browse.":timedOut?"Turn on location, then retry. Browsing still works.":unavailable?issue:qualityIssue?issue:"Pickup within 4 km. Browse anytime."} icon={MapPin} tone="required" primary={{label:checking?"Checking location…":denied||timedOut||unavailable||qualityIssue?"Check again":"Check location",run:onCheck,disabled:checking}}/>;
+ return <ActionCard title={denied?"Location blocked":timedOut?"Location timed out":unavailable?"Location unavailable":qualityIssue?"Check your location":"Location needed to order"} description={checking?"Finding an accurate location. Keep this page open.":denied?"Allow location for LocalEats in your browser and device settings, then check again. You can still browse.":timedOut?"Turn on device location, move near a window or outside, then retry. Browsing still works.":unavailable?issue:qualityIssue?issue:"Pickup within 4 km. Browse anytime."} icon={MapPin} tone="required" primary={{label:checking?"Checking location…":denied||timedOut||unavailable||qualityIssue?"Check again":"Check location",run:onCheck,disabled:checking}}/>;
 }
 export function OrderAlertActionCard({activeCount,permission,onEnable,onDismiss,registrationBusy=false}:{activeCount:number;permission:string;onEnable:()=>void;onDismiss:()=>void;registrationBusy?:boolean}){
  const denied=permission==="denied",needsRegistration=permission==="granted";

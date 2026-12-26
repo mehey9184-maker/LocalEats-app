@@ -12,7 +12,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { UserProfile, NotificationState } from "../../types";
-import { SUPPORTED_CITIES, formatSAPhone, validateSAPhone } from "../../utils";
+import { SUPPORTED_CITIES, formatSAPhone, validateSAPhone, editSAPhone } from "../../utils";
 import {LocalAvatarPicker} from "../../components/LocalAvatar";
 // These are only displayed during precise-location editing. Retain the existing
 // Suspense placeholders and original map controls without eager Leaflet loading.
@@ -38,6 +38,7 @@ export function CompleteProfileScreen({
   const [email] = useState(userProfile.email);
   const [address, setAddress] = useState(userProfile.address);
   const [phone, setPhone] = useState(formatSAPhone(userProfile.phone));
+  const [phoneEditError,setPhoneEditError]=useState<string|null>(null);
   const [fullName, setFullName] = useState(userProfile.fullName);
   const [city, setCity] = useState(userProfile.city);
   const [latitude, setLatitude] = useState<number | undefined>(
@@ -60,9 +61,9 @@ export function CompleteProfileScreen({
       return;
     }
 
-    if (!validateSAPhone(phone)) {
+    if (phoneEditError || !validateSAPhone(phone)) {
       setNotification({
-        message: "Invalid South African phone format. Use +27 XX XXX XXXX",
+        message: phoneEditError||"Use 071 234 5678 or +27 71 234 5678.",
         type: "error",
       });
       return;
@@ -137,12 +138,14 @@ export function CompleteProfileScreen({
                 <Phone className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-primary transition-colors" />
                 <input
                   value={phone}
-                  onChange={(e) => setPhone(formatSAPhone(e.target.value))}
+                  onChange={(e) => {const edit=editSAPhone(phone,e.target.value);setPhone(edit.value);setPhoneEditError(edit.error);}}
+                  aria-invalid={!!phoneEditError} aria-describedby={phoneEditError?"complete-phone-error":undefined} inputMode="tel"
                   className="w-full rounded-2xl text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-primary/20 focus:border-primary border-2 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 h-14 pl-12 pr-4 text-base font-medium transition-all outline-none"
-                  placeholder="e.g. +27 71 234 5678"
+                  placeholder="071 234 5678"
                   type="tel"
                 />
               </div>
+              {phoneEditError&&<p id="complete-phone-error" role="alert" className="mt-1 text-xs text-red-700">{phoneEditError}</p>}
             </label>
 
             <label className="block opacity-60">

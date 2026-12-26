@@ -5,7 +5,7 @@ import {quotePickupCart, capturePickupSession, pickupOrderingEnabled, submitPick
 import React, {useState, useEffect, useLayoutEffect, useRef, type Dispatch, type SetStateAction} from "react";
 import {pickupCreateRecoveryState,readLocalPickupRequest,clearLocalPickupRequest,type ServerRecoveryState} from "../services/pickupCreateRecovery";
 import type {Shop, CartItem, Screen, UserProfile} from "../types";
-import {safeLocalStorageGet} from "../utils";
+import {safeLocalStorageGet,editSAPhone} from "../utils";
 import type {Session} from "@supabase/supabase-js";
 import {PickupCheckoutSheet} from "../components/PickupCheckoutSheet";
 
@@ -117,12 +117,14 @@ export function CheckoutScreen({
   );
   const [currentStep, setCurrentStep] = useState<1 | 3>(1);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+  const [phoneEditError,setPhoneEditError]=useState<string|null>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
   const phoneInputRef = useRef<HTMLInputElement>(null);
 
   const handleNextToStep2 = () => {
     if(recoveryOnly)return;
     const errors=pickupRecipientErrors(customerName,customerPhone);
+    if(phoneEditError)errors.phone=phoneEditError;
     setFormErrors(errors);
     if(errors.name||errors.phone){
       const input=errors.name?nameInputRef.current:phoneInputRef.current;
@@ -311,7 +313,7 @@ export function CheckoutScreen({
     name={customerName} phone={customerPhone} payment={paymentMethod} cashDisabled={false} paymentMethods={paymentMethods}
     errors={formErrors} nameRef={nameInputRef} phoneRef={phoneInputRef}
     onName={value=>{setCustomerName(value);setFormErrors(v=>({...v,name:""}));}}
-    onPhone={value=>{setCustomerPhone(value);setFormErrors(v=>({...v,phone:""}));}}
+    onPhone={value=>{const edit=editSAPhone(customerPhone,value);setCustomerPhone(edit.value);setPhoneEditError(edit.error);setFormErrors(v=>({...v,phone:edit.error??""}));}}
     onPayment={setPaymentMethod} onClose={onBack} onReview={handleNextToStep2}
     onEdit={()=>setCurrentStep(1)} onPlace={()=>void submitReviewedPickup(false)}
     onRetryQuote={()=>void reviewPickupQuote()}
