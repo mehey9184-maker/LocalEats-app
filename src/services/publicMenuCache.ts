@@ -26,11 +26,24 @@ export function createPublicMenuCache<T extends {menu_items?:unknown[]}>(
   if(running)return structuredClone(await running);
   const started=generation;
   const task=(async()=>{
-   const result=await (priorityLoad??load)(id);
+   // A transport may ignore abort. Release all waiters and allow a new read
+   // even then. The losing promise cannot populate the cache afterwards.
+   let timer:ReturnType<typeof setTimeout>|undefined;
+   let result:T;
+   try{
+    result=await Promise.race([(priorityLoad??load)(id),new Promise<never>((_,reject)=>{
+      timer=setTimeout(()=>reject(Error("Menu timed out. Refresh to try again.")),5000);
+    })]);
+   }finally{clearTimeout(timer);}
+   const ids=new Set<string>();
    if(!Array.isArray(result.menu_items)||result.menu_items.some(value=>{
      const row=value as Record<string,unknown>|null;
-     return !row||typeof row!=="object"||String(row.shop_id)!==id||row.id==null||
-       (row.is_available===true&&(typeof row.price!=="number"||!Number.isFinite(row.price)||row.price<0||typeof row.name!=="string"));
+     if(!row||typeof row!=="object"||String(row.shop_id)!==id||
+       !(typeof row.id==="string"&&row.id.trim() || typeof row.id==="number"&&Number.isSafeInteger(row.id))||
+       ids.has(String(row.id)) || typeof row.is_available!=="boolean")return true;
+     ids.add(String(row.id));
+     return row.is_available&&(typeof row.price!=="number"||!Number.isFinite(row.price)||row.price<0||
+       typeof row.name!=="string"||!row.name.trim());
    }))throw Error("The service returned an invalid shop menu.");
    if(started===generation)verified.set(key,{time:now(),result:structuredClone(result)});
    while(verified.size>30)verified.delete(verified.keys().next().value!);

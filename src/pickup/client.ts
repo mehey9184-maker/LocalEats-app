@@ -36,7 +36,7 @@ export function pickupApiOrigin(baseUrl:string,requireExplicitHttps=false):strin
 export function createPickupApi(baseUrl:string,token:()=>Promise<string>,transport:typeof fetch=fetch,
  options:{requireExplicitHttps?:boolean;batchCatalogMenus?:boolean;now?:()=>number}={}) {
  const readBackoff=createReadBackoff(options.now);
- const request=async(path:string,method="GET",body?:unknown,publicRead=false,signal?:AbortSignal,current?:()=>boolean):Promise<ApiResponse>=>{
+ const requestOnce=async(path:string,method="GET",body?:unknown,publicRead=false,signal?:AbortSignal,current?:()=>boolean):Promise<ApiResponse>=>{
    const checkSession=()=>{signal?.throwIfAborted();if(current && !current())throw new PickupApiError(0,"SESSION_CHANGED","Your session changed. Retry the original action in its account.");};
    checkSession();
    const readScope=path.startsWith("/api/v1/catalog/")?"catalog":path.startsWith("/api/v1/notifications")?"notifications":path.startsWith("/api/v1/pickup-reviews")?"reviews":"orders";
@@ -59,6 +59,33 @@ export function createPickupApi(baseUrl:string,token:()=>Promise<string>,transpo
      throw new PickupApiError(response.status,result?.code ?? "REQUEST_FAILED",result?.error ?? "Request failed.",contractRejection);
    }
    return result;
+ };
+ // A hung directory request otherwise blocks every refresh sharing its promise.
+ // Only this public GET may retry a dropped connection. Never replay a POST.
+ const request=async(path:string,method="GET",body?:unknown,publicRead=false,signal?:AbortSignal,current?:()=>boolean):Promise<ApiResponse>=>{
+   if(path!=="/api/v1/catalog/shops" || !publicRead || method!=="GET" || signal)
+     return requestOnce(path,method,body,publicRead,signal,current);
+   const controller=new AbortController();
+   let timer:ReturnType<typeof setTimeout>|undefined;
+   const deadline=new Promise<never>((_,reject)=>{
+     timer=setTimeout(()=>{
+       const error=new PickupApiError(0,"CATALOG_TIMEOUT","Shop list took too long. Try again.");
+       reject(error);
+       controller.abort(error);
+     },8000);
+   });
+   const load=()=>requestOnce(path,method,body,true,controller.signal);
+   const paused=()=>globalThis.navigator?.onLine===false || globalThis.document?.hidden===true;
+   try{
+     return await Promise.race([deadline,load().catch(async error=>{
+       if(!(error instanceof PickupApiError) || error.code!=="CONNECTION_LOST" || error.status!==0 ||
+          controller.signal.aborted || paused())throw error;
+       await new Promise(resolve=>setTimeout(resolve,200+Math.floor(Math.random()*201)));
+       if(paused())throw error;
+       controller.signal.throwIfAborted();
+       return load();
+     })]);
+   }finally{clearTimeout(timer);}
  };
  // Coalesce only concurrent public menu reads. Existing callers keep individual
  // deadlines and the original legacy endpoint; no location or auth goes in a batch.

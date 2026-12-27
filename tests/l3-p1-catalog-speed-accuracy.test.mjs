@@ -189,7 +189,7 @@ test("partial public catalog never becomes a fresh memory cache hit",async()=>{
 
 
 test("same-location Home refresh does not replace a full shop list with a partial one",()=>{
- const app=readFileSync("src/App.tsx","utf8");
+ const app=readFileSync("src/App.tsx","utf8").replaceAll("\r\n","\n");
  const entry=app.indexOf("const showVerifiedProgress=");
  assert.ok(entry>0);
  const handler=app.slice(entry,entry+1050);

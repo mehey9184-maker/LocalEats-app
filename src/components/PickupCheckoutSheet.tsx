@@ -47,7 +47,7 @@ export function PickupCheckoutSheet(p:Props){
    <div className="le-polish-inset pt-5 pb-4 space-y-4" aria-busy={p.busy}>
      {!p.enabled&&<p role="status" className="text-sm text-orange-800 dark:text-orange-300">Ordering paused. Browse your cart; no order or payment sent.</p>}
      {p.shopMissing&&<p role="alert" className="text-sm text-orange-800 dark:text-orange-300">Shop unavailable. Go back and refresh menu.</p>}
-     {!p.online&&<p role="alert" className="text-sm text-orange-800 dark:text-orange-300">Offline. Cart saved. Reconnect to order.</p>}
+     {!p.online&&<p role="alert" className="text-sm text-orange-800 dark:text-orange-300">Offline. Keep this tab open and reconnect to continue.</p>}
      <div className="flex items-start gap-3">
        <span className="size-10 rounded-xl bg-orange-50 dark:bg-orange-950/50 grid place-items-center text-orange-700 dark:text-orange-300 shrink-0"><MapPin aria-hidden="true" className="size-5"/></span>
        <div className="min-w-0"><h3 className="font-display font-bold">{p.shopName}</h3><p className="text-sm text-slate-600 dark:text-slate-300 break-words">{p.address || "Pickup at the shop"}</p></div>

@@ -6,6 +6,23 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
   return {
+    build: {
+      rollupOptions: {
+        output: {
+          // Keep dependency boundaries explicit so optional features stay lazy.
+          manualChunks(id) {
+            const file = id.replaceAll('\\', '/');
+            if (file.includes('commonjsHelpers')) return 'react-runtime';
+            if (/\/node_modules\/(react|react-dom|scheduler)\//.test(file)) return 'react-runtime';
+            if (/\/node_modules\/(motion|motion-dom|motion-utils|framer-motion|lucide-react|sonner)\//.test(file)) return 'ui-runtime';
+            if (/\/node_modules\/@firebase\/(auth|app|component|util|logger|messaging|installations)\//.test(file)) return 'session';
+            if (/\/node_modules\/(re2js|@firebase\/webchannel-wrapper)\//.test(file)) return 'document-transport';
+            if (file.includes('/node_modules/@firebase/firestore/')) return 'document-store';
+            if (file.includes('/node_modules/html5-qrcode/')) return 'qr-reader';
+          },
+        },
+      },
+    },
     plugins: [
       react(),
       tailwindcss(),
@@ -19,6 +36,8 @@ export default defineConfig(() => {
           maximumFileSizeToCacheInBytes: 6000000,
           // Precache only the two core Latin font assets; other unicode subsets load on demand.
           globPatterns: ["**/*.{js,css,html}", "assets/{inter,outfit}-latin-wght-normal-*.woff2"],
+          // Installing the pickup app must not download optional tools in the background.
+          globIgnores: ['assets/{qr-reader,document-store,document-transport,firestoreData,GlobalChatListener,ChatWidget,MapComponents,OptionalMapCanvases,useOfflineSync}-*.js'],
         },
         manifest: {
           id: "/",

@@ -9,6 +9,8 @@ import {MAX_PICKUP_ITEM_QUANTITY, retryPickupDiscovery, isOutsidePickupArea, isW
 import {readPickupCatalog, readPublicBrowseCatalogProgressive, customerPickupApi, pickupOrderingEnabled, cancelCustomerPickup, hasPendingPickupCancellation, capturePickupSession} from "./services/customerPickup";
 import {DATA_SAVER_CHANGE_EVENT,readDataSaverEnabled} from "./services/dataSaverPreference";
 import {saveOfflineShopDirectory} from "./services/offlineShopDirectory";
+import {rememberCart,restoreCart} from "./services/cartRecovery";
+import {ENTRY_CHANGED,ENTRY_COOKIES} from "./services/entryConsent";
 import {OfflineShopDirectory} from "./components/OfflineShopDirectory";
 import {createNotificationInbox,unreadNotificationCount} from "./services/notificationInbox";
 import {trackingPickups} from "./services/pickupOrderViews";
@@ -29,7 +31,6 @@ import {AppNotificationToast} from "./components/AppNotificationToast";
 import { CircuitBreaker } from "./utils/circuitBreaker";
 import { IdempotencyManager } from "./utils/idempotency";
 import { DualSyncEngine, dualSyncEngine } from "./utils/dualSync";
-import { uploadClientAvatar } from "./lib/avatar";
 import {
   useState,
   Dispatch,
@@ -192,23 +193,21 @@ const PickupTrackingScreen = lazy(() =>
 );
 import { RiderHandshakeInstructionPrompt } from "./components/SecureDeliveryHandshake";
 
-import {
-  SignUpScreen,
-  VerifyScreen,
-  SetupPasswordScreen,
-  SuccessScreen,
-  CompleteProfileScreen,
-  ResetPasswordScreen,
-  LoginScreen,
-  LoginSuccessScreen,
-} from "./screens/auth";
+const SignUpScreen = lazy(() => import("./screens/auth").then(m=>({default:m.SignUpScreen})));
+const LoginScreen = lazy(() => import("./screens/auth").then(m=>({default:m.LoginScreen})));
+const SetupPasswordScreen = lazy(() => import("./screens/auth").then(m=>({default:m.SetupPasswordScreen})));
+const SuccessScreen = lazy(() => import("./screens/auth").then(m=>({default:m.SuccessScreen})));
+const CompleteProfileScreen = lazy(() => import("./screens/auth").then(m=>({default:m.CompleteProfileScreen})));
+const ResetPasswordScreen = lazy(() => import("./screens/auth").then(m=>({default:m.ResetPasswordScreen})));
+const LoginSuccessScreen = lazy(() => import("./screens/auth").then(m=>({default:m.LoginSuccessScreen})));
+
 
 import { SplashScreen } from "./screens/SplashScreen";
 
 import { AppSkeletonLoader } from "./components/AppSkeletonLoader";
 import { AuthSkeleton } from "./components/AuthSkeleton";
 import { AdminErrorLogsSection } from "./components/AdminErrorLogsSection";
-import { FirestoreDiagnosticComponent } from "./components/FirestoreDiagnosticComponent";
+
 import { useTranslation } from "./contexts/LanguageContext";
 export type { UserProfile } from "./types";
 import {
@@ -224,7 +223,7 @@ import {
   NotificationState,
   SignUpData,
 } from "./types";
-import { useOfflineSync, processPendingCancellationsQueue } from "./hooks/useOfflineSync";
+
 import { useNetworkHeartbeat, NetworkHealthMetrics } from "./hooks/useNetworkHeartbeat";
 import { NetworkHeartbeatMonitor } from "./components/NetworkHeartbeatMonitor";
 import { processNetworkQueue } from "./lib/networkQueue";
@@ -244,7 +243,6 @@ import {
   safeLocalStorageGet,
   safeLocalStorageSet,
   pruneLargeKeys,
-  cleanCacheStorage,
   DEFAULT_FALLBACK_SHOPS,
   MY_KOTA_TEST_STORE,
   mergeShopsCatalogs,
@@ -301,7 +299,7 @@ import {
 StatsSkeleton,
 } from "./components/FacebookSkeleton";
 import { audioHelper } from "./lib/audioHelper";
-import { GlobalChatListener } from "./components/GlobalChatListener";
+const GlobalChatListener = lazy(() => import("./components/GlobalChatListener").then(m=>({default:m.GlobalChatListener})));
 import { cacheBusinessResults, getCachedBusinessResults } from "./lib/offlineCache";
 
 import { ShopCard, MenuItemCard } from "./components/ShopCard";
@@ -636,11 +634,7 @@ export default function App() {
   const [loadingShops, setLoadingShops] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [cart, setCart] = useState<CartItem[]>(() => {
-    const loadedCart = safeLocalStorageGet("cart", []) as CartItem[];
-    if (Array.isArray(loadedCart)) {
-      return loadedCart.filter((item: CartItem) => item && item.shopId && item.shopId !== "null" && item.shopId !== "undefined");
-    }
-    return [];
+    try{return restoreCart(window.localStorage);}catch{return [];}
   });
   
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -913,6 +907,9 @@ export default function App() {
     getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value),
   }));
   const [orders, setOrders] = useState<Order[]>([]);
+  const chatOrders = useMemo(() => orders.filter(order =>
+    !["completed", "cancelled", "delivered", "collected"].includes(order.status)
+  ), [orders]);
   const ordersRef = useRef<Order[]>(orders);
   useEffect(() => {
     ordersRef.current = orders;
@@ -930,7 +927,7 @@ export default function App() {
   // Programmatic Self-Cleaning Engine to prevent physical Webview Lock-ups / Freezes
   useEffect(() => {
     pruneLargeKeys();
-    cleanCacheStorage();
+    // Workbox owns versioned assets. Clearing caches here breaks offline navigation.
   }, []);
 
   const playNotificationSound = useCallback(() => {
@@ -981,7 +978,20 @@ export default function App() {
   }, [userProfile]);
 
   useEffect(() => {
-    safeLocalStorageSet("cart", JSON.stringify(cart));
+    const save=()=>{
+      try{if(rememberCart(window.localStorage,cart))return;}catch{}
+      if(cart.length)toast.error("Cart changes are only available in this tab. Keep it open.");
+    };
+    const preferenceChanged=(event:StorageEvent)=>{
+      if(event.key===ENTRY_COOKIES || event.key===null)save();
+    };
+    save();
+    window.addEventListener(ENTRY_CHANGED,save);
+    window.addEventListener("storage",preferenceChanged);
+    return ()=>{
+      window.removeEventListener(ENTRY_CHANGED,save);
+      window.removeEventListener("storage",preferenceChanged);
+    };
   }, [cart]);
 
   useEffect(() => {
@@ -1771,6 +1781,7 @@ export default function App() {
                   });
                   return;
                 }
+                const {processPendingCancellationsQueue}=await import("./hooks/useOfflineSync");
                 const res = await processPendingCancellationsQueue();
                 if (res.successCount > 0) {
                   setNotification({
@@ -2792,11 +2803,17 @@ export default function App() {
                 onDismiss={() => setPostOrderPushPrompt(null)}
               />
             )}
-          <GlobalChatListener 
-            activeOrders={orders.filter(o => o.status !== "completed" && o.status !== "cancelled" && o.status !== "delivered")} 
-            currentScreen={currentScreen} 
-            onNavigateToTracking={() => setCurrentScreen('order-tracking')} 
-          />
+          {chatOrders.length > 0 && (
+            <WidgetErrorBoundary fallbackName="Order messages">
+              <Suspense fallback={null}>
+                <GlobalChatListener
+                  activeOrders={chatOrders}
+                  currentScreen={currentScreen}
+                  onNavigateToTracking={() => setCurrentScreen('order-tracking')}
+                />
+              </Suspense>
+            </WidgetErrorBoundary>
+          )}
 
           {/* Sync Error Banner */}
           <AnimatePresence>
@@ -2958,6 +2975,7 @@ export default function App() {
                   userProfile={userProfile}
                 />
               )}
+              <WidgetErrorBoundary fallbackName="Account"><Suspense fallback={<AuthSkeleton />}>
               {currentScreen === "signup" && (
                 <SignUpScreen
                   initialDetails={signupDraft.current}
@@ -3041,6 +3059,7 @@ export default function App() {
                   setNotification={setNotification}
                 />
               )}
+              </Suspense></WidgetErrorBoundary>
               {checkoutBackground === "home" && (
                 <HomeScreen
                   userProfile={userProfile}
@@ -4202,7 +4221,7 @@ function HomeScreen({
 
   return (
     <div className="le-home-content bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen flex flex-col font-sans relative shadow-xl">
-      <SystemStatusIndicator />
+      <SystemStatusIndicator isOnline={isOnline} />
       {/* TopBar - Anchored flush to the top edge with zero rounded outer borders */}
       <header
         ref={headerRef}

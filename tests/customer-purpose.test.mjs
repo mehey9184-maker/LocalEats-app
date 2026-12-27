@@ -58,7 +58,7 @@ test('reviews and location-dependent catalogue refresh only when they have work'
  assert.match(app,/if\(activeTab!=="reviews"\|\|reviewsRequested\.current\|\|!isOnline\)return;/);
  assert.match(app,/reviewsRequested\.current=true;\s*void fetchReviews\(\)/);
  assert.match(app,/setUserLocation\(previous=>previous\?\.lat===position\.coords\.latitude && previous\?\.lng===position\.coords\.longitude \? previous/);
- const helper=read('src/lib/firebase.ts');
+ const helper=read('src/lib/firestoreData.ts');
  assert.match(helper,/code !== "failed-precondition"\) throw e/);
 });
 test('pickup-only map never requests all rider profiles or subscribes to rider updates',()=>{

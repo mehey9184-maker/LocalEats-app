@@ -64,6 +64,13 @@ export function pickupCartIntent(cart:CartItem[],location:{lat:number;lng:number
  if(!cart.length || new Set(cart.map(i=>i.shopId)).size!==1) throw new Error("Choose items from one pickup shop per quote.");
  if(!["cash","card_machine"].includes(method)) throw new Error("Pay at the shop with cash or its physical card machine.");
  if(!name.trim() || !/^\+?[0-9 ()-]{9,20}$/.test(phone.trim())) throw new Error("Enter your name and a callable phone number.");
+ const items=pickupLines(cart);
+ return {contract_version:"pickup-v1",idempotency_key:crypto.randomUUID(),shop_id:cart[0].shopId,
+  items,delivery_type:"collection",delivery_schedule_mode:"standard",
+  payment_method:method,tip_amount:0,customer_details:{name:name.trim(),phone:phone.trim()},launch_location:requireRealLocation(location)};
+}
+
+function pickupLines(cart:CartItem[]){
  for(const item of cart) if(!Number.isSafeInteger(item.quantity) || item.quantity<1 || item.quantity>MAX_PICKUP_ITEM_QUANTITY || item.selectedCustomizations?.length)
   throw new Error("Choose 1 to 20 of each menu item. Priced menu options are unavailable for this pilot.");
  const groups=new Map<string,{quantity:number;notes:string}[]>();
@@ -81,9 +88,15 @@ export function pickupCartIntent(cart:CartItem[],location:{lat:number;lng:number
   if(notes.length>500) throw new Error("Keep combined instructions within 500 characters per menu item.");
   return {menu_item_id,quantity,...(notes ? {notes} : {})};
  });
- return {contract_version:"pickup-v1",idempotency_key:crypto.randomUUID(),shop_id:cart[0].shopId,
-  items,delivery_type:"collection",delivery_schedule_mode:"standard",
-  payment_method:method,tip_amount:0,customer_details:{name:name.trim(),phone:phone.trim()},launch_location:requireRealLocation(location)};
+ return items;
+}
+
+// A successful retry can belong to a different cart than the one now visible.
+export function cartAfterConfirmation(current:CartItem[],atClick:CartItem[],shopId:string,submittedItems:unknown){
+ if(current!==atClick || !current.length || current.some(row=>row.shopId!==shopId))return current;
+ try{
+  return JSON.stringify(pickupLines(current))===JSON.stringify(submittedItems)?[]:current;
+ }catch{return current;}
 }
 export function blockPickupSubmission():never {
  throw new Error("Order submission is not enabled yet. Your quote is not an order. No payment has been taken. Pickup database activation requires separate approval.");

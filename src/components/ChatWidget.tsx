@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Send, MessageCircle, X, Loader2, Bike, CheckCheck, User } from "lucide-react";
 
-import { FirestoreService } from "../lib/firebase";
+import { FirestoreService } from "../lib/firestoreData";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "motion/react";
 

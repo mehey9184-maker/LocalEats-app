@@ -1,4 +1,4 @@
-import {pickupQuoteAmounts} from "./pickupSummary";
+import {pickupQuoteAmounts,verifyQuoteLines} from "./pickupSummary";
 import {auth} from "../lib/firebase";
 import {createPickupApi} from "../pickup/client";
 import {mapPickupShop, isUnlocatedPickupListing, pickupCartIntent, requireRealLocation, blockPickupSubmission, pickupDistanceKm} from "./pickupMapping";
@@ -22,7 +22,7 @@ export function capturePickupSession(){
  const uid=user?.uid;
  return {uid,current:()=>!!uid && auth.currentUser?.uid===uid && pickupSessionGeneration===generation};
 }
-const runningCreates=new Map<string,Promise<PickupOrder>>();
+const runningCreates=new Map<string,Promise<PickupOrder & {submittedItems:unknown}>>();
 
 export const customerPickupApi=createPickupApi(import.meta.env.VITE_LOCALEATS_API_URL || "", async()=>{
   const user=auth.currentUser;
@@ -91,6 +91,7 @@ export async function quotePickupCart(cart:CartItem[],location:{lat:number;lng:n
   const result=await customerPickupApi.quote(intent,signal);
   if(!result.quote || !Number.isSafeInteger(result.quote.total_minor) || result.quote.total_minor<0)
     throw new Error("The service did not confirm an authoritative quote.");
+  verifyQuoteLines(result.quote,intent.items);
   pickupQuoteAmounts(result.quote);
   return {intent,quote:result.quote};
 }
@@ -143,13 +144,13 @@ export async function submitPickupQuote(review:Awaited<ReturnType<typeof quotePi
   throw error;
  }
  if(!unchanged())throw Error("Your session or pending submission changed. Retry the original submission in its account.");
- if(result.order.user_id!==uid || result.order.shop_id!==pending.shop_id || result.order.delivery_type!=="collection")throw new Error("Order persistence was not confirmed for your account and shop.");
+ if(typeof result.order?.id!=="string" || !result.order.id.trim() || result.order.user_id!==uid || result.order.shop_id!==pending.shop_id || result.order.delivery_type!=="collection")throw new Error("Order persistence was not confirmed for your account and shop.");
  const persistedTotalMinor=result.order.total_price == null ? NaN : Math.round(Number(result.order.total_price)*100);
  if(!Number.isSafeInteger(persistedTotalMinor) || persistedTotalMinor!==consentTotalMinor ||
     result.order.payment_method!==consentPaymentMethod)
   throw new Error("The API returned an order that does not match the confirmed total or payment choice.");
  sessionStorage.removeItem(key);
- return result.order;
+ return {...result.order,submittedItems:pending.items};
  })().finally(()=>runningCreates.delete(key));
  runningCreates.set(key,task);
  return task;

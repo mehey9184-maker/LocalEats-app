@@ -1,7 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { Shop } from '../types';
 import { supabase } from '../lib/supabase';
-import { FirestoreService } from '../lib/firebase';
+import { FirestoreService } from '../lib/firestoreData';
 import { DEFAULT_FALLBACK_SHOPS } from '../App-constants';
 import { safeLocalStorageGet, safeLocalStorageSet, mergeShopsCatalogs } from '../utils';
 import { getCachedBusinessResults, cacheBusinessResults } from '../lib/offlineCache';

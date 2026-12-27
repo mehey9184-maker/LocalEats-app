@@ -1,62 +1,21 @@
 import React, { useState, useEffect } from 'react';
-import { WifiOff, CloudOff, RefreshCw, XCircle } from 'lucide-react';
-import { FirestoreService } from '../lib/firebase';
+import { WifiOff, RefreshCw, XCircle } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
-export default function SystemStatusIndicator() {
-  const [isOnline, setIsOnline] = useState(navigator.onLine);
-  const [supabaseStatus, setSupabaseStatus] = useState<'ok' | 'error' | 'checking'>('checking');
+// Home already shows catalog failures and a retry action. Connectivity needs
+// no second backend request or polling loop.
+export default function SystemStatusIndicator({isOnline}:{isOnline:boolean}) {
   const [showIndicator, setShowIndicator] = useState(false);
 
   useEffect(() => {
-    const handleOnline = () => setIsOnline(true);
-    const handleOffline = () => setIsOnline(false);
-
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-    };
-  }, []);
-
-  useEffect(() => {
-    let isMounted = true;
-    
-    const checkDatabase = async () => {
-      if (!isOnline) {
-        if (isMounted) setSupabaseStatus('error');
-        return;
-      }
-      
-      try {
-        if (isMounted) setSupabaseStatus('checking');
-        const ok = await FirestoreService.healthCheck();
-        if (isMounted) setSupabaseStatus(ok ? 'ok' : 'error');
-      } catch (err) {
-        if (isMounted) setSupabaseStatus('error');
-      }
-    };
-
-    checkDatabase();
-    const interval = setInterval(checkDatabase, 30000);
-    
-    return () => {
-      isMounted = false;
-      clearInterval(interval);
-    };
-  }, [isOnline]);
-
-  useEffect(() => {
-    if (!isOnline || supabaseStatus === 'error') {
+    if (!isOnline) {
       setShowIndicator(true);
     } else {
       // Hide after a brief delay when status recovers
       const timer = setTimeout(() => setShowIndicator(false), 3000);
       return () => clearTimeout(timer);
     }
-  }, [isOnline, supabaseStatus]);
+  }, [isOnline]);
 
   if (!showIndicator) return null;
 
@@ -94,18 +53,6 @@ export default function SystemStatusIndicator() {
               </div>
             </div>
 
-            {/* Database Status */}
-            <div className="flex items-center gap-2">
-              <div className={`p-1.5 rounded-full ${supabaseStatus === 'error' ? 'bg-amber-500/20 text-amber-400' : supabaseStatus === 'checking' ? 'bg-blue-500/20 text-blue-400 animate-pulse' : 'bg-emerald-500/20 text-emerald-400'}`}>
-                {supabaseStatus === 'error' ? <CloudOff className="w-3.5 h-3.5" /> : <RefreshCw className={`w-3.5 h-3.5 ${supabaseStatus === 'checking' ? 'animate-spin' : ''}`} />}
-              </div>
-              <div className="flex flex-col">
-                <span className="text-xs font-semibold text-slate-200">
-                  {supabaseStatus === 'error' ? 'Database Unreachable' : supabaseStatus === 'checking' ? 'Checking Database...' : 'Database Connected'}
-                </span>
-                {supabaseStatus === 'error' && <span className="text-[9px] text-slate-400">Using offline cache</span>}
-              </div>
-            </div>
           </div>
         </div>
       </motion.div>

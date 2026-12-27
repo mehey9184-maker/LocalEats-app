@@ -1,4 +1,5 @@
-import { MAX_PICKUP_ITEM_QUANTITY } from "../services/pickupMapping";
+import { MAX_PICKUP_ITEM_QUANTITY, cartAfterConfirmation } from "../services/pickupMapping";
+import {isDefinitivePickupRejection} from "../services/pickupMutationRecovery";
 import {pickupQuoteAmounts} from "../services/pickupSummary";
 import {quotePickupCart, blockPickupSubmission, pickupOrderingEnabled, submitPickupQuote} from "../services/customerPickup";
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, Dispatch, SetStateAction } from "react";
@@ -17,8 +18,10 @@ import { useTranslation } from "../contexts/LanguageContext";
 import { AnimatedPrice } from "../components/AnimatedPrice";
 import { toast } from "sonner";
 import { registerAndSyncPushToken, FirestoreService, ensureAnonymousAuth, CreateOrderRequestData, CreateOrderResponse } from "../lib/firebase";
-import { LocationPickerMap } from "../components/MapComponents";
-import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
+const DeferredPicker = React.lazy(() => import("../components/MapComponents").then(m=>({default:m.LocationPickerMap})));
+function LocationPickerMap(props:React.ComponentProps<typeof DeferredPicker>){
+  return <React.Suspense fallback={<div role="status">Loading map…</div>}><DeferredPicker {...props}/></React.Suspense>;
+}
 import { BlurUpImage } from "../components/BlurUpImage";
 import { audioHelper } from "../lib/audioHelper";
 import { detectTownship } from "../lib/townshipHelper";
@@ -872,7 +875,7 @@ export function CheckoutScreen({
       activeQuote.current?.abort();
     };
   }, [cart, customerName, customerPhone, paymentMethod, deliveryType,
-    userLocation?.lat, userLocation?.lng, session?.user?.id, primaryShop?.id]);
+    userLocation?.lat, userLocation?.lng, session?.user?.id, primaryShop?.id, isOnline]);
 
   const reviewPickupQuote = async () => {
     if (quoteLock.current) return;
@@ -880,7 +883,7 @@ export function CheckoutScreen({
     const controller = new AbortController();
     activeQuote.current = controller;
     const timeout = setTimeout(() => controller.abort(new Error(
-      "Checking the pickup price took too long. Your cart is saved. Try again.",
+      "Checking the pickup price took too long. Your cart is still here. Try again.",
     )), 15000);
     quoteLock.current = true;
     setLoading("quote");
@@ -921,7 +924,7 @@ export function CheckoutScreen({
     setPickupQuoteError("");
     try {
       const verifiedOrder = await submitPickupQuote(retry ? null : pickupQuote);
-      const shopName=primaryShop?.name||"the shop";
+      const shopName=shops.find(shop=>shop.id===verifiedOrder.shop_id)?.name||"the shop";
       completionRef.current=()=>{
         setNotification({type:"success",message:"Order sent to "+shopName+". Reference #"+verifiedOrder.id.slice(0,8)+". Wait for the shop to confirm; pay at collection."});
         onConfirm();
@@ -929,8 +932,13 @@ export function CheckoutScreen({
         onVerifiedPickupPlaced?.(verifiedOrder.id);
       };
       setConfirmedPickup({id:verifiedOrder.id,shopName,title:"Order sent"});
-      setCart([]);
+      setCart(current=>cartAfterConfirmation(current,cart,verifiedOrder.shop_id,verifiedOrder.submittedItems));
     } catch (error) {
+      if(!retry && isDefinitivePickupRejection(error,"create")){
+        setPickupQuote(null);
+        setPickupQuoteError("The shop or price changed. Check the current price before placing your order again.");
+        return;
+      }
       setPickupQuoteError(error instanceof Error ? error.message : "Submission remains unconfirmed.");
     } finally {
       quoteLock.current = false;
@@ -1627,7 +1635,7 @@ export function CheckoutScreen({
     onPayment={setPaymentMethod} onClose={onBack} onReview={handleNextToStep2}
     onEdit={()=>setCurrentStep(1)} onPlace={()=>void submitReviewedPickup(false)}
     onRetryQuote={()=>void reviewPickupQuote()}
-    onStopQuote={()=>activeQuote.current?.abort(new Error("Price check stopped. Your cart is saved."))}
+    onStopQuote={()=>activeQuote.current?.abort(new Error("Price check stopped. Your cart is still here."))}
     onRetryPrevious={()=>void submitReviewedPickup(true)} quote={pickupQuote?.quote??null}
     error={pickupQuoteError} enabled={orderingEnabled} canSubmit={canSubmitPickup}
     unresolved={hasUnresolvedPickup} shopMissing={!primaryShop} online={isOnline}

@@ -10,6 +10,14 @@ Acknowledged Ready reminders fold into a compact, expandable pickup row. The ord
 
 # LocalEats App Functionality Documentation
 
+## Local customer cart and checkout recovery
+
+Branch `local/client-cart-checkout-recovery` starts at d7a52bc. Changes are local only. Existing pickup activation, shop eligibility, pay-at-shop and server pricing rules remain in effect.
+
+The cart uses the existing device preference for remembering a cart. Turning it off removes the saved copy while the open tab retains its items. A restored basket is a single-shop estimate. Invalid persisted data is rejected as a whole. The server quote must match the grouped line identifiers, quantities and arithmetic. Reconnect requires a fresh quote. A confirmed retry clears only matching lines in an unchanged cart and displays the confirmed shop. The original submission stays available for uncertain outcomes. No automatic submission or cancellation occurs.
+
+Directory GETs use an eight-second total deadline and at most one delayed retry on a dropped connection while visible and online. Shared menu calls release their waiters after five seconds. Duplicate IDs and malformed rows are not cached. Tests use local fixtures in tests/client-recovery.test.mjs and the existing checkout browser sandbox.
+
 ## L3 P1–P4 combined Customer branch (2026-11-22, source-only)
 One isolated Customer integration branch `integration/l3-p1-p4-zero-write-20261122` combines P1 fast progressive genuine catalog + width-sized actual images, P2 browser Save-Data/explicit photo reveal + noninteractive names-only offline directory, P3 low-motion and accessible navigation/cart/notifications and P4 inactive shop availability text plus the canonical scalable-company idea register. Integration-specific tests compare formerly conflicting code **inside the same React build**. Shop prices and pickup eligibility remain server authoritative; no 4km bypass, rider/LocalPay/online payment, database write, real order, Production merge or hosted deployment was authorized. Current evidence/remaining manual gates: `docs/L3_P1_P4_INTEGRATION_20261122.md`. Future CDN image caching is research only.
 
@@ -247,3 +255,11 @@ CI follow-up: catalog-browser assertions now require the shorter visible “Brow
 
 ## Customer app-feel polish (2026-12-23, review branch)
 Buttons shrink once (0.98) when pressed; disabled buttons and reduced motion do not. Lazy screens show a neutral skeleton instead of loading text. Home, Discover, Map, History, Notifications and Profile reopen at their last scroll position; other screens start at the top. Bottom sheets close by dragging the handle down. No ordering, payment, data or layout changes. Physical Android acceptance is still outstanding.
+
+## Customer startup and offline navigation
+
+Opening the customer app loads the shared UI and session code. Account screens load when opened. The service worker keeps the sign-in and checkout screens available after installation. Startup leaves the worker's versioned caches intact. A connection is still required to authenticate, confirm current prices or submit an order.
+
+Maps, QR scanning, chat and the document database load on demand and can require connectivity on first use. Home uses browser connectivity events and existing catalog errors instead of polling a second service every 30 seconds.
+
+Run `node tests/startup-transfer.mjs` after a production build with local Chromium available. The test checks the initial JavaScript transfer, chunk sizes, installed cache size and offline navigation. Set `MODES=install,smoke,guest,slow` to include guest browsing.
