@@ -35,7 +35,7 @@ import {
 import { toast } from "sonner";
 import { Order, Shop } from "../types";
 import { supabase, getFreshChannel } from "../lib/supabase";
-import { FirestoreService } from "../lib/firebase";
+import { FirestoreService } from "../lib/firestore";
 import { safeLocalStorageGet, safeLocalStorageSet, formatRand } from "../utils";
 import { DualSyncEngine } from "../utils/dualSync";
 import { ChatWidget, DeliveryChatWidget } from "../components/ChatWidget";

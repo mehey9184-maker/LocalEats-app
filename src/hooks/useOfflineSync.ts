@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { toast } from "sonner";
-import { FirestoreService } from "../lib/firebase";
+import { FirestoreService } from "../lib/firestore";
 import localforage from "localforage";
 import { CartItem } from "../types";
 

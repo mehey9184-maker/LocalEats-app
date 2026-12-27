@@ -208,16 +208,13 @@ const PickupTrackingScreen = lazy(() =>
 );
 import { RiderHandshakeInstructionPrompt } from "./components/SecureDeliveryHandshake";
 
-import {
-  SignUpScreen,
-  VerifyScreen,
-  SetupPasswordScreen,
-  SuccessScreen,
-  CompleteProfileScreen,
-  ResetPasswordScreen,
-  LoginScreen,
-  LoginSuccessScreen,
-} from "./screens/auth";
+const SignUpScreen = lazy(() => import("./screens/auth/SignUpScreen").then(m=>({default:m.SignUpScreen})));
+const LoginScreen = lazy(() => import("./screens/auth/LoginScreen").then(m=>({default:m.LoginScreen})));
+const SetupPasswordScreen = lazy(() => import("./screens/auth/SetupPasswordScreen").then(m=>({default:m.SetupPasswordScreen})));
+const SuccessScreen = lazy(() => import("./screens/auth/SuccessScreen").then(m=>({default:m.SuccessScreen})));
+const CompleteProfileScreen = lazy(() => import("./screens/auth/CompleteProfileScreen").then(m=>({default:m.CompleteProfileScreen})));
+const LoginSuccessScreen = lazy(() => import("./screens/auth/LoginSuccessScreen").then(m=>({default:m.LoginSuccessScreen})));
+const ResetPasswordScreen = lazy(() => import("./screens/auth/ResetPasswordScreen").then(m=>({default:m.ResetPasswordScreen})));
 
 import { SplashScreen } from "./screens/SplashScreen";
 
@@ -225,7 +222,6 @@ import { CustomerHeaderActions } from "./components/CustomerHeaderActions";
 import { AppSkeletonLoader, CatalogLoadingCard } from "./components/AppSkeletonLoader";
 import { AuthSkeleton } from "./components/AuthSkeleton";
 import { AdminErrorLogsSection } from "./components/AdminErrorLogsSection";
-import { FirestoreDiagnosticComponent } from "./components/FirestoreDiagnosticComponent";
 import { useTranslation } from "./contexts/LanguageContext";
 export type { UserProfile } from "./types";
 import {
@@ -265,7 +261,7 @@ import {
   MY_KOTA_TEST_STORE,
   mergeShopsCatalogs,
 } from "./utils";
-import { auth, onForegroundMessage, registerAndSyncPushToken, disableCustomerPickupAlerts, revokePickupPushSubscription, FirestoreService } from "./lib/firebase";
+import { auth, onForegroundMessage, registerAndSyncPushToken, disableCustomerPickupAlerts, revokePickupPushSubscription } from "./lib/firebase";
 import {CustomerPostOrderPushPrompt} from "./components/CustomerPostOrderPushPrompt";
 import { canManageCustomerProfile, profileDestination, profileTabDestination, shouldRedirectProtectedProfile } from "./lib/profileAccess";
 import { upsertProfileWithRPC, customerProfileWritesEnabled } from "./lib/profileService";
@@ -2586,6 +2582,7 @@ export default function App() {
                   userProfile={userProfile}
                 />
               )}
+              <WidgetErrorBoundary fallbackName="Account"><Suspense fallback={<AuthSkeleton />}>
               {currentScreen === "signup" && (
                 <SignUpScreen
                   initialDetails={signupDraft.current}
@@ -2671,6 +2668,7 @@ export default function App() {
                   setNotification={setNotification}
                 />
               )}
+              </Suspense></WidgetErrorBoundary>
               {checkoutBackground === "home" && (
                 <HomeScreen
                   userProfile={visibleCustomerProfile}
@@ -5778,6 +5776,7 @@ function StoreInfoScreen({
     setLoadingReviews(true);
     setTableMissing(false);
     try {
+      const {FirestoreService} = await import("./lib/firestore");
       const fsReviews = await FirestoreService.getReviewsForShop(String(shop.id));
       const mappedReviews = (fsReviews || [])
         .map((r: any) => ({

@@ -23,7 +23,21 @@ export function createApprovedShopReadCache<T extends {shops?:unknown[]}>(load:(
       controller.abort();
      },timeoutMs);
     });
-    value=await Promise.race([load(controller.signal),deadline]);
+    // Retry only one connection-lost public directory read; never rate-limit
+    // failures, malformed responses, or any protected/mutating request.
+    const paused=()=>globalThis.navigator?.onLine===false||globalThis.document?.hidden===true;
+    const attempt=async()=>{
+      try{return await load(controller.signal);}
+      catch(error){
+       const failure=error as {code?:unknown;status?:unknown};
+       if(failure?.code!=="CONNECTION_LOST"||failure.status!==0||controller.signal.aborted||paused())throw error;
+       await new Promise(resolve=>setTimeout(resolve,200+Math.floor(Math.random()*201)));
+       controller.signal.throwIfAborted();
+       if(paused()||generation!==started)throw error;
+       return load(controller.signal);
+      }
+    };
+    value=await Promise.race([attempt(),deadline]);
    }finally{clearTimeout(timer);}
    if(!Array.isArray(value.shops))throw Error("The approved shop catalog is unavailable.");
    if(started===generation)cached={at:now(),value:structuredClone(value)};

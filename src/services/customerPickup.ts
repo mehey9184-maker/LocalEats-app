@@ -100,8 +100,8 @@ export async function quotePickupCart(cart:CartItem[],location:{lat:number;lng:n
   const result=await customerPickupApi.quote(intent,signal);
   if(!result.quote || !Number.isSafeInteger(result.quote.total_minor) || result.quote.total_minor<0)
     throw new Error("The service did not confirm an authoritative quote.");
-  pickupQuoteAmounts(result.quote);
   assertPickupItemQuantities(intent.items,result.quote.lines);
+  pickupQuoteAmounts(result.quote);
   const methods=verifiedPickupPaymentMethods(result.quote.payment_methods);
   return {intent,quote:{...result.quote,payment_methods:methods,can_submit:result.quote.can_submit===true&&methods.some(choice=>choice===intent.payment_method)}};
 }
@@ -176,7 +176,7 @@ export async function submitPickupQuote(review:Awaited<ReturnType<typeof quotePi
    throw Error("Previous order reservation could not be verified. Check Orders before retrying.");
   const result=await boundedPickupMutation(signal=>customerPickupApi.create(JSON.parse(serialized),signal,current));
   if(!current())throw Error("Your session changed. Check your order in its account.");
-  if(result.order.user_id!==uid || result.order.shop_id!==pending.shop_id || result.order.delivery_type!=="collection"||
+  if(typeof result.order?.id!=="string" || !result.order.id.trim() || result.order.user_id!==uid || result.order.shop_id!==pending.shop_id || result.order.delivery_type!=="collection"||
       (reservation.phase==="committed"&&result.order.id!==reservation.order_id))
     throw Error("Order persistence was not confirmed for your account and shop.");
   const persistedTotalMinor=result.order.total_price == null ? NaN : Math.round(Number(result.order.total_price)*100);

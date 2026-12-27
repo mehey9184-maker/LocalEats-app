@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "4.4.5",
+      "date": "2026-12-27",
+      "changes": [
+        "More reliable shop-list loading and recovery on slow connections.",
+        "Improved startup and deferred optional services without changing pickup security."
+      ]
+    },
+    {
       "version": "4.4.4",
       "date": "2026-12-26",
       "changes": [

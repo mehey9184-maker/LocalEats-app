@@ -1,8 +1,8 @@
-import { useState,useEffect,useRef,useId } from 'react';
+import { useState,useEffect,useRef,useId,lazy,Suspense } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { HelpCircle, X, ChevronRight, Map, Bell, Star, Store, ShoppingBag, Bike, Clock, Sparkles, Volume2, VolumeX, Music, MessageCircle } from 'lucide-react';
 import { audioHelper, SoundType } from '../lib/audioHelper';
-import { DeliveryChatWidget } from './ChatWidget';
+const DeliveryChatWidget = lazy(() => import('./ChatWidget').then(m => ({default:m.DeliveryChatWidget})));
 
 export function AppHelp({
   currentScreen = "splash",
@@ -55,12 +55,12 @@ export function AppHelp({
         <AnimatePresence>
           {shouldShowButton && (
             <div className="fixed bottom-[92px] right-4 md:right-6 md:bottom-6 z-[90]">
-              <DeliveryChatWidget 
+              <Suspense fallback={null}><DeliveryChatWidget
                 orderId={activeOrder.id} 
                 userId={userProfile?.id || ""} 
                 riderName={activeOrder.rider_name || "Rider"} 
                 isActive={true} 
-              />
+              /></Suspense>
             </div>
           )}
         </AnimatePresence>
