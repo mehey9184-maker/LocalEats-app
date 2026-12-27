@@ -154,9 +154,9 @@ test('verified account recovery blocks a new order on a different device',async(
 test('two-item quote cannot silently reduce to one even when returned price is internally consistent',async()=>{
  const api=await service('true');
  const cart=[{id:'fixture-meal',name:'Meal',image:'',shopId:'fixture-shop',quantity:2,price:25}];
- globalThis.testPickupQuote=async()=>({quote:{can_submit:true,payment_methods:['cash'],total_minor:2500,subtotal_minor:2500,service_fee_minor:0,lines:[{menu_item_id:'fixture-meal',quantity:1,line_minor:2500}]}});
+ globalThis.testPickupQuote=async()=>({quote:{can_submit:true,payment_methods:['cash'],total_minor:2500,subtotal_minor:2500,service_fee_minor:0,lines:[{menu_item_id:'fixture-meal',quantity:1,unit_minor:2500,line_minor:2500}]}});
  await assert.rejects(()=>api.quotePickupCart(cart,{lat:0,lng:0},'Example','0712345678','cash'),/different items or quantities/);
- globalThis.testPickupQuote=async()=>({quote:{can_submit:true,payment_methods:['cash'],total_minor:5000,subtotal_minor:5000,service_fee_minor:0,lines:[{menu_item_id:'fixture-meal',quantity:2,line_minor:5000}]}});
+ globalThis.testPickupQuote=async()=>({quote:{can_submit:true,payment_methods:['cash'],total_minor:5000,subtotal_minor:5000,service_fee_minor:0,lines:[{menu_item_id:'fixture-meal',quantity:2,unit_minor:2500,line_minor:5000}]}});
  assert.equal((await api.quotePickupCart(cart,{lat:0,lng:0},'Example','0712345678','cash')).quote.total_minor,5000);
 });
 test('a persisted order with wrong quantity is unconfirmed and exact retry stays intact',async()=>{

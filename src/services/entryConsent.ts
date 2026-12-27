@@ -80,5 +80,12 @@ export function persistRememberedCart(storage:CartStorage|null,cart:readonly unk
  try{
   if(!basketRecoveryAllowed(storage)){storage.removeItem("cart");return;}
   storage.setItem("cart",JSON.stringify(owner===undefined?cart:{version:1,owner,items:cart}));
- }catch{/* Optional recovery cannot block the current basket. */}
+ }catch{
+  // A failed write must not revive an older basket on the next launch. Never
+  // remove another account's stored basket and never touch request recovery.
+  try{
+   const raw=JSON.parse(storage.getItem("cart")??"null");
+   if(owner===undefined?Array.isArray(raw):raw?.version===1&&raw.owner===owner)storage.removeItem("cart");
+  }catch{}
+ }
 }

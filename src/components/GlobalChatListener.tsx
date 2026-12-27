@@ -4,7 +4,7 @@ import { Order } from "../types";
 import { toast } from "sonner";
 import { MessageCircle } from "lucide-react";
 import { collection, query, where, onSnapshot } from "firebase/firestore";
-import { db } from "../lib/firebase";
+import { db } from "../lib/firestore";
 
 interface GlobalChatListenerProps {
   activeOrders: Order[];

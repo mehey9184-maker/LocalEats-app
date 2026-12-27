@@ -216,7 +216,7 @@ export function CheckoutScreen({
       activeQuote.current?.abort();
     };
   }, [cart, customerName, customerPhone, paymentMethod,
-    userLocation?.lat, userLocation?.lng, checkoutLocationIssue, session?.user?.id, primaryShop?.id]);
+    userLocation?.lat, userLocation?.lng, checkoutLocationIssue, session?.user?.id, primaryShop?.id, isOnline]);
 
   const reviewPickupQuote = async () => {
     if(recoveryOnly)return;
@@ -225,13 +225,13 @@ export function CheckoutScreen({
     const controller = new AbortController();
     activeQuote.current = controller;
     const timeout = setTimeout(() => controller.abort(new Error(
-      "Checking the pickup price took too long. Your cart is saved. Try again.",
+      "Checking the pickup price took too long. Your cart is still here. Try again.",
     )), 15000);
     quoteLock.current = true;
     setLoading("quote");
     setPickupQuoteError("");
     try {
-      if (!isOnline) throw new Error("Reconnect to check the pickup price. Your cart is saved.");
+      if (!isOnline) throw new Error("Reconnect to check the pickup price. Your cart is still here.");
       if (!userLocation&&checkoutLocationIssue) throw new Error(checkoutLocationIssue);
       if (!primaryShop) throw new Error("Reload shops to verify this cart’s pickup shop before reviewing a quote.");
       if (!session?.user?.id) throw new Error("Please sign in with your existing account to review a quote.");
@@ -263,7 +263,7 @@ export function CheckoutScreen({
     const revision=quoteRevision.current;
     const controller=new AbortController();activeQuote.current=controller;
     try{
-      if(!isOnline||!primaryShop||!cart.length)throw Error("The current pickup price is unavailable. Your basket is saved.");
+      if(!isOnline||!primaryShop||!cart.length)throw Error("The current pickup price is unavailable. Your basket is still here.");
       const result=await readPickupWithDeadline(signal=>quotePickupCart(cart,userLocation,customerName,customerPhone,method,signal),{signal:controller.signal,timeoutMs:15000});
       if(quoteRevision.current!==revision||!mounted.current)throw Error("Your basket changed. Check its price again.");
       return result;
@@ -424,7 +424,7 @@ export function CheckoutScreen({
     onPayment={setPaymentMethod} onClose={onBack} onReview={handleNextToStep2}
     onEdit={()=>setCurrentStep(1)} onPlace={()=>void submitReviewedPickup(false)}
     onRetryQuote={()=>void reviewPickupQuote()}
-    onStopQuote={()=>activeQuote.current?.abort(new Error("Price check stopped. Your cart is saved."))}
+    onStopQuote={()=>activeQuote.current?.abort(new Error("Price check stopped. Your cart is still here."))}
     onRetryPrevious={()=>void submitReviewedPickup(true)} quote={pickupQuote?.quote??null} reviewNotes={pickupQuote?.intent.items.map(item=>({id:item.menu_item_id,notes:item.notes??""}))}
     locationIssue={!userLocation?checkoutLocationIssue:null} error={pickupQuoteError} enabled={orderingEnabled} canSubmit={canSubmitPickup}
     priceConflict={activePriceConflict} onReviewUpdatedPrice={()=>void reviewUpdatedPrice()} updatedReview={updatedReview}

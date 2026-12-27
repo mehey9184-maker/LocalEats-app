@@ -3,7 +3,7 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { FirestoreService } from "../lib/firebase";
+import { FirestoreService } from "../lib/firestore";
 import { DualSyncEngine, dualSyncEngine, SyncSource } from "../utils/dualSync";
 import { Order } from "../types";
 

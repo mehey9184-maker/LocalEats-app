@@ -113,12 +113,13 @@ export function createStaticReleaseRecovery({origin,storage,network,manifest,rel
     (selected!==value.current.id&&selected!==value.previous?.id))throw Error("A newer release arrived. Retry.");
   await (await storage.open(cacheName(value.current.id))).put(url(SELECTION),recordResponse(selected));
  };
- const checkedFile=async(record:StaticRelease,file:StaticFile):Promise<Response|undefined>=>{
+ const verifiedAsset=async(record:StaticRelease,file:StaticFile)=>{
   const cache=await storage.open(cacheName(record.id)),response=await cache.match(url(file.path));
-  if(!response||!validMedia(file.path,response))return undefined;
+  if(!response||response.redirected||(response.url&&response.url!==url(file.path))||!validMedia(file.path,response))return undefined;
   const bytes=await readBounded(response.clone(),MAX_FILE_BYTES);
-  return bytes.byteLength<=MAX_FILE_BYTES&&await byteDigest(bytes)===file.digest?response:undefined;
+  return bytes.byteLength<=MAX_FILE_BYTES&&await byteDigest(bytes)===file.digest?{response,bytes}:undefined;
  };
+ const checkedFile=async(record:StaticRelease,file:StaticFile)=>(await verifiedAsset(record,file))?.response;
  const verify=async(record:StaticRelease,progress:(p:{checked:number;total:number})=>void=()=>{})=>{
   let checked=0;progress({checked,total:record.files.length});
   for(const file of record.files){if(!await checkedFile(record,file))throw Error("A verified release file is missing or changed.");progress({checked:++checked,total:record.files.length});}
@@ -154,13 +155,17 @@ export function createStaticReleaseRecovery({origin,storage,network,manifest,rel
   try{
    const record=await withDeadline(async signal=>{
     let total=0;const files:StaticFile[]=[],set=new Set(paths.map(file=>file.path));
-    // Verify each fetched asset before it is recorded. Index is checked against
-    // this exact manifest before activation, not against a version endpoint.
+    // Only the exact, immutable Vite URL can carry over. Always fetch HTML and
+    // explicitly revisioned entries. A bad cache hit is a normal download.
     for(const file of paths){
-     const {response,bytes}=await download(file.path,signal);
+     const prior=existing && file.revision===null && immutableStaticPath(file.path)
+       ? existing.current.files.find(f=>f.path===file.path) : undefined;
+     const reused=existing && prior ? await verifiedAsset(existing.current,prior).catch(()=>undefined) : undefined;
+     signal.throwIfAborted();
+     const {response,bytes}=reused ?? await download(file.path,signal);
      total+=bytes.byteLength;if(total>MAX_BUILD_BYTES)throw Error("Static release exceeds cache limit.");
      if(file.path==="/index.html"&&!shellMatches(new TextDecoder().decode(bytes),set,origin))throw Error("App shell belongs to a different build.");
-     const digest=await byteDigest(bytes);signal.throwIfAborted();
+     const digest=reused && prior ? prior.digest : await byteDigest(bytes);signal.throwIfAborted();
      await cache.put(url(file.path),response);files.push({path:file.path,digest});
     }
     const record={id,release,files};

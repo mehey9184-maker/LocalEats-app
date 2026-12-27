@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { WifiOff, CloudOff, RefreshCw, XCircle } from 'lucide-react';
-import { FirestoreService } from '../lib/firebase';
+import { FirestoreService } from '../lib/firestore';
 import { motion, AnimatePresence } from 'motion/react';
 
 export default function SystemStatusIndicator() {

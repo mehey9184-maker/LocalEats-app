@@ -10,8 +10,15 @@ const read=path=>readFileSync(path,"utf8"),origin="https://isolated.invalid";
 test("F18-M01 existing root controller can prove page is behind before observer mounts",async()=>{
  const worker={scriptURL:origin+"/sw.js",postMessage(_,[port]){port.postMessage({type:CHECK_PAGE_BUILD,current:false})}};
  const c=Object.assign(new EventTarget(),{controller:worker});const values=[];
- const stop=observeRootUpdate(c,origin,["/assets/entry-abcdefgh.js"],v=>values.push(v));
- await new Promise(r=>setTimeout(r,25));stop();assert.equal(values.at(-1),true);
+ let signal;const observed=new Promise(resolve=>{signal=resolve;});
+ const stop=observeRootUpdate(c,origin,["/assets/entry-abcdefgh.js"],v=>{values.push(v);if(v===true)signal(true);});
+ let timer;
+ try {
+   // Wait for the actual MessageChannel result, not scheduler-dependent 25ms.
+   const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("Worker mismatch was not proved within the observer deadline")),1800);});
+   assert.equal(await Promise.race([observed,deadline]),true);
+   assert.deepEqual(values,[false,true]);
+ }finally{clearTimeout(timer);stop();}
 });
 test("F18-M03 install guidance is conditional rather than a browser promise",()=>{
  for(const ua of ["Android Chrome/130","Windows Chrome/130","Windows Edg/130","iPhone Safari/605","Macintosh Version/17.2 Safari/605"]){
