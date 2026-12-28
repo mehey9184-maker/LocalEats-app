@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "4.4.6",
+      "date": "2026-12-28",
+      "changes": [
+        "Review the current price when switching pickup payment method.",
+        "Recover an interrupted order into tracking and show active pickup counts clearly.",
+        "Keep baskets and menu prices available during an ordering pause."
+      ]
+    },
+    {
       "version": "4.4.5",
       "date": "2026-12-27",
       "changes": [

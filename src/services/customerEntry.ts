@@ -20,6 +20,13 @@ export function checkoutNavigationStack(stack: string[]): string[] {
   return [...browsing, 'checkout'];
 }
 
+// Leave the submitted basket out of Back navigation after recovery.
+export function trackingAfterCheckout(stack: string[]): string[] {
+  const existing = stack.indexOf('order-tracking');
+  if (existing !== -1) return stack.slice(0, existing + 1);
+  return [...stack.slice(0, -1), 'order-tracking'];
+}
+
 export function completedSignInScreen(current: string, destination: 'checkout' | null): string {
   // LoginScreen has a success animation delay. Its callback may arrive after
   // the session listener resumed checkout or the customer already went Back.

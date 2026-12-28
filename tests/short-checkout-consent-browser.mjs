@@ -8,7 +8,7 @@ try{await server.listen();b=await chromium.launch({headless:true,...(process.env
  assert.equal(await p.getByLabel('Cash',{exact:true}).count(),0);assert.equal(await p.getByText('Enter Credit / Debit Card Payment Details').count(),0);
  await review.click();
  await p.getByLabel('Cash',{exact:true}).waitFor();assert.ok(await p.getByLabel('Cash',{exact:true}).isChecked());
- await p.getByLabel('Physical card machine',{exact:true}).check();await p.getByRole('button',{name:'Check pickup price',exact:true}).click();
+ await p.getByLabel('Physical card machine',{exact:true}).check();
  await p.getByText('Checking pickup price…',{exact:true}).first().waitFor();
  const place=p.getByRole('button',{name:/Place order · R 25\.00/i});await place.waitFor();await p.getByText("Service fee",{exact:true}).waitFor();await p.getByText("Promotion",{exact:true}).waitFor();await p.getByText("Total to pay at shop",{exact:true}).waitFor();assert.equal(await p.getByRole("progressbar",{name:"Order progress"}).getAttribute("aria-valuenow"),"3");assert.ok(await place.isEnabled());assert.equal(await p.getByText('I agree to the quoted total.').count(),0);
  await place.click();await p.getByText('Placing pickup order…',{exact:true}).first().waitFor();
@@ -45,7 +45,7 @@ try{await server.listen();b=await chromium.launch({headless:true,...(process.env
    await p.getByLabel('Cash',{exact:true}).waitFor();assert.equal(await p.getByLabel('Physical card machine',{exact:true}).count(),0);assert.ok(await p.getByRole('button',{name:/Place order/}).isEnabled());
   }else if(scenario==='card-only'){
    const card=p.getByLabel('Physical card machine',{exact:true});await card.waitFor();assert.equal(await p.getByLabel('Cash',{exact:true}).count(),0);assert.equal(await card.isChecked(),false);assert.ok(await p.getByText('Choose an available payment method', {exact:false}).isVisible());
-   await card.check();await p.getByRole('button',{name:'Check pickup price',exact:true}).click();await p.getByRole('button',{name:/Place order/}).waitFor();assert.ok(await p.getByRole('button',{name:/Place order/}).isEnabled());
+   await card.check();await p.getByRole('button',{name:/Place order/}).waitFor();assert.ok(await p.getByRole('button',{name:/Place order/}).isEnabled());
   }else{
    await p.getByText('This shop has not confirmed its payment methods.',{exact:false}).waitFor();assert.equal(await p.getByRole('button',{name:/Place order/}).count(),0);
   }

@@ -187,6 +187,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
               <ShoppingBag className="h-5 w-5" strokeWidth={isOrdersActive ? 2.5 : 2} />
             </motion.span>
             <AnimatePresence>
+              {/* Acknowledgement quiets reminders. A visible badge counts all active pickups. */}
               {attentionOrdersCount > 0 && (
                 <motion.span
                   key="orders-badge"
@@ -197,7 +198,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
                   className="absolute -top-1 -right-1 flex min-h-4 min-w-4"
                 >
                   <span aria-hidden="true" className="relative inline-flex rounded-full min-h-4 min-w-4 px-0.5 bg-slate-700 dark:bg-slate-300 text-[9px] font-bold text-white dark:text-slate-900 items-center justify-center border border-white dark:border-slate-900">
-                    {attentionOrdersCount>9?"9+":attentionOrdersCount}
+                    {activeOrdersCount>9?"9+":activeOrdersCount}
                   </span>
                 </motion.span>
               )}

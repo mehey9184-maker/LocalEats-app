@@ -58,6 +58,6 @@ test("all browse-only cards honestly distinguish unknown GPS from proven outside
  assert.match(card,/if \(locationUnknown\) \{[\s\S]*?if \(onRequestLocation\) onRequestLocation\(\);[\s\S]*?else showAlert\("Location needed"/);
  assert.match(card,/Location needed to order/);
  assert.match(app,/const browseOnly=outsidePickupArea \|\| locationUnknown/);
- assert.match(app,/\{locationUnknown \? "Location needed to order" : "Outside your pickup area"\}/);
+ assert.match(app,/locationUnknown && !pickupOrderingEnabled\(\) \? "Location is optional"[\s\S]*?locationUnknown \? "Location needed to order" : "Outside your pickup area"/);
  assert.match(app,/if \(!isWithinPickupArea\(shop\)\) \{\s*showAlert\(/);
 });

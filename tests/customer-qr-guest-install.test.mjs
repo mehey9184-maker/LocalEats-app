@@ -105,3 +105,9 @@ test('manual installation instructions fit Apple touch devices, Android and unsu
  assert.match(getInstallInstructions('Android Chrome/130',1).join(' '),/browser menu/);
  assert.equal(getInstallInstructions('Unknown Browser'),null);
 });
+
+test('Back from a recovered pickup never reopens checkout or duplicates tracking',()=>{
+ assert.deepEqual(entry.trackingAfterCheckout(['home','store-info','checkout']),['home','store-info','order-tracking']);
+ assert.deepEqual(entry.trackingAfterCheckout(['home','order-tracking','checkout']),['home','order-tracking']);
+ assert.deepEqual(entry.trackingAfterCheckout(['home','order-tracking','order-history','checkout']),['home','order-tracking']);
+});

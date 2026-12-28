@@ -128,6 +128,7 @@ export function CheckoutScreen({
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "card_machine">(
     "cash",
   );
+  const recheckPayment = useRef(false);
   const [currentStep, setCurrentStep] = useState<1 | 3>(1);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [phoneEditError,setPhoneEditError]=useState<string|null>(null);
@@ -340,7 +341,7 @@ export function CheckoutScreen({
   };
 
   const orderingEnabled = pickupOrderingEnabled();
-  const canSubmitPickup = orderingEnabled && !recoveryOnly && serverRecovery?.phase==="clear" && pickupQuote?.quote.can_submit === true && pickupCartMatchesIntent(cart,pickupQuote.intent) && paymentMethods?.includes(paymentMethod) === true;
+  const canSubmitPickup = orderingEnabled && !recoveryOnly && serverRecovery?.phase==="clear" && pickupQuote?.quote.can_submit === true && pickupQuote.intent.payment_method===paymentMethod && pickupCartMatchesIntent(cart,pickupQuote.intent) && paymentMethods?.includes(paymentMethod) === true;
   const local=readLocalPickupRequest(session?.user?.id ?? "");
   let localKey:string|undefined;
   let localPending:unknown;
@@ -352,6 +353,22 @@ export function CheckoutScreen({
   const manualRecovery = orderingEnabled&&(legacyManual||!serverRecovery);
   const staleLocalDraft=orderingEnabled&&serverRecovery?.phase==="clear"&&!local.marker&&!!localKey;
   const canResolveRecovery=orderingEnabled&&!!serverRecovery?.key;
+
+  // Only a deliberate change on the review screen can request a fresh price.
+  // The layout effect above retires the prior quote before this read starts.
+  const choosePayment=(method:typeof paymentMethod)=>{
+    if(method===paymentMethod || quoteLock.current || !paymentMethods?.includes(method))return;
+    recheckPayment.current=currentStep===3 && !!pickupQuote;
+    setPaymentMethod(method);
+  };
+  useEffect(()=>{
+    if(!recheckPayment.current)return;
+    recheckPayment.current=false;
+    if(currentStep===3 && orderingEnabled && isOnline && !recoveryOnly &&
+       serverRecovery?.phase==="clear" && !local.marker && !localKey && paymentMethods?.includes(paymentMethod)){
+      void reviewPickupQuote();
+    }
+  },[paymentMethod]);
   const activePriceConflict=priceConflict&&!recoveryOnly&&!recoveryChecking&&hasUnresolvedPickup&&
     serverRecovery?.phase==="reserved"&&serverRecovery.key===priceConflict.key&&serverRecovery.revision===priceConflict.revision&&
     paymentMethod===priceConflict.paymentMethod&&pickupCartMatchesIntent(cart,localPending)?priceConflict:null;
@@ -402,13 +419,19 @@ export function CheckoutScreen({
    const captured=capturePickupSession();
    const key=serverRecovery.key;
    try{
+    if(!captured.uid || captured.uid!==session?.user?.id || !captured.current())throw Error("Sign in again to check your previous order.");
     if(action==="acknowledge"&&serverRecovery.phase==="committed"&&captured.uid&&key&&captured.current()){
       const units=readSubmittedUnits(captured.uid,key);
       if(units.length)setCart(latest=>captured.current()?removeSubmittedUnits(latest,units):latest);
     }
     const state=await resolvePickupCreateRecovery(serverRecovery,action);
     if(captured.uid&&key)clearSubmittedUnits(captured.uid,key);
-    if(mounted.current){setServerRecovery(state);setPriceConflict(null);setPickupQuote(null);setPaymentPolicy(null);setCurrentStep(1);}
+    if(!mounted.current || !captured.current())return;
+    if(action==="acknowledge"){
+      setCurrentScreen("order-tracking");
+      return;
+    }
+    setServerRecovery(state);setPriceConflict(null);setPickupQuote(null);setPaymentPolicy(null);setCurrentStep(1);
    }catch(error){if(mounted.current)setPickupQuoteError(error instanceof Error?error.message:"Order status could not be confirmed.");void refreshRecovery();}
    finally{quoteLock.current=false;setLoading(false);}
   };
@@ -421,7 +444,7 @@ export function CheckoutScreen({
     errors={formErrors} nameRef={nameInputRef} phoneRef={phoneInputRef}
     onName={value=>{setCustomerName(value);setFormErrors(v=>({...v,name:""}));}}
     onPhone={value=>{const edit=editSAPhone(customerPhone,value);setCustomerPhone(edit.value);setPhoneEditError(edit.error);setFormErrors(v=>({...v,phone:edit.error??""}));}}
-    onPayment={setPaymentMethod} onClose={onBack} onReview={handleNextToStep2}
+    onPayment={choosePayment} onClose={onBack} onReview={handleNextToStep2}
     onEdit={()=>setCurrentStep(1)} onPlace={()=>void submitReviewedPickup(false)}
     onRetryQuote={()=>void reviewPickupQuote()}
     onStopQuote={()=>activeQuote.current?.abort(new Error("Price check stopped. Your cart is still here."))}
@@ -431,7 +454,7 @@ export function CheckoutScreen({
     retrySummary={hasUnresolvedPickup&&retrySummary?{...retrySummary,shopName:shops.find(shop=>shop.id===retrySummary.shopId)?.name}:null}
     unresolved={hasUnresolvedPickup} manualRecovery={manualRecovery} recovery={orderingEnabled?serverRecovery:null} recoveryChecking={recoveryChecking} legacyManual={legacyManual} staleLocalDraft={staleLocalDraft}
     onCheckRecovery={()=>void refreshRecovery()} onResolveRecovery={action=>void resolveServerRecovery(action)}
-    onOpenOrders={()=>setCurrentScreen("order-history")}
+    onOpenOrders={()=>setCurrentScreen("order-tracking")}
     onClearStaleDraft={()=>{if(localKey&&session?.user?.id&&!local.marker&&serverRecovery?.phase==="clear"){clearLocalPickupRequest(session.user.id,localKey);clearSubmittedUnits(session.user.id,localKey);setPickupQuote(null);setPickupQuoteError("");setCurrentStep(1);void refreshRecovery();}}}
     shopMissing={!primaryShop} online={isOnline}
     confirmedPickup={confirmedPickup} onDone={()=>void finishVerifiedPickup()}/>;
