@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>THERMORA — Thermal & Battery Estimator</title>
+<style>
+:root{color-scheme:light;--ink:#1A1D20;--amber:#D97724;--cream:#F4F1EA;--muted:#667078;--line:#ddd8ce;--paper:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1080px;margin:auto;padding:24px 16px 56px}.top{background:var(--ink);color:var(--cream);border-radius:18px;padding:26px;margin-bottom:20px}.eyebrow{color:#e9a15c;letter-spacing:.12em;font-size:.78rem;font-weight:700}.top h1{margin:.25rem 0;font-size:clamp(2rem,6vw,3rem);letter-spacing:.04em}.top p{max-width:720px;color:#e6e1d8;margin:8px 0 0}.warning{border:1px solid #d6a15e;background:#fff7e9;border-radius:12px;padding:14px 16px;margin:16px 0 22px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}.panel{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:18px}.panel h2{font-size:1.05rem;margin:0 0 12px}.field{display:grid;grid-template-columns:1fr 120px;gap:10px;align-items:center;margin:11px 0}.field label{font-size:.92rem}.field input{width:100%;padding:9px;border:1px solid #c8c2b8;border-radius:8px;font:inherit;color:var(--ink);background:#fff}.unit{display:block;font-size:.76rem;color:var(--muted)}.results{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:18px 0}.metric{background:var(--ink);color:var(--cream);padding:16px;border-radius:12px}.metric span{display:block;color:#d6cfc4;font-size:.82rem}.metric strong{display:block;font-size:1.6rem;margin-top:5px;font-variant-numeric:tabular-nums}.metric small{color:#d6cfc4}.sub{color:var(--muted);font-size:.9rem}.tablewrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.9rem}th,td{text-align:left;padding:9px;border-bottom:1px solid var(--line)}th{color:var(--muted)}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}button{border:0;background:var(--amber);color:#1A1D20;border-radius:9px;padding:10px 14px;font:inherit;font-weight:700;cursor:pointer}button.secondary{background:#ece8e0}.foot{font-size:.82rem;color:var(--muted);margin-top:18px}.status{font-weight:700;color:#9a4c11}
+@media(max-width:520px){.field{grid-template-columns:1fr 104px}.top{padding:20px}.panel{padding:14px}}
+</style>
+</head>
+<body>
+<main>
+<header class="top">
+<div class="eyebrow">PRODUCT ENGINEERING WORKSPACE</div>
+<h1>THERMORA</h1>
+<strong>Thermal & Battery Estimator</strong>
+<p>An offline, assumption-driven calculator for early concept research. Change the inputs to explore energy, heating time and warm-hold scenarios.</p>
+</header>
+<div class="warning"><strong>Important:</strong> This is an educational desk-study tool, not a heater, battery, PCB, charger or safety design. Results are estimates only. It does not validate a real bottle, thermal interface, battery pack, temperature control or product safety. Do not use it to select components or build a high-power circuit.</div>
+<div class="grid">
+<section class="panel">
+<h2>1. Water heating assumptions</h2>
+<div class="field"><label for="volume">Water volume <span class="unit">millilitres</span></label><input id="volume" type="number" min="0" max="5000" step="10" value="500"></div>
+<div class="field"><label for="start">Starting temperature <span class="unit">°C</span></label><input id="start" type="number" min="0" max="100" step="1" value="25"></div>
+<div class="field"><label for="target">Target temperature <span class="unit">°C</span></label><input id="target" type="number" min="0" max="100" step="1" value="55"></div>
+<div class="field"><label for="power">Electrical input power <span class="unit">watts</span></label><input id="power" type="number" min="1" max="500" step="1" value="60"></div>
+<div class="field"><label for="eff">Electrical-to-water efficiency <span class="unit">percent — assumption</span></label><input id="eff" type="number" min="1" max="100" step="1" value="75"></div>
+<div class="field"><label for="vessel">Heated metal mass <span class="unit">kg — assumption</span></label><input id="vessel" type="number" min="0" max="5" step="0.01" value="0.15"></div>
+<div class="field"><label for="steel">Metal specific heat <span class="unit">J/(kg·°C) — approximate</span></label><input id="steel" type="number" min="100" max="2000" step="10" value="500"></div>
+<div class="field"><label for="extra">Additional loss allowance <span class="unit">Wh — assumption</span></label><input id="extra" type="number" min="0" max="100" step="0.1" value="2"></div>
+</section>
+<section class="panel">
+<h2>2. Battery assumptions</h2>
+<div class="field"><label for="bv">Battery nominal voltage <span class="unit">volts</span></label><input id="bv" type="number" min="1" max="60" step="0.1" value="7.4"></div>
+<div class="field"><label for="ah">Battery capacity <span class="unit">amp-hours</span></label><input id="ah" type="number" min="0" max="100" step="0.1" value="5"></div>
+<div class="field"><label for="usable">Usable fraction <span class="unit">percent — assumption</span></label><input id="usable" type="number" min="1" max="100" step="1" value="80"></div>
+<div class="field"><label for="conv">Battery-to-heater efficiency <span class="unit">percent — assumption</span></label><input id="conv" type="number" min="1" max="100" step="1" value="90"></div>
+<div class="field"><label for="loss">Average thermal loss <span class="unit">watts — unknown until measured</span></label><input id="loss" type="number" min="0" max="20" step="0.1" value="1"></div>
+<div class="field"><label for="hours">Warm-hold duration <span class="unit">hours</span></label><input id="hours" type="number" min="0" max="72" step="0.5" value="4"></div>
+<div class="field"><label for="standby">Electronics average load <span class="unit">watts — assumption</span></label><input id="standby" type="number" min="0" max="10" step="0.01" value="0.1"></div>
+<p class="sub">Battery values are hypothetical placeholders. Real packs need cell, protection, current, temperature and ageing data.</p>
+</section>
+</div>
+<div class="results" aria-live="polite">
+<div class="metric"><span>Water-only heat</span><strong id="waterWh">—</strong><small>Wh</small></div>
+<div class="metric"><span>Estimated metal heat</span><strong id="metalWh">—</strong><small>Wh</small></div>
+<div class="metric"><span>Estimated electrical warm-up</span><strong id="inputWh">—</strong><small>Wh incl. allowance</small></div>
+<div class="metric"><span>Estimated warm-up time</span><strong id="time">—</strong><small>minutes</small></div>
+<div class="metric"><span>Battery nominal energy</span><strong id="nominal">—</strong><small>Wh</small></div>
+<div class="metric"><span>Estimated usable heater energy</span><strong id="deliverable">—</strong><small>Wh after assumptions</small></div>
+</div>
+<section class="panel">
+<h2>3. Warm-hold scenarios</h2>
+<p class="sub">These are hypothetical constant heat-loss scenarios. Real heat loss changes with vessel design, fill level, ambient temperature, lid use and temperature difference.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Assumed heat loss</th><th>Heat over selected duration</th><th>Battery energy incl. electronics</th><th>Indicative runtime from assumed battery</th></tr></thead>
+<tbody id="holdRows"></tbody>
+</table></div>
+<p class="foot" id="warning"></p>
+</section>
+<div class="actions">
+<button type="button" id="reset">Reset example values</button>
+<button type="button" class="secondary" onclick="window.print()">Print / Save as PDF</button>
+</div>
+<p class="foot">Physics used: water mass ≈ volume in litres × 1 kg/L; water energy = mass × 4,186 J/(kg·°C); metal energy = mass × entered specific heat × temperature change; Wh = joules ÷ 3,600; nominal battery Wh = volts × Ah. Heating time includes user-entered efficiency and the added loss allowance. The calculator deliberately does not infer a bottle's actual heat loss.</p>
+</main>
+<script>
+const ids=["volume","start","target","power","eff","vessel","steel","extra","bv","ah","usable","conv","loss","hours","standby"];
+const defaults={volume:500,start:25,target:55,power:60,eff:75,vessel:0.15,steel:500,extra:2,bv:7.4,ah:5,usable:80,conv:90,loss:1,hours:4,standby:0.1};
+const num=id=>Number(document.getElementById(id).value);
+const fmt=(n,d=2)=>Number.isFinite(n)?n.toFixed(d):"—";
+function calculate(){
+ const volume=num("volume"),start=num("start"),target=num("target"),power=num("power");
+ const eff=num("eff")/100, metal=num("vessel"), steel=num("steel"), extra=num("extra");
+ const bv=num("bv"),ah=num("ah"),usable=num("usable")/100,conv=num("conv")/100;
+ const loss=num("loss"),hours=num("hours"),standby=num("standby");
+ const valid=ids.every(id=>Number.isFinite(num(id))) && volume>=0 && power>0 && bv>0 && ah>=0 && eff>0 && conv>0;
+ if(!valid){document.getElementById("warning").textContent="Check that every input is a valid number and power/efficiency values are greater than zero.";return;}
+ const dt=Math.max(0,target-start);
+ const kg=volume/1000;
+ const water=kg*4186*dt/3600;
+ const metalWh=metal*steel*dt/3600;
+ const useful=water+metalWh;
+ const electric=(useful/eff)+extra;
+ const minutes=power>0?(electric/power)*60:NaN;
+ const nominal=bv*ah;
+ const deliverable=nominal*usable*conv;
+ const set=(id,val)=>document.getElementById(id).textContent=val;
+ set("waterWh",fmt(water));set("metalWh",fmt(metalWh));set("inputWh",fmt(electric));set("time",fmt(minutes,1));set("nominal",fmt(nominal));set("deliverable",fmt(deliverable));
+ const runtimeBattery=nominal*usable;
+ const scenarios=[0.5,1,2];
+ document.getElementById("holdRows").innerHTML=scenarios.map(w=>{
+   const heat=w*hours;
+   const battery=(w/conv+standby)*hours;
+   const runtime=(w/conv+standby)>0?runtimeBattery/(w/conv+standby):Infinity;
+   return '<tr><td>'+fmt(w,1)+' W</td><td>'+fmt(heat)+' Wh</td><td>'+fmt(battery)+' Wh</td><td>'+(Number.isFinite(runtime)?fmt(runtime,1)+' h':'—')+'</td></tr>';
+ }).join("");
+ let message="Scenario only: average thermal loss has not been measured. Runtime is battery-side energy divided by assumed continuous load; it excludes battery ageing, temperature effects and detailed power-path behaviour.";
+ if(target<start) message="Target is below the starting temperature: the calculator does not model cooling. "+message;
+ if(electric>deliverable && deliverable>0) message="The estimated warm-up electrical energy exceeds the assumed battery-deliverable heater energy. "+message;
+ set("warning",message);
+}
+ids.forEach(id=>document.getElementById(id).addEventListener("input",calculate));
+document.getElementById("reset").addEventListener("click",()=>{for(const id of ids)document.getElementById(id).value=defaults[id];calculate();});
+calculate();
+</script>
+</body>
+</html>
