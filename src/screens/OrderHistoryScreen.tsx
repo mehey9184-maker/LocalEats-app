@@ -257,7 +257,9 @@ export function OrderHistoryScreen({
 
             const acknowledged=isAcknowledgedReady(order,isReadyAcknowledged);
             const finished=isFinishedPickup(order);
-            const payment=order.payment_status==="paid"?"Paid at shop":order.payment_status==="unpaid"?"Unpaid · Pay at shop":"Payment status unavailable";
+            const payment=order.payment_status==="paid" ? "Paid at shop"
+              : order.payment_status!=="unpaid" ? "Payment status unavailable"
+              : finished ? "No payment recorded" : "Unpaid · Pay at shop";
             let directions:string|undefined;
             if(!finished&&shop&&typeof shop.latitude==="number"&&typeof shop.longitude==="number"){try{const p=requireRealLocation({lat:shop.latitude,lng:shop.longitude});directions="https://www.google.com/maps/dir/?"+new URLSearchParams({api:"1",destination:p.lat+","+p.lng});}catch{}}
             return (

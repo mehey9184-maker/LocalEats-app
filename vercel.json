@@ -8,6 +8,7 @@
   ],
   "git": {
     "deploymentEnabled": {
+      "review/pickup-p1-20261229": false,
       "review/final-pickup-customer-20261227": false,
       "review/customer-price-conflict-20261226": false,
       "review/le-ux-clarity-accuracy-20261226": false,

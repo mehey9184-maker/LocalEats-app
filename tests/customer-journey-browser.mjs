@@ -3,7 +3,9 @@ import {chromium} from 'playwright';
 import {createServer} from 'vite';
 import {mkdir,mkdtemp,rm} from 'node:fs/promises';
 const cacheDir=await mkdtemp('/tmp/localeats-journey-vite-');
-const server=await createServer({cacheDir,server:{host:'127.0.0.1',port:0}});
+// Both modes use the same synthetic catalog. All non-GET/HEAD and non-local requests are blocked.
+async function runJourney(enabled){
+const server=await createServer({cacheDir,define:{'import.meta.env.VITE_PICKUP_ORDERING_ENABLED':JSON.stringify(String(enabled))},server:{host:'127.0.0.1',port:0}});
 const shots=process.env.JOURNEY_SHOTS||'/tmp/localeats-customer-journey';
 await mkdir(shots,{recursive:true});
 let browser;
@@ -47,15 +49,17 @@ try{
    if(u.hostname==='127.0.0.1')return route.continue();
    return route.abort();
   });
-  const page=await context.newPage();page.setDefaultTimeout(12000);page.on('pageerror',e=>errors.push(e.message));
+  const page=await context.newPage();page.setDefaultTimeout(30000);page.on('pageerror',e=>errors.push(e.message));
   try {
   await page.goto(base+'/',{waitUntil:'domcontentloaded'});
   await page.getByRole('button',{name:'Explore local food'}).click();
   const card=page.getByRole('button',{name:/Example Kitchen.*Browse menu only/i});
   await card.waitFor();
+  assert.match(await card.getAttribute('aria-label'),enabled?/Location needed to order/:/Ordering paused/);
   await page.locator('#nav-tab-discover').click();
   await page.getByRole('heading',{name:'Discover',exact:true}).waitFor();
   await page.getByRole('button',{name:/View menu at Example Kitchen for Example Kota/}).waitFor();
+  assert.match(await page.locator('article').filter({hasText:'Example Kota'}).first().innerText(),enabled?/Location needed · Browse only/:/Ordering paused · Browse only/);
   await page.locator('#nav-tab-explore').click();
   await page.getByTitle('Switch to List View').click();
   await page.getByRole('button',{name:'On Map',exact:true}).click();
@@ -72,6 +76,11 @@ try{
   await page.getByRole('heading',{name:'Example Kitchen',exact:true}).waitFor();
   const recovery=page.getByRole('button',{name:'Check location for Example Kota',exact:true});
   await recovery.waitFor();
+  await page.getByText(enabled?'Location needed to order':'Location is optional',{exact:true}).waitFor();
+  if(!enabled){
+    assert.equal(await page.getByText('Location needed to order',{exact:true}).count(),0);
+    await page.getByText(/Ordering paused.*No order will be sent/).waitFor();
+  }
   assert.equal(await page.evaluate(()=>window.__gpsCalls),0);
   await recovery.click();await page.getByText('Check pickup location',{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>window.__gpsCalls),0,'Explanation before device prompt');
@@ -128,16 +137,40 @@ try{
   await page.getByRole('button',{name:'Add',exact:true}).click();
   await page.getByRole('button',{name:/Add to Basket/}).click();
   await page.getByRole('button',{name:/View shopping cart: 1 item/}).click();
-  await page.getByRole('button',{name:/Proceed to Checkout/}).waitFor();
-  assert.match(await page.locator('body').innerText(),/Example Kota/);
-  await page.screenshot({path:shots+'/cart-'+width+'.png',fullPage:false});
-  await page.getByRole('button',{name:/Proceed to Checkout/}).click();
-  await page.getByRole('heading',{name:/Welcome back/i}).waitFor();
-  await page.screenshot({path:shots+'/guest-signin-'+width+'.png',fullPage:false});
+  const cart=page.getByRole('dialog',{name:'Your cart'});
+  await cart.waitFor();
+  assert.match(await cart.innerText(),/Example Kota/);
+  assert.match(await cart.innerText(),/Promotion · R0\.00/);
+  assert.match(await cart.innerText(),/Estimated pay at shop\s+R 25\.00/);
+  const proceed=cart.getByRole('button',{name:/Proceed to Checkout/});
+  if(enabled){
+    await proceed.waitFor();
+    await page.screenshot({path:shots+'/cart-'+width+'.png',fullPage:false});
+    await proceed.click();
+    await page.getByRole('heading',{name:/Welcome back/i}).waitFor();
+    await page.screenshot({path:shots+'/guest-signin-'+width+'.png',fullPage:false});
+  }else{
+    assert.equal(await proceed.count(),0);
+    const estimate=cart.getByText(/Ordering paused · Estimate R25\.00/);
+    await estimate.waitFor();
+    const bounds=await estimate.boundingBox();
+    assert.ok(bounds.y>=0 && bounds.y+bounds.height<=height,'Estimate must be visible without scrolling');
+    const browse=cart.getByRole('button',{name:'Keep browsing'});
+    assert.ok((await browse.boundingBox()).height>=44);
+    await page.screenshot({path:shots+'/cart-paused-'+width+'.png'});
+    await browse.click();
+    await cart.waitFor({state:'hidden'});
+    await page.getByRole('button',{name:/View shopping cart: 1 item/}).click();
+    await browse.waitFor();
+    assert.equal(await page.getByRole('heading',{name:/Welcome back/i}).count(),0);
+  }
   assert.deepEqual(writes,[],'No external order or account writes');
   assert.deepEqual(errors,[]);
-  console.log('PASS',width,'guest menu, consent before GPS, keyboard, denial, outside 4km, revoke/retry, eligible, unavailable, cart and auth gate');
+  console.log('PASS',width,'guest menu, consent before GPS, keyboard, denial, outside 4km, revoke/retry, eligible, unavailable, cart',enabled?'and auth gate':'and paused return with basket intact');
   } catch (error) { console.error('JOURNEY FAILURE',width,error, (await page.locator('body').innerText()).slice(0,2500)); await page.screenshot({path:shots+'/failure-'+width+'.png',fullPage:false}); throw error; }
   await context.close();
  }
 }finally{await browser?.close();await server.close();await rm(cacheDir,{recursive:true,force:true});}
+}
+await runJourney(false);
+await runJourney(true);

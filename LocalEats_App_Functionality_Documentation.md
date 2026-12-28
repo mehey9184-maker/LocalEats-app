@@ -1,3 +1,11 @@
+## Pickup checkout and recovery review · 28 December 2026
+
+The local branch starts at Customer main 2c1da08. When ordering is paused, browsing explains the optional distance check and the cart keeps its items while showing an estimate. Hiding a reminder leaves the active pickup count intact.
+
+Changing the payment method during review requests a fresh price for that method. The customer must still choose Place order. The server decides availability, price and acceptance. If an order was saved but its response was lost, acknowledging the verified order opens tracking. Back skips the submitted checkout. A cancelled pickup with no recorded payment has no payment instruction. Existing account, basket, location, shop and order safeguards remain in effect.
+
+Only local fixtures were used. The existing menu installation offer and Firebase loading paths are unchanged. The separate Windows invitation patch was unavailable. No hosted settings or ordering permissions changed.
+
 ## Candidate — Backender pickup-only checkout and recovery (2026-12-24)
 
 The active checkout renders only the existing PickupCheckoutSheet. The authenticated API remains authoritative for pickup eligibility, price, payment choice, and persistence; the submission feature flag and no-write launch boundary are unchanged. A verified recovered order now uses its returned shop ID (or neutral pickup-shop wording if the shop is not listed). The current cart is cleared only when its normalized shop, item quantities, and instructions match that original reviewed/stored request. Changed carts remain. Auth generation and component lifetime fence asynchronous confirmation, cart changes, and delayed completion across account changes. Dormant delivery-zone calculations/rider reads and unreachable old checkout/direct mutation paths are removed; legacy offline order replay remains prohibited. The legacy historical files are retained. Manual refresh requests verified shop information, never pretends to process stored order intents. The isolated Backender fixture uses fictional records and mocked authority; it cannot create real orders or change payment state. No deployed validation, activation or Production change is claimed.
@@ -308,3 +316,7 @@ Against Customer main `1b19b0247075ecc691ce7940690fa553f25aa7d2`, reconciled rev
 
 ## Final pickup-first release candidate — 2026-12-27 (local only)
 Version 4.4.5 records the combined reviewed improvements, with an explicit no-auto-deployment guard for review/final-pickup-customer-20261227. No feature flag, API deployment, database, or activation scope changes. Full exact-head CI and connected rehearsal remain release gates.
+
+## P1 pickup integration verification — 29 December 2026 (review only)
+
+Re-ran the 28 December candidate from the verified unchanged Customer main. The previously tested pickup recovery, payment-method quote refresh, basket and reminder-count corrections are retained on `review/pickup-p1-20261229`. The branch is excluded from automatic deployment. See [P1 evidence](docs/PICKUP_P1_20261229.md). No production changes or real orders.

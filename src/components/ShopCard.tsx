@@ -50,7 +50,7 @@ export const ShopCard = memo(
     const outsidePickupArea = isOutsidePickupArea(shop);
     const locationUnknown = shop.distance === undefined;
     const browseOnly = outsidePickupArea || locationUnknown;
-    const centralLocation = locationUnknown && locationGuidanceVisible;
+    const centralLocation = locationUnknown && (locationGuidanceVisible || !orderingEnabled);
     const notAcceptingOrders = status.message === "Away / Not Accepting Orders";
     const trustState=shopCardTrustState({
       outsidePickupArea,locationUnknown,notAcceptingOrders,
@@ -113,7 +113,7 @@ export const ShopCard = memo(
         aria-label={outsidePickupArea
           ? `${shop.name}. ${distanceStr} away. Outside the 4 kilometer pickup area. Browse menu only.`
           : locationUnknown
-            ? `${shop.name}. Location needed to order. Browse menu only.`
+            ? orderingEnabled ? `${shop.name}. Location needed to order. Browse menu only.` : `${shop.name}. Ordering paused. Browse menu only.`
             : notAcceptingOrders
               ? warning.availability?.title==="Closed now"
                 ? `${shop.name}. Closed now. ${warning.availability.detail} Browse menu only.`
@@ -242,7 +242,7 @@ export const ShopCard = memo(
           </div>
 
           <div className="flex items-center gap-2 mt-auto pt-1 overflow-hidden flex-wrap">
-            {browseOnly && !(locationUnknown && locationGuidanceVisible) && (
+            {browseOnly && !centralLocation && (
               <div className="flex w-full items-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 dark:border-slate-700 dark:bg-slate-800">
                 <MapPinOff className="w-4 h-4 shrink-0 text-slate-700 dark:text-slate-200" aria-hidden="true" />
                 <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
