@@ -39,7 +39,7 @@ interface CartDrawerProps {
     customizations?: { name: string; price: number }[]
   ) => void;
   onClearCart: () => void;
-  onProceedToCheckout: () => void;
+  onProceedToCheckout?: () => void;
   triggerHaptic?: (pattern?: number | number[]) => void;
 }
 
@@ -72,7 +72,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const handleCheckoutClick = () => {
     if (triggerHaptic) triggerHaptic(15);
     onClose();
-    onProceedToCheckout();
+    onProceedToCheckout?.();
   };
 
   return (
@@ -261,8 +261,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   <span className="font-bold text-slate-900 dark:text-white">R {estDeliveryFee.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between text-[13px] text-slate-600 dark:text-slate-300 font-medium">
-                  <span>Service Fee</span>
-                  <span className="font-bold text-slate-900 dark:text-white">R {serviceFee.toFixed(2)}</span>
+                  <span>Service fee</span>
+                  <span className="font-bold text-slate-900 dark:text-white">
+                    {fulfillment === "collection" && serviceFee === 0 && <span className="text-emerald-700 dark:text-emerald-300">Promotion · </span>}
+                    R{serviceFee.toFixed(2)}
+                  </span>
                 </div>
                 <div className="border-t border-slate-200 dark:border-slate-700 pt-2 flex justify-between text-sm font-black text-slate-900 dark:text-white">
                   <span>{fulfillment === "collection" ? "Estimated pay at shop" : "Est. Total"}</span>
@@ -275,7 +278,16 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
             {/* Bottom Checkout CTA Bar */}
             <div className="p-4 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 shrink-0 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]">
-              <button
+              {!onProceedToCheckout ? (
+                <>
+                  <p role="status" className="mb-2 text-center text-sm text-slate-700 dark:text-slate-300">
+                    Ordering paused · Estimate <strong className="whitespace-nowrap tabular-nums">R{estimatedTotal.toFixed(2)}</strong>
+                  </p>
+                  <button type="button" onClick={onClose} className="le-polish-primary w-full min-h-[48px] rounded-2xl px-3 py-3 text-sm font-semibold text-white">
+                    Keep browsing
+                  </button>
+                </>
+              ) : <button
                 type="button"
                 onClick={handleCheckoutClick}
                 className="le-polish-primary w-full min-h-[48px] py-3 px-3 text-white rounded-2xl font-semibold text-[14px] flex flex-wrap items-center justify-between gap-2"
@@ -290,7 +302,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   <span>R {estimatedTotal.toFixed(2)}</span>
                   <ArrowRight className="w-4 h-4" />
                 </div>
-              </button>
+              </button>}
             </div>
           </>
         )}

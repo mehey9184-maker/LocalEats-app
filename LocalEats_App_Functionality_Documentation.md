@@ -1,3 +1,11 @@
+## Pickup checkout and recovery review · 28 December 2026
+
+The local branch starts at Customer main 2c1da08. When ordering is paused, browsing explains the optional distance check and the cart keeps its items while showing an estimate. Hiding a reminder leaves the active pickup count intact.
+
+Changing the payment method during review requests a fresh price for that method. The customer must still choose Place order. The server decides availability, price and acceptance. If an order was saved but its response was lost, acknowledging the verified order opens tracking. Back skips the submitted checkout. A cancelled pickup with no recorded payment has no payment instruction. Existing account, basket, location, shop and order safeguards remain in effect.
+
+Only local fixtures were used. The existing menu installation offer and Firebase loading paths are unchanged. The separate Windows invitation patch was unavailable. No hosted settings or ordering permissions changed.
+
 ## Candidate — Backender pickup-only checkout and recovery (2026-12-24)
 
 The active checkout renders only the existing PickupCheckoutSheet. The authenticated API remains authoritative for pickup eligibility, price, payment choice, and persistence; the submission feature flag and no-write launch boundary are unchanged. A verified recovered order now uses its returned shop ID (or neutral pickup-shop wording if the shop is not listed). The current cart is cleared only when its normalized shop, item quantities, and instructions match that original reviewed/stored request. Changed carts remain. Auth generation and component lifetime fence asynchronous confirmation, cart changes, and delayed completion across account changes. Dormant delivery-zone calculations/rider reads and unreachable old checkout/direct mutation paths are removed; legacy offline order replay remains prohibited. The legacy historical files are retained. Manual refresh requests verified shop information, never pretends to process stored order intents. The isolated Backender fixture uses fictional records and mocked authority; it cannot create real orders or change payment state. No deployed validation, activation or Production change is claimed.

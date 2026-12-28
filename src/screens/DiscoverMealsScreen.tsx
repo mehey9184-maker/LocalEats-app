@@ -60,7 +60,7 @@ export function DiscoverMealsScreen({shops,onHome,onExplore,onSelectShop,onScanF
      <div className={singleMeal?"grid grid-cols-1 gap-3 max-w-sm":"grid grid-cols-1 gap-3 min-[370px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4"}>{visibleMeals.map(({shop,item})=>{
       const status=statusByShop.get(shop.id),outside=isOutsidePickupArea(shop),within=isWithinPickupArea(shop);
       const hoursKnown=!!shop.opening_time&&!!shop.closing_time;
-      const text=outside?"Outside 4 km · Browse only":!within?"Location needed · Browse only":!orderingEnabled?"Ordering paused · Browse only":status?.message==="Away / Not Accepting Orders"?"Pickup unavailable · Browse only":status?.isOpen&&hoursKnown?"Open now":!hoursKnown?"Hours unavailable":"Closed now · Browse only";
+      const text=outside?"Outside 4 km · Browse only":!orderingEnabled?"Ordering paused · Browse only":!within?"Location needed · Browse only":status?.message==="Away / Not Accepting Orders"?"Pickup unavailable · Browse only":status?.isOpen&&hoursKnown?"Open now":!hoursKnown?"Hours unavailable":"Closed now · Browse only";
       return <article key={shop.id+":"+item.id} className="le-product-card flex flex-col border border-slate-200 bg-white shadow-[0_2px_5px_rgba(15,23,42,0.06),0_8px_18px_rgba(15,23,42,0.035)] dark:border-slate-800 dark:bg-slate-900">
        <BlurUpImage src={item.image} alt={item.name} imageWidth={singleMeal?600:320} className="le-product-bleed aspect-[16/10] sm:aspect-[4/3] w-full [&>img]:object-[center_35%]"/>
        <div className="le-product-body flex flex-1 flex-col gap-3">

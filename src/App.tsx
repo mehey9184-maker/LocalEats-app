@@ -295,7 +295,7 @@ import { AppHelp } from "./components/AppHelp";
 import { StartupExperience } from "./components/StartupExperience";
 import {CustomerInstallOffer} from "./components/CustomerInstallOffer";
 import {createMenuInstallInvite} from "./services/menuInstallInvite";
-import {qrShopId, withoutShopLink, createCheckoutReturn, signedInCustomer, checkoutNavigationStack, completedSignInScreen} from "./services/customerEntry";
+import {qrShopId, withoutShopLink, createCheckoutReturn, signedInCustomer, checkoutNavigationStack, trackingAfterCheckout, completedSignInScreen} from "./services/customerEntry";
 import {ENTRY_CHANGED, ENTRY_COOKIES,readRememberedCart,persistRememberedCart,hasActivePickup} from "./services/entryConsent";
 import {mergeHostedProfile} from "./services/customerProfileHydration";
 import { BottomNavigation } from "./components/BottomNavigation";
@@ -2731,6 +2731,7 @@ export default function App() {
                   pushRegistrationAvailable={["localeatssa.co.za","www.localeatssa.co.za"].includes(window.location.hostname)}
                   dataSaverEnabled={dataSaverEnabled}
                   pickupAttentionCount={pickupAttention}
+                  activePickupCount={trackedPickupCount}
                   isSyncing={isSyncing}
                   onOpenCart={() => setIsCartDrawerOpen(true)}
                 />
@@ -3085,7 +3086,12 @@ export default function App() {
                       checkoutLocationIssue={checkoutRecoveryOnly?null:checkoutLocationIssue}
                       runWithProcessing={runWithProcessing}
                       setPreviousScreen={setPreviousScreen}
-                      setCurrentScreen={setCurrentScreen}
+                      setCurrentScreen={screen => {
+                        if (screen !== "order-tracking") return setCurrentScreen(screen);
+                        setPickupTrackingTarget(null);
+                        setCheckoutRecoveryOnly(false);
+                        setCurrentScreenStack(stack => trackingAfterCheckout(stack) as Screen[]);
+                      }}
                       triggerHaptic={triggerHaptic}
                     />
                   </Suspense>
@@ -3141,7 +3147,7 @@ export default function App() {
             onUpdateQuantity={updateCartQuantity}
             onRemoveItem={removeItemFromCart}
             onClearCart={clearCart}
-            onProceedToCheckout={requestCheckout}
+            onProceedToCheckout={pickupOrderingEnabled() ? requestCheckout : undefined}
             triggerHaptic={triggerHaptic}
           />
 
@@ -3334,6 +3340,7 @@ function HomeScreen({
   orderAlertsDisabled=false,pushRegistrationConfirmed=false,pushRegistrationBusy=false,pushRegistrationAvailable=true,
   dataSaverEnabled,
   pickupAttentionCount = 0,
+  activePickupCount = 0,
   isSyncing = false,
   onOpenCart,
 }: {
@@ -3386,6 +3393,7 @@ function HomeScreen({
   orderAlertsDisabled?:boolean;pushRegistrationConfirmed?:boolean;pushRegistrationBusy?:boolean;pushRegistrationAvailable?:boolean;
   dataSaverEnabled?: boolean;
   pickupAttentionCount?: number;
+  activePickupCount?: number;
   isSyncing?: boolean;
   onOpenCart?: () => void;
 }) {
@@ -4246,11 +4254,11 @@ function HomeScreen({
           </div>
         </motion.div>
 
-        {!userLocation && <LocationActionCard onCheck={onRequestLocation} issue={locationIssue} checking={locationChecking}/>}
+        {!userLocation && <LocationActionCard onCheck={onRequestLocation} issue={locationIssue} checking={locationChecking} orderingEnabled={pickupOrderingEnabled()}/>}
 
         {/* Optional permission remains an explicit user action; no automatic prompt. */}
         {session && !orderAlertsDisabled && pickupAttentionCount > 0 && (notificationPermissionStatus !== "granted" || (pushRegistrationAvailable&&!pushRegistrationConfirmed)) && notificationPermissionStatus !== "unsupported" && !notificationBannerDismissed && (
-          <OrderAlertActionCard activeCount={pickupAttentionCount} permission={notificationPermissionStatus} registrationBusy={pushRegistrationBusy}
+          <OrderAlertActionCard activeCount={activePickupCount} attentionCount={pickupAttentionCount} permission={notificationPermissionStatus} registrationBusy={pushRegistrationBusy}
             onEnable={()=>void handleRequestNotifications()} onDismiss={handleDismissNotificationBanner}/>
         )}
 
@@ -4370,7 +4378,7 @@ function HomeScreen({
         </section>
         {/* Optional alerts belong below browsing; an active pickup keeps recovery above. */}
         {session && !orderAlertsDisabled && pickupAttentionCount === 0 && (notificationPermissionStatus !== "granted" || (pushRegistrationAvailable&&!pushRegistrationConfirmed)) && notificationPermissionStatus !== "unsupported" && !notificationBannerDismissed && (
-          <OrderAlertActionCard activeCount={0} permission={notificationPermissionStatus} registrationBusy={pushRegistrationBusy}
+          <OrderAlertActionCard activeCount={activePickupCount} attentionCount={pickupAttentionCount} permission={notificationPermissionStatus} registrationBusy={pushRegistrationBusy}
             onEnable={()=>void handleRequestNotifications()} onDismiss={handleDismissNotificationBanner}/>
         )}
 
@@ -5808,17 +5816,20 @@ function StoreInfoScreen({
       {(outsidePickupArea || locationUnknown) && (
         <div role="status" className="mx-4 mt-4 le-context-message border border-slate-200 bg-slate-50 dark:bg-slate-900 dark:border-slate-700">
           <p className="font-bold text-slate-900 dark:text-white">
-            {locationUnknown ? "Location needed to order" : "Outside your pickup area"}
+            {locationUnknown && !pickupOrderingEnabled() ? "Location is optional" :
+              (locationUnknown ? "Location needed to order" : "Outside your pickup area")}
           </p>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
             {locationUnknown
-              ? locationIssue || "Allow your real location to check pickup within 4 km. No ordering without a verified location."
+              ? !pickupOrderingEnabled() && !locationIssue
+                ? "Check your distance to preview a cart for shops within 4 km. Browse prices without sharing your location."
+                : locationIssue || "Allow your real location to check pickup within 4 km. No ordering without a verified location."
               : `This shop is ${shop.distance?.toFixed(1)} km away. Choose a shop within 4 km, or browse this menu for later.`}
           </p>
           {locationUnknown && <button type="button" disabled={locationChecking} onClick={onRequestLocation} className="mt-2 min-h-11 rounded-xl bg-[#c2410c] px-4 text-sm font-semibold text-white disabled:opacity-60">{locationChecking ? "Checking location…" : locationIssue ? "Check again" : "Check location"}</button>}
         </div>
       )}
-      {!pickupOrderingEnabled() && <p role="status" className="mx-4 mt-3 text-sm font-medium text-slate-600 dark:text-slate-300">Ordering paused. You can browse the menu and review prices; no orders can be sent.</p>}
+      {!pickupOrderingEnabled() && <p role="status" className="mx-4 mt-3 text-sm font-medium text-slate-600 dark:text-slate-300">Ordering paused. You can review prices and your cart. No order will be sent.</p>}
       {storeStatus.warning && (
         <div role="status" className="mx-4 mt-4 le-context-message border border-slate-200 bg-slate-50 dark:bg-slate-900 dark:border-slate-700">
           <p className="font-bold text-slate-900 dark:text-white">{storeStatus.warning.title}</p>
