@@ -1,5 +1,6 @@
 import {PickupLocationProgress} from "./components/PickupLocationProgress";
 import {acquirePickupLocation} from "./services/pickupLocationAcquisition";
+import {shouldRefreshPickupLocation,LOCATION_CHECK_INTERVAL_MS} from "./services/pickupLocationRefresh";
 import {pickupLocationFailure,pickupLocationQualityRecovery} from "./services/pickupLocationFailure";
 import {readCustomerAlertPreference,saveCustomerAlertPreference,customerAlertPreferenceKey,clearCustomerPushBinding} from "./services/customerAlertPreference";
 import {restorePickupCart,attachCartUnits,addPickupCartLine,changePickupCartLine} from "./services/pickupCartRules";
@@ -632,6 +633,13 @@ export default function App() {
   const [locationChecking, setLocationChecking] = useState(false);
   const locationRequestGeneration = useRef(0);
   const locationRequestInFlight = useRef(false);
+  const locationPermission=useRef<PermissionState|"unknown">("unknown");
+  const [locationNeedsPermission,setLocationNeedsPermission]=useState(false);
+  const locationAutoAllowed=useRef(false);
+  const locationAutoStopped=useRef(false);
+  const locationLastAttempt=useRef<number|null>(null);
+  const locationAutoFailures=useRef(0);
+
   const locationRequestCancel=useRef<(()=>void)|null>(null);
   const [locationProgressOpen,setLocationProgressOpen]=useState(false);
   const [locationAccuracy,setLocationAccuracy]=useState<number|null>(null);
@@ -912,6 +920,8 @@ export default function App() {
     }
   }, [notification]);
   const [userLocation, setUserLocation] = useState<FreshPickupLocation|null>(null);
+  const latestPickupLocation=useRef(userLocation);
+  latestPickupLocation.current=userLocation;
   const displayedCatalogKeyRef=useRef<string|null>(null);
   const noVisibleShops=useMemo<Shop[]>(()=>[],[]);
   // Browse-only is a DIFFERENT catalog from the exact verified GPS catalog.
@@ -1234,8 +1244,11 @@ export default function App() {
 
   const requestLocation = useCallback((silent = false) => {
     if(locationRequestInFlight.current)return;
+    if(silent!==true){locationAutoStopped.current=false;locationAutoFailures.current=0;}
+    locationLastAttempt.current=Date.now();
     const generation = ++locationRequestGeneration.current;
     if (!navigator.geolocation) {
+      locationAutoAllowed.current=false;locationAutoFailures.current++;
       setLocationChecking(false);
       setUserLocation(null);
       setLocationIssue("Location is unavailable in this browser. Use a browser with location access to find pickup shops.");
@@ -1249,7 +1262,7 @@ export default function App() {
     }
 
     locationRequestInFlight.current=true;
-    setLocationChecking(true);setLocationAccuracy(null);setLocationProgressOpen(silent!==true);
+    setLocationChecking(true);setLocationIssue(null);setLocationAccuracy(null);setLocationProgressOpen(silent!==true);
     try {locationRequestCancel.current=acquirePickupLocation(navigator.geolocation,{
       position:
       (position) => {
@@ -1258,10 +1271,15 @@ export default function App() {
         setLocationChecking(false);setLocationProgressOpen(false);
         const fresh=readFreshPickupLocation(position);
         if(!fresh){
+          locationAutoFailures.current++;
           setUserLocation(null);
           setLocationIssue(pickupLocationQualityRecovery(position));
           return;
         }
+        locationAutoAllowed.current=true;
+        locationAutoStopped.current=false;
+        locationAutoFailures.current=0;
+        setLocationNeedsPermission(false);
         setLocationIssue(null);
         // Clear only a previous location error; never dismiss an order alert.
         setNotification(previous=>previous?.type==="info" && /^(Location access denied|Location timed out|Could not get your location automatically|Geolocation is not supported|Location is unavailable)/i.test(previous.message) ? null : previous);
@@ -1279,6 +1297,8 @@ export default function App() {
         }
         // Any denied/timed-out GPS must revoke previously displayed
         // distance/ordering claims; fall back only to public browse-only data.
+        locationAutoFailures.current++;
+        if(error.code===1){locationAutoAllowed.current=false;locationPermission.current="denied";setLocationNeedsPermission(false);}
         setUserLocation(null);
         const failure=pickupLocationFailure(error.code);
         setLocationIssue(failure.issue);
@@ -1289,23 +1309,35 @@ export default function App() {
         });
       },
       progress:accuracy=>{if(generation===locationRequestGeneration.current)setLocationAccuracy(accuracy);},
-    });}catch{locationRequestInFlight.current=false;setLocationChecking(false);setLocationProgressOpen(false);setUserLocation(null);setLocationIssue("Location is unavailable. Check device settings and try again.");}
+    },undefined,{allowRecentFix:!latestPickupLocation.current});}catch{locationAutoFailures.current++;locationRequestInFlight.current=false;setLocationChecking(false);setLocationProgressOpen(false);setUserLocation(null);setLocationIssue("Location is unavailable. Check device settings and try again.");}
   }, []);
 
   const cancelPickupLocationCheck=useCallback(()=>{
+    locationAutoStopped.current=true;
     ++locationRequestGeneration.current;locationRequestCancel.current?.();locationRequestCancel.current=null;
     locationRequestInFlight.current=false;setLocationChecking(false);setLocationProgressOpen(false);setUserLocation(null);
     setLocationIssue("Location check stopped. You can still browse or check again.");
   },[]);
   useEffect(()=>()=>{++locationRequestGeneration.current;locationRequestCancel.current?.();locationRequestInFlight.current=false;},[]);
   const explainPickupLocation=()=>showConfirm("Check pickup location","Allow your device location to check whether this shop is within 4 km. You can still browse without it.",()=>requestLocation(false),"Check location","Not now");
+  // The first Home card already explains why we ask; one tap opens the native
+  // permission dialog, without a second app modal or blocking the catalog.
+  const requestHomeLocation=()=>{
+    if(locationPermission.current==="prompt"||locationNeedsPermission){
+      locationAutoStopped.current=false;locationAutoFailures.current=0;
+      requestLocation(true);
+    }else if(locationAutoAllowed.current){
+      locationAutoStopped.current=false;locationAutoFailures.current=0;
+      requestLocation(true);
+    }else explainPickupLocation();
+  };
 
   useEffect(()=>{
     if(!userLocation)return;
     const expire=()=>{
       if(pickupLocationExpiryDelay(userLocation)>0)return;
       setUserLocation(null);
-      setLocationIssue("Location expired. Check again to confirm pickup availability.");
+      setLocationIssue(locationAutoAllowed.current&&!locationAutoStopped.current&&locationAutoFailures.current<2?"Location expired. Refreshing when your device is ready. You can still browse.":"Location expired. Check again to confirm pickup availability.");
     };
     const timer=setTimeout(expire,pickupLocationExpiryDelay(userLocation));
     document.addEventListener("visibilitychange",expire);
@@ -2205,28 +2237,81 @@ export default function App() {
   },[fetchShopsData,catalogReadNeeded]);
 
   useEffect(() => {
-    if(!catalogScreenActive || !navigator.permissions)return;
-    let active=true, permission:PermissionStatus|undefined;
+    if(!catalogScreenActive || isRestoringSession)return;
+    let active=true, permission:PermissionStatus|undefined, queryGeneration=0;
+    const refresh=()=>{
+      if(!active||!shouldRefreshPickupLocation({
+        allowed:locationAutoAllowed.current&&!locationAutoStopped.current,
+        visible:document.visibilityState==="visible",online:navigator.onLine!==false,
+        inFlight:locationRequestInFlight.current,location:latestPickupLocation.current,
+        lastAttempt:locationLastAttempt.current,failures:locationAutoFailures.current,
+      }))return;
+      requestLocation(true);
+    };
     const reconcilePermission=()=>{
       if(!active||!permission)return;
-      if(permission.state==="granted"){requestLocation(true);return;}
-      // Revoked consent also invalidates previously verified client distance.
+      const previous=locationPermission.current;
+      locationPermission.current=permission.state;
+      setLocationNeedsPermission(permission.state==="prompt");
+      if(permission.state==="granted"){
+        if(previous!=="granted"){
+          locationAutoAllowed.current=true;
+          locationAutoStopped.current=false;
+          locationAutoFailures.current=0;
+          locationLastAttempt.current=null;
+        }
+        refresh();return;
+      }
+      // Do not cancel a permission prompt which the customer just requested.
+      if(permission.state==="prompt"&&previous==="prompt"&&locationRequestInFlight.current)return;
+      locationAutoAllowed.current=false;
       ++locationRequestGeneration.current;locationRequestCancel.current?.();locationRequestCancel.current=null;
       locationRequestInFlight.current=false;
       setLocationChecking(false);setLocationProgressOpen(false);
       setUserLocation(null);
-      setLocationIssue(permission.state==="denied"?"Location access denied. Allow location in settings, then check again.":null);
+      setLocationIssue(permission.state==="denied"?"Location access denied. Allow location in settings, then return to the app.":null);
     };
-    // Already granted locations can refresh silently. First-time browsers
-    // keep browsing and request permission only via the location action.
-    void navigator.permissions.query({name:"geolocation"}).then(result=>{
-      if(!active)return;
-      permission=result;
-      reconcilePermission();
-      permission.addEventListener?.("change",reconcilePermission);
-    }).catch(()=>{/* explicit check remains available */});
-    return()=>{active=false;permission?.removeEventListener?.("change",reconcilePermission);};
-  }, [requestLocation, catalogScreenActive]);
+    const queryPermission=async()=>{
+      if(!active||document.visibilityState!=="visible")return;
+      const generation=++queryGeneration;
+      // Some iPhone/browser versions cannot report geolocation permission.
+      // A successful explicit check enables refresh for this session only.
+      try{
+        if(navigator.permissions){
+          const result=await navigator.permissions.query({name:"geolocation"});
+          if(!active||generation!==queryGeneration)return;
+          permission?.removeEventListener?.("change",reconcilePermission);
+          permission=result;
+          permission.addEventListener?.("change",reconcilePermission);
+          reconcilePermission();
+        }else{
+          if(!locationAutoAllowed.current&&locationPermission.current!=="denied")setLocationNeedsPermission(true);
+          refresh();
+        }
+      }catch{if(active&&generation===queryGeneration){
+        if(!locationAutoAllowed.current&&locationPermission.current!=="denied")setLocationNeedsPermission(true);
+        refresh();
+      }}
+    };
+    const resume=()=>{
+      if(document.visibilityState!=="visible")return;
+      // Allow another bounded retry cycle after returning from device settings.
+      if(locationAutoFailures.current>=2)locationAutoFailures.current=0;
+      void queryPermission();
+    };
+    void queryPermission();
+    const timer=setInterval(refresh,LOCATION_CHECK_INTERVAL_MS);
+    document.addEventListener("visibilitychange",resume);
+    window.addEventListener("focus",resume);
+    window.addEventListener("online",resume);
+    return()=>{
+      active=false;clearInterval(timer);
+      permission?.removeEventListener?.("change",reconcilePermission);
+      document.removeEventListener("visibilitychange",resume);
+      window.removeEventListener("focus",resume);
+      window.removeEventListener("online",resume);
+    };
+  }, [requestLocation, catalogScreenActive,isRestoringSession]);
 
   // Store menus stay browsable when GPS is denied. Do not force a second
   // permission request or clear their genuine catalog while reading a menu.
@@ -2716,7 +2801,8 @@ export default function App() {
                   favorites={favorites}
                   toggleFavorite={toggleFavorite}
                   userLocation={userLocation}
-                  onRequestLocation={explainPickupLocation}
+                  onRequestLocation={requestHomeLocation}
+                  locationNeedsPermission={locationNeedsPermission}
                   orders={orders}
                   showAlert={showAlert}
                   appVersion={appVersion}
@@ -3305,6 +3391,7 @@ function HomeScreen({
   fetchError,
   locationIssue,
   locationChecking=false,
+  locationNeedsPermission=false,
   recentSearchOwner,
   onProfile,
   onCheckout,
@@ -3353,6 +3440,7 @@ function HomeScreen({
   fetchError: string | null;
   locationIssue?: string | null;
   locationChecking?:boolean;
+  locationNeedsPermission?:boolean;
   recentSearchOwner?:string;
   onProfile: () => void;
   onCheckout: () => void;
@@ -4254,7 +4342,7 @@ function HomeScreen({
           </div>
         </motion.div>
 
-        {!userLocation && <LocationActionCard onCheck={onRequestLocation} issue={locationIssue} checking={locationChecking} orderingEnabled={pickupOrderingEnabled()}/>}
+        {!userLocation && <LocationActionCard onCheck={onRequestLocation} issue={locationIssue} checking={locationChecking} needsPermission={locationNeedsPermission} orderingEnabled={pickupOrderingEnabled()}/>}
 
         {/* Optional permission remains an explicit user action; no automatic prompt. */}
         {session && !orderAlertsDisabled && pickupAttentionCount > 0 && (notificationPermissionStatus !== "granted" || (pushRegistrationAvailable&&!pushRegistrationConfirmed)) && notificationPermissionStatus !== "unsupported" && !notificationBannerDismissed && (

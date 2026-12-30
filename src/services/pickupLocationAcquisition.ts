@@ -12,7 +12,7 @@ const defaultTimings={deadlineMs:20_000,refineMs:8_000};
  * coordinates, permanent watch or background network polling. */
 export function acquirePickupLocation(
  geo:Pick<Geolocation,"getCurrentPosition"|"watchPosition"|"clearWatch">,
- callbacks:Callbacks,timings:Timings=defaultTimings,
+ callbacks:Callbacks,timings:Timings=defaultTimings,initial:{allowRecentFix?:boolean}={},
 ):()=>void{
  let done=false,watchId:number|undefined,refineTimer:ReturnType<typeof setTimeout>|undefined;
  let best:GeolocationPosition|undefined,last:GeolocationPosition|undefined;
@@ -45,12 +45,14 @@ export function acquirePickupLocation(
   if(fresh&&fresh.accuracy<=PICKUP_LOCATION_PREFERRED_ACCURACY_METRES)finish();
  };
  const deadline=setTimeout(finish,timings.deadlineMs);
+ // The browser may already have a very recent accurate OS fix. Only first
+ // acquisition can use it; refresh/refinement always requests fresh GPS.
  try{geo.getCurrentPosition(position=>{
   sample(position);if(done)return;
   if(typeof geo.watchPosition!=="function"||typeof geo.clearWatch!=="function"){finish();return;}
   refineTimer=setTimeout(finish,timings.refineMs);
   try{const id=geo.watchPosition(sample,error,options);watchId=id;if(done)geo.clearWatch(id);}
   catch{finish();}
- },error,options);}catch{error({code:2,message:"Device location unavailable."});}
+ },error,initial.allowRecentFix?{...options,maximumAge:15_000}:options);}catch{error({code:2,message:"Device location unavailable."});}
  return ()=>{cleanup();};
 }
