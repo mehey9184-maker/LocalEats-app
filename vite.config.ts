@@ -15,11 +15,13 @@ export default defineConfig(() => {
         filename: 'sw.ts',
         registerType: 'autoUpdate',
         injectRegister: 'inline',
+        // The explicit artwork glob includes the manifest icons once.
+        includeManifestIcons: false,
         injectManifest: {
           sourcemap: false,
           maximumFileSizeToCacheInBytes: 6000000,
           // Precache only the two core Latin font assets; other unicode subsets load on demand.
-          globPatterns: ["**/*.{js,css,html}", "assets/{inter,outfit}-latin-wght-normal-*.woff2","welcome-kota-v1.webp"],
+          globPatterns: ["**/*.{js,css,html}", "assets/{inter,outfit}-latin-wght-normal-*.woff2","welcome-kota-v1.webp","app-cover-v1-*.png"],
         },
         manifest: {
           id: "/",
@@ -28,12 +30,12 @@ export default defineConfig(() => {
           name: "LocalEats | Local's Best Kota & Braai",
           icons: [
             {
-              src: "/pwa-icon-192.png",
+              src: "/app-cover-v1-192.png",
               type: "image/png",
               sizes: "192x192"
             },
             {
-              src: "/pwa-icon-512.png",
+              src: "/app-cover-v1-512.png",
               type: "image/png",
               sizes: "512x512"
             }

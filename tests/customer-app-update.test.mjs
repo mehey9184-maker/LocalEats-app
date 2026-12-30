@@ -19,7 +19,7 @@ test('one native install manifest uses real square icons and stable root identit
  assert.doesNotMatch(doc,/rel="manifest"/,'VitePWA injects the one canonical manifest');
  const manifest=JSON.parse(readFileSync('public/manifest.json','utf8'));
  assert.equal(manifest.id,'/');assert.equal(manifest.scope,'/');
- for(const size of [192,512])assert.ok(manifest.icons.some(x=>x.src===`/pwa-icon-${size}.png`&&x.sizes===`${size}x${size}`));
+ for(const size of [192,512])assert.ok(manifest.icons.some(x=>x.src===`/app-cover-v1-${size}.png`&&x.sizes===`${size}x${size}`));
 });
 test('only a root worker replacement offers update; never reload automatically',async()=>{
  assert.match(app,/observeRootUpdate\(/);

@@ -3,12 +3,12 @@
   "name": "LocalEats | Local's Best Kota & Braai",
   "icons": [
     {
-      "src": "/pwa-icon-192.png",
+      "src": "/app-cover-v1-192.png",
       "type": "image/png",
       "sizes": "192x192"
     },
     {
-      "src": "/pwa-icon-512.png",
+      "src": "/app-cover-v1-512.png",
       "type": "image/png",
       "sizes": "512x512"
     }

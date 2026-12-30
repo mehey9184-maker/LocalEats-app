@@ -11,12 +11,15 @@ const RECORD="/__localeats_static_record__";
 const SELECTION="/__localeats_static_selection__";
 const MAX_FILE_BYTES=6_000_000;
 const MAX_BUILD_BYTES=64_000_000;
+const VERIFY_BATCH=4;
 const validId=(value:unknown):value is string=>typeof value==="string"&&/^[a-f0-9]{64}$/.test(value);
 // Match the injected Vite manifest policy. Non-core unicode font subsets
 // deliberately remain on-demand network reads and are never forced into this cache.
+// Bump artwork filenames (and this allowlist) whenever their bytes change.
 export const immutableStaticPath=(path:string)=>!path.includes("..")&&(
  /^\/assets\/[A-Za-z0-9_.-]+-[A-Za-z0-9_-]{8,}\.(js|css)$/.test(path)||
- /^\/assets\/(inter|outfit)-latin-wght-normal-[A-Za-z0-9_-]{8,}\.woff2$/.test(path)
+ /^\/assets\/(inter|outfit)-latin-wght-normal-[A-Za-z0-9_-]{8,}\.woff2$/.test(path)||
+ /^\/app-cover-v1-(180|192|512)\.png$/.test(path)||path==="/welcome-kota-v1.webp"
 );
 const staticPath=(path:string)=>path==="/index.html"||immutableStaticPath(path);
 const cacheName=(id:string)=>PREFIX+id;
@@ -39,7 +42,7 @@ async function readBounded(response:Response,limit:number):Promise<ArrayBuffer>{
 }
 const validMedia=(path:string,response:Response)=>{
  const type=(response.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
- return response.ok&&(path.endsWith(".js")?/^(application|text)\/(javascript|ecmascript)$/.test(type):path.endsWith(".css")?type==="text/css":path.endsWith(".woff2")?type==="font/woff2":type==="text/html");
+ return response.ok&&(path.endsWith(".js")?/^(application|text)\/(javascript|ecmascript)$/.test(type):path.endsWith(".css")?type==="text/css":path.endsWith(".woff2")?type==="font/woff2":path.endsWith(".png")?type==="image/png":path.endsWith(".webp")?type==="image/webp":type==="text/html");
 };
 function releaseRecord(value:unknown):StaticRelease|null{
  if(!value||typeof value!=="object")return null;
@@ -122,7 +125,13 @@ export function createStaticReleaseRecovery({origin,storage,network,manifest,rel
  const checkedFile=async(record:StaticRelease,file:StaticFile)=>(await verifiedAsset(record,file))?.response;
  const verify=async(record:StaticRelease,progress:(p:{checked:number;total:number})=>void=()=>{})=>{
   let checked=0;progress({checked,total:record.files.length});
-  for(const file of record.files){if(!await checkedFile(record,file))throw Error("A verified release file is missing or changed.");progress({checked:++checked,total:record.files.length});}
+  // Check every digest on every open, in small batches rather than serial
+  // CacheStorage round trips. No persistent or time-based trust shortcut.
+  for(let offset=0;offset<record.files.length;offset+=VERIFY_BATCH){
+   const verified=await Promise.all(record.files.slice(offset,offset+VERIFY_BATCH).map(file=>checkedFile(record,file)));
+   if(verified.some(file=>!file))throw Error("A verified release file is missing or changed.");
+   checked+=verified.length;progress({checked,total:record.files.length});
+  }
  };
  const healthy=async(record:StaticRelease|null)=>{
   if(!record)return null;

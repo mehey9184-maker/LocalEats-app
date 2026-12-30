@@ -11,7 +11,6 @@ import {
   signInAnonymously
 } from "firebase/auth";
 import { getMessaging, getToken, onMessage, isSupported, Messaging } from "firebase/messaging";
-import { getFunctions, httpsCallable, Functions, HttpsCallableResult } from "firebase/functions";
 import firebaseConfigJson from "../../firebase-applet-config.json";
 
 export const firebaseConfig = {
@@ -60,21 +59,6 @@ export function getFirebaseAuth(): Auth {
 }
 
 export const auth: Auth = getFirebaseAuth();
-
-let functionsInstance: Functions | null = null;
-
-/**
- * Returns the Firebase Functions instance
- */
-export function getFirebaseFunctions(): Functions {
-  if (!functionsInstance) {
-    const app = getFirebaseApp();
-    functionsInstance = getFunctions(app);
-  }
-  return functionsInstance;
-}
-
-export const functions: Functions = getFirebaseFunctions();
 
 export interface CreateOrderItemInput {
   menu_item_id: string;
@@ -135,8 +119,8 @@ export async function ensureAnonymousAuth(): Promise<FirebaseUser> {
   return credential.user;
 }
 
-export {signInAnonymously, httpsCallable};
-export type {FirebaseUser, Functions, HttpsCallableResult};
+export {signInAnonymously};
+export type {FirebaseUser};
 
 /**
  * Gets FCM Messaging instance if supported in browser

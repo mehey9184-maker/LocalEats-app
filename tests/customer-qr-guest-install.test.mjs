@@ -71,11 +71,11 @@ test('menu install invitation stays inline and renders only manual action before
 test('manifest icons contain the declared square PNG dimensions required for native installation',async()=>{
  const {readFileSync}=await import('node:fs');
  for(const size of [192,512]){
-  const png=readFileSync(`public/pwa-icon-${size}.png`);
+  const png=readFileSync(`public/app-cover-v1-${size}.png`);
   assert.equal(png.readUInt32BE(16),size);assert.equal(png.readUInt32BE(20),size);
  }
  const config=readFileSync('vite.config.ts','utf8');
- assert.match(config,/pwa-icon-192\.png/);assert.match(config,/pwa-icon-512\.png/);
+ assert.match(config,/app-cover-v1-192\.png/);assert.match(config,/app-cover-v1-512\.png/);
  assert.doesNotMatch(config,/src: "\/logo\.png\?v=2"/);
 });
 test('checkout sign-in return replaces auth screens and Back reaches the original menu',()=>{

@@ -140,25 +140,7 @@ if (typeof window !== "undefined") {
   }, true);
 }
 
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  if (
-    window.location.hostname.includes('run.app') ||
-    window.location.hostname.includes('localhost') ||
-    window.location.hostname === '127.0.0.1'
-  ) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/sw.js', { type: 'module' }).then(
-        (registration) => {
-          console.log('ServiceWorker registration successful');
-        },
-        (err) => {
-          console.log('ServiceWorker registration failed');
-        }
-      );
-    });
-  }
-}
-
+// VitePWA registers the single root worker. Do not register it again with a different worker type.
 createRoot(document.getElementById('root')!, customerRootErrorHandlers(pushGlobalErrorLog)).render(
   <StrictMode>
     <ErrorBoundary>
