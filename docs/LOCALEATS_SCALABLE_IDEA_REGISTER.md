@@ -33,6 +33,7 @@ Before approval, answer: **Who needs it? What problem does it solve? What is the
 | LE-06 | LocalEats Merchant | Three-month promotional access, then optional merchant plans (historical discussion: Plus R199, Pro R399, Premium R499) | **Proposed, not charged or activated** | Interview 5 merchants about valuable differentiators and willingness to pay | Unclear service obligations, premature billing, fairness, refunds, merchant churn |
 | LE-07 | LocalEats | Reward missions for kota purchases; Bronze after 4, Silver/Gold later, possible LocalPay credit | Proposed pilot, **not funded/activated** | Spreadsheet unit economics including fraud and real redemption reconciliation | Food funding, reward fraud, shop reimbursement, accounting, tax/consumer law, sustainable cash runway |
 | LE-08 | LocalEats Merchant | Honest low-cost marketing: owner-controlled shop link, printable QR/poster, local visibility | Existing draft/previews; adoption to verify | Test a printed QR with consenting shop owners and real phones | Misleading promotions, broken links, unreadable scans, unwanted outreach |
+| LE-09 | LocalEats Customer + Merchant/API | Flexible pickup discovery and distance confirmation, with reduced friction for verified same-shop repeat customers | **Captured; OFF-by-default prototype only (26 Dec 2026)** | Measure real pickup completion/no-shows before approving distance thresholds; isolated policy fixtures | Merchant waste, deceptive location/distance, false repeat history, stale confirmation, privacy, server-authoritative feature gate |
 | LG-01 | LocalMarket | Separate local second-hand marketplace brand | Future venture; exploratory | Interview 10 prospective buyers/sellers before writing code | Fraud, disputes, safety and moderation, delivery, payment disputes |
 | LG-02 | LocalRider | Walking/bicycle rider pool and eventual delivery, merchant approval | Deferred, not current pickup launch | Conduct future operating model, route safety and cost experiment after pickup proves reliable | Worker safety, insurance, worker classification, failed delivery, legal compliance |
 | LG-03 | LocalPay | Voucher/credit concept that might eventually become a separate business | Long-term, **not a wallet yet** | Legal/regulatory and accounting feasibility note before accepting/storing monetary value | Financial-service regulations, stored-value liability, fraud, KYC/AML, reconciliation, customer balances |
@@ -71,3 +72,24 @@ Result and next decision:
 | 2026-11-22 | Continue focused P4 customer trust / Merchant usability review, preserve original UI and keep PRs as drafts pending testing/owner release gate. | Founder requested P4 continuation | No merge, database operation, real order or live payment |
 
 **Updating this register:** Add a short row for each new idea, then a decision record when researched. Update its stage only with evidence and explicit owner approval. Keep the register under Git review so changes can be traced and reverted. Never turn captured ideas into background tasks or automated releases without a specific request.
+
+
+## LE-09 — Flexible pickup distance and repeat-customer trust
+**Decision captured:** 2026-12-26. Founder agreed to preserve this idea and prepare dormant code. The current 4 km pickup pilot remains unchanged; the prototype does not activate or override anything.
+
+**Problem:** A fixed 4 km limit reduces abandoned orders but also excludes drivers, commuters and repeat customers who know where they collect. Distance alone is not the merchant's real risk: uncollected food is.
+
+**Proposed experience**
+- Nearby discovery defaults to roughly 4 km, with optional manual suburb/map-area selection for discovery. Never represent a selected area as actual GPS.
+- Customers eligible under the existing pilot get the ordinary ordering path.
+- A first-time customer outside the pilot area must review the shop address, honest approximate distance and confirm they can collect there. Don't guess whether they own a car or can walk.
+- An account with authoritative completed collection history **at the same shop** may skip the routine confirmation within a future approved warning threshold. An unusually far repeat customer still confirms. A previous order that was merely placed, cancelled or prepared does not count.
+- If location/area is unknown, browsing remains available. No fabricated distance or travel time, and no extended order without a valid configured policy.
+- Delivery is a different future capability: precise verified pickup/drop-off location, separate route/safety logic and approval.
+- Preserve order/availability/merchant ownership, price, payment-at-shop, idempotency, and error/timeout gates. No client-provided role, repeat status, distance/confirmation, or feature flag may authorize a server result.
+
+**Owner control:** Proposed server-side `PICKUP_FLEXIBLE_DISTANCE_ENABLED` defaults OFF. Use a separately authorized owner-only switch plus audit record; when OFF the existing 4 km behavior is authoritative. Maximum extended range and repeat warning range are intentionally unset; the sample 12/10 km values are fictional tests, NOT approved limits. Confirmation must be server-bound to the current account, shop, pickup intent and current quote and renewed after relevant changes. Never change a real order or pricing when toggling this feature. UI and API integration, persistence and rollback need separate review before activation; the prototype alone cannot be switched on in production.
+
+**Evidence to collect:** consented aggregate collection rate/no-show rate and merchant food waste for first-time versus repeat customers by distance band; compare against current pilot. Avoid storing extra GPS or tracking travel mode. Pause expansion if no-shows or merchant waste meaningfully worsen; agree sample size and thresholds after initial merchant feedback.
+
+**Executable isolated prototype:** [policy](prototypes/flexible-pickup/policy.mjs) and [tests](prototypes/flexible-pickup/policy.test.mjs). Run `node --test docs/prototypes/flexible-pickup/policy.test.mjs`. No runtime imports/routes, deployment, external spending, database migrations, or live activation. Integrate only when the user approves the future feature.
