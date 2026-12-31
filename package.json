@@ -63,6 +63,7 @@
     "workbox-strategies": "^7.4.1"
   },
   "overrides": {
+    "raw-body@<4.0.0": "4.0.0",
     "@firebase/firestore": {
       "@grpc/grpc-js": "1.14.7"
     },
